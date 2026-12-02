@@ -1,0 +1,839 @@
+import Foundation
+
+/// Finds groups of related files from the relationship graph and asks the local
+/// model to name each group. No categories exist ahead of time: groups, names and
+/// descriptions all come from the files themselves.
+public final class ClusterEngine: @unchecked Sendable {
+    let store: Store
+    let ai: OllamaClient
+    public init(store: Store, ai: OllamaClient) { self.store = store; self.ai = ai }
+
+    /// Modularity-based community detection (local-moving phase of Louvain).
+    /// Deterministic: nodes are visited in id order.
+    /// How sure Sheaf is that a file belongs in its collection, worked out from the relationship graph
+    /// alone (no model): `coverage` is the share of the collection's files it is linked to, and `margin`
+    /// is how much more it is linked to this collection than to the next best one (silhouette-style,
+    /// -1 to 1). Very weak members are kept on record but not shown.
+    public enum FitTier: Int, Sendable { case strong = 0, weak = 1, veryWeak = 2 }
+
+    /// Folder context as evidence (the "path affinity" of a relationship graph): files the user keeps in the
+    /// same specific folder ("Resumes", "Salary Slips") are pulled together. Weak for big folders and none for
+    /// the added folders themselves (Downloads says nothing). A folder of many look-alike subfolders (a
+    /// dataset or export: obs_1/, obs_2/… each with the same files) counts as one folder.
+    /// `SHEAF_FOLDER_CONTEXT=0` turns it off.
+    /// Machine-made datasets (a recorder's obs_001…obs_400 folders, run_1…run_50): a folder with at least
+    /// five subfolders whose names differ only in their digits. Each becomes one collection named after its
+    /// outermost such folder, instead of dozens of near-identical collections. Returns folder -> files.
+    public static func datasets(files: [(id: Int64, path: String)], roots: Set<String>, minFiles: Int = 20) -> [String: [Int64]] {
+        guard ProcessInfo.processInfo.environment["SHEAF_DATASETS"] != "0" else { return [:] }
+        func parent(_ p: String) -> String { (p as NSString).deletingLastPathComponent }
+        // Every folder that holds files, and every folder above it up to its added root.
+        var children: [String: Set<String>] = [:]
+        for f in files {
+            var d = parent(f.path)
+            while !roots.contains(d), d.count > 1 {
+                let up = parent(d)
+                children[up, default: []].insert((d as NSString).lastPathComponent)
+                if roots.contains(up) { break }
+                d = up
+            }
+        }
+        var isDataset = Set<String>()
+        for (dir, kids) in children {
+            let shapes = Dictionary(grouping: kids, by: { $0.replacingOccurrences(of: "[0-9]+", with: "#", options: .regularExpression) })
+            if shapes.contains(where: { $0.key.contains("#") && $0.value.count >= 5 }) { isDataset.insert(dir) }
+        }
+        var out: [String: [Int64]] = [:]
+        for f in files {
+            // The outermost dataset folder below the added folder.
+            var d = parent(f.path), found: String?
+            while d.count > 1 {
+                if isDataset.contains(d), !roots.contains(d) { found = d }
+                if roots.contains(d) { break }
+                d = parent(d)
+            }
+            if let found { out[found, default: []].append(f.id) }
+        }
+        return out.filter { $0.value.count >= minFiles }
+    }
+
+    /// "LICENSES AGREEMENTS" -> "Licenses Agreements"; short acronyms (IMI, PAN, IRS) stay as they are.
+    static func unshout(_ label: String) -> String {
+        // All lower case ("mi finance investment") reads like a file name: give it capitals.
+        if label == label.lowercased() { return label.split(separator: " ").map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined(separator: " ") }
+        return label.split(separator: " ").map { w -> String in
+            let s = String(w)
+            return s.count > 4 && s == s.uppercased() && s.contains(where: \.isLetter) ? s.capitalized : s
+        }.joined(separator: " ")
+    }
+
+    /// A file name is not a collection name ("play.py", "hierarchy.xml").
+    static func looksLikeFileName(_ label: String) -> Bool {
+        label.range(of: "\\.[A-Za-z0-9]{1,5}$", options: .regularExpression) != nil && !label.contains(" ")
+            || label.range(of: "\\.(py|js|ts|json|xml|html|css|md|txt|swift|java|kt|sh|yml|yaml|csv)$", options: [.regularExpression, .caseInsensitive]) != nil
+    }
+
+    static func withFolderContext(_ edges: [Pair: Double], files: [FileRecord], roots: Set<String>) -> [Pair: Double] {
+        let env = ProcessInfo.processInfo.environment
+        guard env["SHEAF_FOLDER_CONTEXT"] != "0" else { return edges }
+        let strength = env["SHEAF_FOLDER_W"].flatMap(Double.init) ?? 0.35
+        func parent(_ p: String) -> String { (p as NSString).deletingLastPathComponent }
+        // Look-alike subfolders: same parent, same set of file names, at least 5 of them.
+        var byParent: [String: [String]] = [:]
+        for f in files { byParent[parent(f.path), default: []].append(f.name) }
+        var signatures: [String: [String: Int]] = [:]   // grandparent -> signature -> count
+        for (dir, names) in byParent {
+            signatures[parent(dir), default: [:]][names.sorted().joined(separator: "|"), default: 0] += 1
+        }
+        func folder(of f: FileRecord) -> String {
+            let dir = parent(f.path), gp = parent(dir)
+            let sig = (byParent[dir] ?? []).sorted().joined(separator: "|")
+            return (signatures[gp]?[sig] ?? 0) >= 5 ? gp : dir
+        }
+        var members: [String: [Int64]] = [:], dataset = Set<String>()
+        for f in files {
+            let d = folder(of: f)
+            if d != parent(f.path) { dataset.insert(d) }
+            members[d, default: []].append(f.id)
+        }
+        var out = edges
+        for (dir, ids) in members where ids.count >= 2 && !roots.contains(dir) {
+            // A dataset of look-alike folders is one thing, however large. Otherwise smaller folders say
+            // more, and past 60 files a folder is a dump, not a decision.
+            guard dataset.contains(dir) ? ids.count <= 1500 : ids.count <= 60 else { continue }
+            let w = dataset.contains(dir) ? strength : strength * (1 - log(Double(ids.count)) / log(61))
+            guard w > 0.02 else { continue }
+            let sorted = ids.sorted()
+            for i in 0..<sorted.count { for j in (i + 1)..<sorted.count {
+                let p = Pair(sorted[i], sorted[j])
+                // Context strengthens a link the content already suggests, or adds a small one.
+                out[p] = (out[p] ?? 0) + w
+            } }
+        }
+        return out
+    }
+
+    /// Newman modularity of a partition of a weighted graph: how much more weight falls inside the parts
+    /// than chance would put there. 0 means no structure; 0.3 and above is a clear split.
+    static func modularity(_ parts: [[Int64]], edges: [Pair: Double]) -> Double {
+        let m = edges.values.reduce(0, +)
+        guard m > 0 else { return 0 }
+        var part: [Int64: Int] = [:]
+        for (i, p) in parts.enumerated() { for f in p { part[f] = i } }
+        var inside = [Double](repeating: 0, count: parts.count), degree = [Double](repeating: 0, count: parts.count)
+        for (p, w) in edges {
+            guard let a = part[p.a], let b = part[p.b] else { continue }
+            if a == b { inside[a] += w }
+            degree[a] += w; degree[b] += w
+        }
+        return (0..<parts.count).reduce(0) { $0 + inside[$1] / m - pow(degree[$1] / (2 * m), 2) }
+    }
+
+    /// Split groups too big to be one idea, move files that fit another group clearly better, and grade
+    /// every member. Deterministic. `SHEAF_REFINE=0` turns this off (benchmark baseline).
+    public static func refine(_ groups: [[Int64]], edges: [Pair: Double], splitAbove: Int = 16, thin: Set<Int64> = [],
+                              kinds: [Int64: String] = [:])
+        -> (groups: [[Int64]], tier: [Int64: FitTier], margin: [Int64: Double]) {
+        let env = ProcessInfo.processInfo.environment
+        if env["SHEAF_REFINE"] == "0" { return (groups, [:], [:]) }
+        let splitAbove = env["SHEAF_SPLIT_ABOVE"].flatMap(Int.init) ?? splitAbove
+        var adj: [Int64: [Int64: Double]] = [:]
+        for (p, w) in edges where w > 0 { adj[p.a, default: [:]][p.b] = w; adj[p.b, default: [:]][p.a] = w }
+        // 1. A group this big is usually several ideas held together by a few shared words: look for
+        //    the communities inside it.
+        var parts: [[Int64]] = []
+        // A smaller group is split too when it is clearly two or more tight clusters joined by a few
+        // links (birds and flowers held together by "photo of a plant on a branch"): the split must have
+        // high modularity and leave no part smaller than three files.
+        let splitQ = env["SHEAF_SPLIT_Q"].flatMap(Double.init) ?? 0.1   // golden set: 0.71 -> 0.87 F1 in Broad
+        for g in groups {
+            let set = Set(g)
+            let inner = edges.filter { set.contains($0.key.a) && set.contains($0.key.b) }
+            if g.count > splitAbove {
+                let sub = communities(nodes: g, edges: inner)
+                if sub.count >= 2, (sub.map(\.count).max() ?? 0) < Int(Double(g.count) * 0.85) { parts += sub } else { parts.append(g) }
+            } else if g.count >= 8, splitQ < 1 {
+                let sub = communities(nodes: g, edges: inner)
+                if let path = env["SHEAF_DEBUG_SPLIT"], let h = FileHandle(forWritingAtPath: path) {
+                    h.seekToEndOfFile(); h.write("split? \(g.count) -> \(sub.map(\.count)) Q=\(modularity(sub, edges: inner))\n".data(using: .utf8)!); try? h.close()
+                }
+                if sub.count >= 2, sub.allSatisfy({ $0.count >= 3 }), modularity(sub, edges: inner) >= splitQ { parts += sub } else { parts.append(g) }
+            } else {
+                parts.append(g)
+            }
+        }
+        var sets = parts.map(Set.init)
+        var home: [Int64: Int] = [:]
+        for (i, s) in sets.enumerated() { for f in s { home[f] = i } }
+        func link(_ f: Int64, _ g: Set<Int64>) -> (mean: Double, n: Int) {
+            var sum = 0.0, n = 0
+            for (o, w) in adj[f] ?? [:] where o != f && g.contains(o) { sum += w; n += 1 }
+            let size = g.count - (g.contains(f) ? 1 : 0)
+            return size > 0 ? (sum / Double(size), n) : (0, 0)
+        }
+        // 2. One pass: a file linked clearly more (20%+) to another group moves there.
+        for f in home.keys.sorted() {
+            let h = home[f]!
+            guard sets[h].count > 2 else { continue }
+            var best = h, bestV = link(f, sets[h]).mean
+            for j in Set((adj[f] ?? [:]).keys.compactMap { home[$0] }).sorted() where j != h {
+                let v = link(f, sets[j]).mean
+                if v > bestV * 1.2 { best = j; bestV = v }
+            }
+            if best != h { sets[h].remove(f); sets[best].insert(f); home[f] = best }
+        }
+        // 3. Grade every member.
+        var tier: [Int64: FitTier] = [:], margin: [Int64: Double] = [:]
+        for (i, s) in sets.enumerated() where s.count >= 2 {
+            // The kind of paper most of the group is ("resume"): a member of that same kind is never left out.
+            let kindCounts = Dictionary(grouping: s.compactMap { kinds[$0] }, by: { $0 }).mapValues(\.count)
+            let mainKind = kindCounts.max(by: { $0.value < $1.value }).flatMap { $0.value * 2 >= s.count ? $0.key : nil }
+            // How strongly a typical member is tied to the rest: a file far below it hangs on by a thread.
+            let typical = s.map { link($0, s).mean }.sorted()[s.count / 2]
+            for f in s {
+                let (a, n) = link(f, s)
+                let rel = typical > 0 ? a / typical : 1
+                var b = 0.0
+                for j in Set((adj[f] ?? [:]).keys.compactMap { home[$0] }) where j != i { b = max(b, link(f, sets[j]).mean) }
+                let m = max(a, b) > 0 ? (a - b) / max(a, b) : -1
+                let coverage = Double(n) / Double(s.count - 1)
+                margin[f] = m
+                tier[f] = m <= 0 || rel < 0.2 || (s.count >= 6 && coverage < 0.1) || thin.contains(f) ? .veryWeak
+                    : (m < 0.3 || rel < 0.5 || coverage < 0.25 ? .weak : .strong)
+                if let k = mainKind, kinds[f] == k, tier[f] == .veryWeak, !thin.contains(f) { tier[f] = .weak }
+                // Code, licences and portraits do not belong among papers (a LICENSE file among offer letters,
+                // a headshot among trip photos): a few of them in a group mostly of something else are left out.
+                if let k = kinds[f], ["software", "portrait photo"].contains(k), k != mainKind,
+                   Double(kindCounts[k] ?? 0) < 0.3 * Double(s.count) { tier[f] = .veryWeak }
+            }
+        }
+        let out = sets.filter { $0.count >= 2 }.map { $0.sorted() }.sorted { $0[0] < $1[0] }
+        return (out, tier, margin)
+    }
+
+    public static func communities(nodes: [Int64], edges: [Pair: Double]) -> [[Int64]] {
+        var adj: [Int64: [(Int64, Double)]] = [:]
+        var degree: [Int64: Double] = [:]
+        var m2 = 0.0
+        for (p, w) in edges where w > 0 {
+            adj[p.a, default: []].append((p.b, w)); adj[p.b, default: []].append((p.a, w))
+            degree[p.a, default: 0] += w; degree[p.b, default: 0] += w
+            m2 += 2 * w
+        }
+        guard m2 > 0 else { return [] }
+        let ordered = nodes.sorted()
+        var comm = Dictionary(uniqueKeysWithValues: ordered.map { ($0, $0) })
+        var tot = degree
+        var moved = true
+        var rounds = 0
+        while moved && rounds < 30 {
+            moved = false; rounds += 1
+            for n in ordered {
+                guard let nb = adj[n], let k = degree[n] else { continue }
+                let cur = comm[n]!
+                var toComm: [Int64: Double] = [:]
+                for (o, w) in nb where o != n { toComm[comm[o]!, default: 0] += w }
+                tot[cur, default: 0] -= k
+                var best = cur
+                var bestGain = (toComm[cur] ?? 0) - (tot[cur] ?? 0) * k / m2
+                for c in toComm.keys.sorted() {
+                    let gain = toComm[c]! - (tot[c] ?? 0) * k / m2
+                    if gain > bestGain + 1e-12 { best = c; bestGain = gain }
+                }
+                tot[best, default: 0] += k
+                if best != cur { comm[n] = best; moved = true }
+            }
+        }
+        var groups: [Int64: [Int64]] = [:]
+        for n in ordered where adj[n] != nil { groups[comm[n]!, default: []].append(n) }
+        return groups.values.filter { $0.count >= 2 }.map { $0.sorted() }.sorted { $0[0] < $1[0] }
+    }
+
+    static let schema: [String: Any] = [
+        "type": "object",
+        "properties": ["label": ["type": "string"], "description": ["type": "string"], "rationale": ["type": "string"]],
+        "required": ["label", "description", "rationale"],
+    ]
+
+    /// Collection names are at most three words; anything longer is cut, without a dangling "&" or "and".
+    static func capWords(_ label: String, max: Int = 3) -> String {
+        // "and" becomes "&", which does not count as a word: "Resume and Cover Letters" stays whole as
+        // "Resume & Cover Letters" instead of being cut to "Resume and Cover".
+        var all = label.split(whereSeparator: { $0 == " " }).map { $0.lowercased() == "and" ? "&" : String($0) }
+        var counted = 0, keep = 0
+        for w in all { if w != "&" { if counted == max { break }; counted += 1 }; keep += 1 }
+        all = Array(all.prefix(keep))
+        var words = all
+        while let last = words.last, ["&", "and", "-", "of", "for", "the", "+", "/"].contains(last.lowercased()) { words.removeLast() }
+        return words.joined(separator: " ")
+    }
+
+    /// Names a group with no model at all: a name the files share, plus the words that are common
+    /// in these files and rare in the rest of the library. Used before (or instead of) a chat model.
+    func keywordName(members: [FileRecord], sharedEntities: [String]) throws -> (String, String, String) {
+        let total = Double(max(2, store.searchableFileCount()))
+        var inGroup: [String: Int] = [:]
+        for f in members.prefix(25) {
+            let text = (try? store.excerpt(fileID: f.id, maxChars: 1500)) ?? ""
+            let base = (f.name as NSString).deletingPathExtension.replacingOccurrences(of: "[_\\-.]+", with: " ", options: .regularExpression)
+            for w in Set(SemanticSearch.words(base + " " + text)) where w.count >= 4 && !w.allSatisfy(\.isNumber) {
+                inGroup[w, default: 0] += 1
+            }
+        }
+        let n = Double(members.count)
+        let candidates = inGroup.filter { Double($0.value) >= max(2, n * 0.3) }.keys
+        let ranked = candidates.map { w -> (String, Double) in
+            let df = Double(max(1, store.fileIDs(textContaining: w).count))
+            return (w, Double(inGroup[w]!) / n * log(total / df))
+        }.filter { $0.1 > 0 }.sorted { $0.1 > $1.1 }
+        let shared = sharedEntities.first
+        var words = ranked.map(\.0).filter { w in !(shared?.lowercased().contains(w) ?? false) }
+        words = Array(words.prefix(shared == nil ? 2 : 1))
+        let parts = (shared.map { [$0] } ?? []) + words.map { $0.prefix(1).uppercased() + $0.dropFirst() }
+        let label = ClusterEngine.capWords(PathSafety.sanitizeComponent(parts.joined(separator: " ").replacingOccurrences(of: "Shows ", with: "")))
+        let about = ranked.prefix(4).map(\.0)
+        let desc = about.isEmpty ? "" : "Files about " + about.joined(separator: ", ") + "."
+        let why = sharedEntities.isEmpty ? (about.isEmpty ? "" : "They share the words " + about.prefix(3).joined(separator: ", ") + ".")
+            : "They mention " + sharedEntities.prefix(3).joined(separator: ", ") + "."
+        let clean = tidy(label) ?? ClusterEngine.kindLabel(members.map(\.id), kinds: memberKinds(members))
+        return (clean, desc, why)
+    }
+
+    /// Names found in a large share of all files: the library owner and their home city. They tie
+    /// everything together, so they make poor group names.
+    public lazy var ownerNames: [String] = {
+        guard let index = try? store.entityIndex(), let names = try? store.entityNames(),
+              let types = try? store.entityTypes() else { return [] }
+        // Measured over files that name anyone or anything: a folder of machine output (no names at all)
+        // must not make the owner look rare.
+        let total = Set(index.values.flatMap { $0 }).count
+        guard total >= 8 else { return [] }
+        // Anything in a quarter of all files; a person in a tenth (your own name is on your CV, marksheets,
+        // offer letters and ID papers, but not on your photos and code).
+        return index.filter {
+            let share = Double(Set($0.value).count) / Double(total)
+            return share >= 0.25 || (types[$0.key] == "person" && share >= 0.10)
+        }.compactMap { names[$0.key] }
+    }()
+
+    /// The owner's names that are people's names (not the home city).
+    public lazy var ownerPeople: [String] = {
+        guard let names = try? store.entityNames(), let types = try? store.entityTypes() else { return [] }
+        let owners = Set(ownerNames)
+        return names.filter { owners.contains($0.value) && types[$0.key] == "person" }.map(\.value)
+    }()
+
+    /// Organisations printed on the letterhead of at least two papers of the same kind, per kind: issuers the
+    /// library itself shows, so a new bank or employer needs no change to Sheaf.
+    public func issuerBook() -> [String: [String]] {
+        guard let index = try? store.entityIndex(), let names = try? store.entityNames(), let types = try? store.entityTypes() else { return [:] }
+        var top: [Int64: (kind: String, letterhead: String)?] = [:]
+        var count: [String: [String: Int]] = [:]
+        for (eid, files) in index where types[eid] == "organisation" {
+            guard let name = names[eid] else { continue }
+            for f in Set(files) {
+                if top[f] == nil {
+                    let page = (try? store.excerpt(fileID: f, maxChars: 1500)) ?? ""
+                    let k = (try? store.file(f)).flatMap { $0 }.flatMap { DocKind.guess(name: $0.name, text: page) }
+                    top[f] = k.flatMap { NameTemplate.hasRecipe($0) ? ($0, String(page.prefix(NameTemplate.letterhead))) : nil }
+                }
+                guard let t = top[f] ?? nil, NameTemplate.grounded(name, in: t.letterhead), !NameTemplate.isFieldLabel(name, in: t.letterhead) else { continue }
+                count[t.kind, default: [:]][name, default: 0] += 1
+            }
+        }
+        return count.mapValues { $0.filter { $0.value >= 2 }.map(\.key).sorted() }.filter { !$0.value.isEmpty }
+    }
+
+    /// Full names of people (two words or more, in 3+ files): the owner, family, signatories.
+    lazy var peopleNames: [String] = {
+        guard let index = try? store.entityIndex(), let names = try? store.entityNames(), let types = try? store.entityTypes() else { return [] }
+        return index.filter { types[$0.key] == "person" && Set($0.value).count >= 3 }.compactMap { names[$0.key] }
+            .filter { $0.contains(" ") }.sorted { $0.count > $1.count }
+    }()
+
+    /// Every word of every person's name in the library ("subbaraman", "riya"), for checking single words.
+    lazy var personWords: Set<String> = {
+        guard let names = try? store.entityNames(), let types = try? store.entityTypes() else { return [] }
+        return Set(types.filter { $0.value == "person" }.compactMap { names[$0.key] }
+            .flatMap { Store.normalizeEntity($0).split(separator: " ").map(String.init) }.filter { $0.count >= 3 })
+    }()
+
+    /// A people-free version of a collection name, or nil when nothing useful is left.
+    func tidy(_ label: String) -> String? {
+        var l = ClusterEngine.withoutPeople(label, people: peopleNames)
+        l = ClusterEngine.withoutOwner(l, owners: ownerNames)
+        let owners = Set(ownerNames.flatMap { Store.normalizeEntity($0).split(separator: " ").map(String.init) })
+        let left = l.split(separator: " ").filter { !owners.contains($0.lowercased()) }
+        // The owner's own name, even a first name alone ("Arjun Code"), says nothing about a group.
+        let kept = l.split(separator: " ").filter { !owners.contains($0.lowercased()) }.joined(separator: " ")
+        return left.isEmpty || kept.trimmingCharacters(in: .whitespaces).isEmpty ? nil : ClusterEngine.capWords(ClusterEngine.unshout(kept))
+    }
+
+    /// Removes whole person names (and their "'s") from a label. Returns "" if nothing is left.
+    static func withoutPeople(_ label: String, people: [String]) -> String {
+        var l = label.replacingOccurrences(of: "[-_]", with: " ", options: .regularExpression)
+        for p in people {
+            let pat = "(?i)\\b" + NSRegularExpression.escapedPattern(for: p).replacingOccurrences(of: "\\ ", with: "\\s+") + "(['’]s)?\\b"
+            l = l.replacingOccurrences(of: pat, with: " ", options: .regularExpression)
+        }
+        // Also the small words a three-word cut can leave hanging ("Investment Trends in").
+        let glue: Set<String> = ["for", "of", "by", "from", "and", "&", "s", "'s", "’s", "in", "on", "at", "to", "the", "a", "an", "with"]
+        var words = l.split(separator: " ").map(String.init)
+        while let f = words.first, glue.contains(f.lowercased()) { words.removeFirst() }
+        while let w = words.last, glue.contains(w.lowercased()) { words.removeLast() }
+        return words.joined(separator: " ")
+    }
+
+    func memberKinds(_ members: [FileRecord]) -> [Int64: String] {
+        var k: [Int64: String] = [:]
+        for f in members { if let g = DocKind.guess(name: f.name, text: (try? store.excerpt(fileID: f.id, maxChars: 1500)) ?? "") { k[f.id] = g } }
+        return k
+    }
+
+    /// A plain name from the kind of papers most of the group is ("ID Documents"), for when the model's
+    /// name was only a person's name.
+    static func kindLabel(_ ids: [Int64], kinds: [Int64: String]) -> String {
+        let names = ["resume": "Resumes", "certificate": "Certificates", "marksheet": "Marksheets", "admit card": "Admit Cards",
+                     "offer letter": "Offer Letters", "experience letter": "Experience Letters", "identity": "ID Documents",
+                     "payslip": "Payslips", "receipt": "Receipts", "bank statement": "Bank Statements",
+                     "transfer certificate": "School Certificates", "job description": "Job Descriptions",
+                     "software": "Software Files", "photo": "Photos", "portrait photo": "Portrait Photos",
+                     "course certificate": "Course Certificates", "tax return": "Tax Returns", "form 16": "Form 16",
+                     "utility bill": "Utility Bills", "rent agreement": "Rent Agreements", "insurance policy": "Insurance Papers",
+                     "lab report": "Lab Reports", "ticket": "Tickets"]
+        let counts = Dictionary(grouping: ids.compactMap { kinds[$0] }, by: { $0 }).mapValues(\.count)
+        guard let top = counts.max(by: { $0.value < $1.value }), top.value * 2 >= ids.count else { return "Related Files" }
+        return names[top.key] ?? "Related Files"
+    }
+
+    /// Cleans every saved collection name of people's names. A name with nothing left is cleared so it is
+    /// named again. Returns how many were changed.
+    @discardableResult
+    public func tidyNames() throws -> Int {
+        var changed = 0
+        let typed = Set((store.setting("userLabels") ?? "").split(separator: "\n").map(String.init))
+        for c in try store.clusters() where !c.label.isEmpty && !typed.contains(c.label.lowercased()) {
+            let t = ClusterEngine.looksLikeFileName(c.label) ? "" : (tidy(c.label) ?? "")
+            if t != c.label { try store.nameCluster(c.id, label: t, description: t.isEmpty ? "" : c.description, rationale: c.rationale); changed += 1 }
+        }
+        return changed
+    }
+
+    /// The owner's name taken out of a collection name wherever it appears ("Rao Identification Records",
+    /// "Exam Admission Documents for ARJUN RAO", "Riya Kapoor's Files"), with the "for"/"of" it leaves behind.
+    static func withoutOwner(_ label: String, owners: [String]) -> String {
+        let tokens = Set(owners.flatMap { Store.normalizeEntity($0).split(separator: " ").map(String.init) }.filter { $0.count >= 3 })
+        guard !tokens.isEmpty else { return label }
+        let glue: Set<String> = ["for", "of", "by", "from", "and", "&", "s"]
+        var words = label.replacingOccurrences(of: "[-_]", with: " ", options: .regularExpression)
+            .split(separator: " ").map(String.init)
+            .filter { w in
+                let bare = w.lowercased().replacingOccurrences(of: "('s|’s)$", with: "", options: .regularExpression)
+                    .trimmingCharacters(in: .punctuationCharacters)
+                return !tokens.contains(bare)
+            }
+        while let f = words.first, glue.contains(f.lowercased()) { words.removeFirst() }
+        while let l = words.last, glue.contains(l.lowercased()) { words.removeLast() }
+        let out = words.joined(separator: " ")
+        return out.isEmpty ? label : out
+    }
+
+    func name(members: [FileRecord], sharedEntities: [String]) async throws -> (String, String, String) {
+        let owners = Set(ownerNames.map { $0.lowercased() })
+        let shared = sharedEntities.filter { !owners.contains($0.lowercased()) }
+        if ProcessInfo.processInfo.environment["SHEAF_NAMER"] == "keywords" {
+            return try keywordName(members: members, sharedEntities: shared)
+        }
+        let lines = try members.prefix(10).map { f -> String in
+            if let sum = f.summary { return "- \(f.docType ?? "file"): \(String(sum.prefix(170)))" }
+            let ex = try store.excerpt(fileID: f.id, maxChars: 220).replacingOccurrences(of: "\n", with: " ")
+            return "- “\(f.name)”\(ex.isEmpty ? "" : ": " + ex)"
+        }
+        let user = """
+        These \(members.count) files were grouped because their contents are closely related. Each line is a file name and how it begins:
+        \(lines.joined(separator: "\n"))
+        \(shared.isEmpty ? "" : "Names they share: \(shared.joined(separator: ", "))")
+
+        Give the group a folder name.
+        - label: 1 to 3 words saying what kind of files these are or what they are about. Never a person's name: names printed on the files (the owner, a parent, a signatory) do not describe the group. A company, product, place or project name is fine. Use words from the lines above, not a generic category. Say only what the lines show: never guess an occasion, trip, event or place that is not written there.
+        - description: one sentence describing what the group contains.
+        - rationale: one sentence explaining what ties these files together.
+        """
+        let j = try await ai.generateJSON(
+            system: "You name groups of related files for a private, on-device file organiser. Be specific and literal. Reply in JSON.",
+            user: user, schema: ClusterEngine.schema, maxTokens: 200)
+        var label = ClusterEngine.capWords(PathSafety.sanitizeComponent(PathSafety.spaced(((j["label"] as? String) ?? "").replacingOccurrences(of: "-", with: " "))))
+        // People's names ("Riya Kapoor's Files", "Ramesh Singh Rao's") say nothing about a group: take them off.
+        label = tidy(label) ?? ClusterEngine.kindLabel(members.map(\.id), kinds: memberKinds(members))
+        if ClusterEngine.looksLikeFileName(label) { label = ClusterEngine.kindLabel(members.map(\.id), kinds: memberKinds(members)) }
+        func sentence(_ v: Any?) -> String {
+            let t = ((v as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            return t.isEmpty || ".!?".contains(t.last!) ? t : t + "."
+        }
+        return (label.isEmpty ? "Related files" : label, sentence(j["description"]), sentence(j["rationale"]))
+    }
+
+    /// A plain, evidence-only name for a collection that is mostly pictures nobody has described
+    /// ("Screenshots", "Photos 2024", "Sprig Illustrations"). Nil when it is not mostly such pictures:
+    /// pictures a vision model has described are named by the writing model from what they show.
+    func pictureName(_ members: [FileRecord]) -> (String, String)? {
+        guard ProcessInfo.processInfo.environment["SHEAF_PICTURE_NAMES"] != "0", !members.isEmpty else { return nil }
+        var kinds: [ImageKind] = [], years: [Int] = [], described = 0
+        for f in members where TextExtractor.isImage(path: f.path, uti: f.uti) {
+            if f.extractMethod == "vision" { described += 1 }
+            let h = ImageKind.header(path: f.path)
+            guard let k = ImageKind.classify(name: f.name, ext: f.ext, text: (try? store.excerpt(fileID: f.id, maxChars: 800)) ?? "", header: h) else { continue }
+            kinds.append(k)
+            if let y = h.year { years.append(y) }
+        }
+        guard described * 2 < max(kinds.count, 1),
+              let n = ImageKind.collectionName(kinds: kinds, total: members.count, names: members.map(\.name), years: years) else { return nil }
+        let label = tidy(n.label).flatMap { $0.isEmpty ? nil : $0 } ?? ImageKind.collectionName(kinds: kinds, total: members.count, names: [], years: years)!.label
+        return (label, n.description)
+    }
+
+    /// Names that need no writing model because the files say what they are: pictures (see pictureName),
+    /// a clear majority of one kind of paper ("Resumes", "Payslips"), or code from one project
+    /// ("Discovery Engine Code"). Nil when the evidence is not clear.
+    func evidenceName(_ members: [FileRecord]) -> (String, String)? {
+        guard ProcessInfo.processInfo.environment["SHEAF_EVIDENCE_NAMES"] != "0", members.count >= 2 else { return nil }
+        if let p = pictureName(members) { return p }
+        let kinds = memberKinds(members)
+        let counts = Dictionary(grouping: kinds.values, by: { $0 }).mapValues(\.count)
+        if let top = counts.max(by: { $0.value < $1.value }), top.key != "software", top.key != "photo",
+           top.value * 10 >= members.count * 7 {
+            let label = ClusterEngine.kindLabel(members.map(\.id), kinds: kinds)
+            if label != "Related Files" { return (label, "\(members.count) \(label.lowercased()).") }
+        }
+        // Code: named after the project folder the files share, below the added folder.
+        let code = members.filter { DocKind.codeExtensions.contains($0.ext.lowercased()) }
+        if code.count * 10 >= members.count * 7 {
+            let roots = Set(((try? store.roots()) ?? []).map(\.path))
+            let dirs = members.map { ($0.path as NSString).deletingLastPathComponent.split(separator: "/").map(String.init) }
+            var common = dirs[0]
+            for d in dirs.dropFirst() { common = Array(zip(common, d).prefix { $0.0 == $0.1 }.map(\.0)) }
+            let generic: Set<String> = ["src", "lib", "app", "scripts", "code", "source", "sources", "js", "py", "tmp", "build", "dist", "public", "static"]
+            var project: String?
+            var path = "/" + common.joined(separator: "/")
+            // Only folders inside an added folder: above it is the user's home, not a project.
+            func inside(_ p: String) -> Bool { roots.contains { p.hasPrefix($0 + "/") } }
+            while !common.isEmpty, inside(path) {
+                let last = common.last!
+                if !generic.contains(last.lowercased()) { project = last; break }
+                common.removeLast(); path = "/" + common.joined(separator: "/")
+            }
+            // No project folder: the writing model names it from what the code says.
+            guard project != nil else { return nil }
+            let word = project.map { PathSafety.spaced($0.replacingOccurrences(of: "[-_.]", with: " ", options: .regularExpression)).capitalized }
+            let label = ClusterEngine.capWords([word, "Code"].compactMap { $0 }.joined(separator: " "))
+            return (tidy(label) ?? "Code", "\(members.count) code files" + (project.map { " from \($0)" } ?? "") + ".")
+        }
+        return nil
+    }
+
+    /// What a group plainly is, when its files say so: "kind:resume" (7 in 10 are one kind of paper) or
+    /// "pic:illustration:sprig" (pictures of one kind sharing a file-name word). Nil otherwise.
+    func evidenceKey(_ g: [Int64], files: [Int64: FileRecord], kinds: [Int64: String]) -> String? {
+        let counts = Dictionary(grouping: g.compactMap { kinds[$0] }, by: { $0 }).mapValues(\.count)
+        if let top = counts.max(by: { $0.value < $1.value }), !DocKind.broadKinds.contains(top.key), top.key != "portrait photo",
+           top.value * 10 >= g.count * 7 { return "kind:" + top.key }
+        let members = g.compactMap { files[$0] }
+        var pics: [ImageKind] = []
+        for f in members where TextExtractor.isImage(path: f.path, uti: f.uti) {
+            if let k = ImageKind.classify(name: f.name, ext: f.ext, text: (try? store.excerpt(fileID: f.id, maxChars: 800)) ?? "",
+                                          header: ImageKind.header(path: f.path)) { pics.append(k) }
+        }
+        guard pics.count * 10 >= g.count * 7, let word = ImageKind.sharedNameWord(members.map(\.name)) else { return nil }
+        let top = Dictionary(grouping: pics, by: { $0 }).max { $0.value.count < $1.value.count }!.key
+        return "pic:\(top.rawValue):\(word)"
+    }
+
+    /// Joins groups that are plainly the same thing (three piles of one person's résumés) when together
+    /// they stay within the size a collection may have. The largest pile absorbs the others.
+    static func mergeSameKind(_ groups: [[Int64]], key: ([Int64]) -> String?, limit: Int) -> [[Int64]] {
+        guard ProcessInfo.processInfo.environment["SHEAF_MERGE_KIND"] != "0" else { return groups }
+        var out: [[Int64]] = [], slot: [String: Int] = [:]
+        for g in groups.sorted(by: { $0.count > $1.count }) {
+            if let k = key(g), let i = slot[k], out[i].count + g.count <= limit {
+                out[i] += g
+            } else {
+                if let k = key(g), slot[k] == nil { slot[k] = out.count }
+                out.append(g)
+            }
+        }
+        return out
+    }
+
+    /// Names several groups in one call to the writing model: most of the time of a call is the model
+    /// reading its instructions, so six groups at once take about as long as two did one at a time.
+    /// Returns a (label, description) per group, or nil where the model gave nothing usable.
+    func nameBatch(_ groups: [(members: [FileRecord], shared: [String])]) async throws -> [(String, String)?] {
+        let owners = Set(ownerNames.map { $0.lowercased() })
+        var blocks: [String] = []
+        for (i, g) in groups.enumerated() {
+            let lines = try g.members.prefix(5).map { f -> String in
+                if let sum = f.summary { return "  - \(String(sum.prefix(110)))" }
+                let ex = try store.excerpt(fileID: f.id, maxChars: 110).replacingOccurrences(of: "\n", with: " ")
+                return "  - “\(f.name)”\(ex.isEmpty ? "" : ": " + ex)"
+            }
+            let shared = g.shared.filter { !owners.contains($0.lowercased()) }
+            blocks.append("Group \(i + 1) (\(g.members.count) files):\n" + lines.joined(separator: "\n")
+                          + (shared.isEmpty ? "" : "\n  Shared names: " + shared.joined(separator: ", ")))
+        }
+        let user = """
+        Each group below is files whose contents are closely related. Name every group.
+        - label: 1 to 3 words saying what kind of files these are or what they are about. Never a person's name. A company, product, place or project name is fine. Use words from the lines above, not a generic category. Say only what the lines show: never guess an occasion, trip, event or place that is not written there. Different groups get different labels.
+        - description: one short sentence about what the group contains.
+
+        \(blocks.joined(separator: "\n\n"))
+        """
+        let schema: [String: Any] = [
+            "type": "object", "required": ["groups"],
+            "properties": ["groups": ["type": "array", "items": [
+                "type": "object", "required": ["group", "label", "description"],
+                "properties": ["group": ["type": "integer"], "label": ["type": "string"], "description": ["type": "string"]],
+            ]]],
+        ]
+        let j = try await ai.generateJSON(
+            system: "You name groups of related files for a private, on-device file organiser. Be specific and literal. Reply in JSON.",
+            user: user, schema: schema, maxTokens: 70 * groups.count + 40)
+        var out = [(String, String)?](repeating: nil, count: groups.count)
+        for item in (j["groups"] as? [[String: Any]]) ?? [] {
+            guard let n = (item["group"] as? NSNumber)?.intValue, n >= 1, n <= groups.count else { continue }
+            var label = ClusterEngine.capWords(PathSafety.sanitizeComponent(PathSafety.spaced(((item["label"] as? String) ?? "").replacingOccurrences(of: "-", with: " "))))
+            label = tidy(label) ?? ClusterEngine.kindLabel(groups[n - 1].members.map(\.id), kinds: memberKinds(groups[n - 1].members))
+            if ClusterEngine.looksLikeFileName(label) { continue }
+            guard !label.isEmpty else { continue }
+            var d = ((item["description"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            if let last = d.last, !".!?".contains(last) { d += "." }
+            out[n - 1] = (label, d)
+        }
+        return out
+    }
+
+    /// Recomputes groups. A group that is mostly unchanged keeps its existing name, so
+    /// adding a file does not rename folders the user has already seen.
+    ///
+    /// Groups are saved straight away (new ones without a name) and then named one at a
+    /// time, largest first, so they appear immediately and naming can be stopped and
+    /// resumed. `progress` receives (named so far, total to name).
+    @discardableResult
+    public func recluster(progress: @escaping (Int, Int) -> Void = { _, _ in },
+                          isCancelled: @escaping () -> Bool = { false }) async throws -> [Cluster] {
+        let files = Dictionary(uniqueKeysWithValues: try store.files().filter { $0.status == .indexed }.map { ($0.id, $0) })
+        let rels = try store.allRelationships().filter { files[$0.a] != nil && files[$0.b] != nil }
+        let rawEdges = RelationshipEngine.combinedEdges(rels)
+        // Files the user placed by hand are taken out before automatic grouping and put back
+        // exactly where the user wants them afterwards.
+        let pins = try store.pins().filter { files[$0.key] != nil }
+        // Files with almost no text ("untitled.txt", an empty note) look like everything; they never
+        // count as a strong fit. Photos are judged by what they show, so they are left out of this.
+        let lengths = (try? store.textLengths()) ?? [:]
+        let photo: Set<String> = ["jpg", "jpeg", "png", "heic", "gif", "webp", "tiff", "bmp"]
+        let thin = Set(files.values.filter { !photo.contains($0.ext.lowercased()) && (lengths[$0.id] ?? 0) < 40 }.map(\.id))
+        // The kind of paper (résumé, certificate, marksheet…) from names and first pages: same kind pulls
+        // together, different kinds pull apart. Grouping only; the stored relationships are unchanged.
+        var kinds: [Int64: String] = [:]
+        for f in files.values { if let k = DocKind.guess(name: f.name, text: (try? store.excerpt(fileID: f.id, maxChars: 1500)) ?? "") { kinds[f.id] = k } }
+        let allEdges = ClusterEngine.withFolderContext(DocKind.adjust(rawEdges, kinds: kinds), files: Array(files.values),
+                                                    roots: Set(((try? store.roots()) ?? []).map(\.path)))
+        // How finely to split: "broad" (default) keeps larger collections, "detailed" splits anything over 16.
+        let split = store.setting("collectionDetail") == "detailed" ? 16 : 40
+        let rootPaths = Set(((try? store.roots()) ?? []).map(\.path))
+        let datasets = ClusterEngine.datasets(files: files.values.map { ($0.id, $0.path) }, roots: rootPaths)
+        let inDataset = Set(datasets.values.flatMap { $0 })
+        let edges = inDataset.isEmpty ? allEdges : allEdges.filter { !inDataset.contains($0.key.a) && !inDataset.contains($0.key.b) }
+        let graded = ClusterEngine.refine(ClusterEngine.communities(nodes: files.keys.filter { !inDataset.contains($0) }, edges: edges)
+            .map { $0.filter { pins[$0] == nil } }.filter { $0.count >= 2 }, edges: edges, splitAbove: split, thin: thin, kinds: kinds)
+        let groups = ClusterEngine.mergeSameKind(graded.groups, key: { evidenceKey($0, files: files, kinds: kinds) }, limit: split)
+        // Very weak members are not shown; name matching uses only the ones that are.
+        func shown(_ g: [Int64]) -> Set<Int64> { Set(g.filter { graded.tier[$0] != .veryWeak }) }
+        // Names written under older naming rules are dropped once, except the ones the user typed.
+        let namingVersion = "4"
+        // Names of groups the user moved files into count as theirs too.
+        let userTyped = Set((store.setting("userLabels") ?? "").split(separator: "\n").map(String.init))
+            .union(pins.values.filter { !$0.isEmpty }.map { $0.lowercased() })
+        let previous = try store.clusters().filter { !$0.label.isEmpty }
+            .filter { store.setting("namingVersion") == namingVersion || userTyped.contains($0.label.lowercased()) }
+
+        var out: [(label: String, description: String, rationale: String, members: [(Int64, Double)])] = []
+        var used = Set<String>()
+        // Names the user typed are always kept; a guessed name on a collection of undescribed pictures is not.
+        let userNamed = Set((store.setting("userLabels") ?? "").split(separator: "\n").map(String.init))
+        func keepable(_ old: Cluster, _ g: [Int64]) -> Bool {
+            if userNamed.contains(old.label.lowercased()) { return true }
+            if ClusterEngine.looksLikeFileName(old.label) { return false }
+            return evidenceName(g.compactMap { files[$0] }) == nil
+        }
+        for g in groups {
+            let set = shown(g)
+            var label = "", desc = "", why = ""
+            if let old = previous.max(by: { jaccard(Set($0.memberIDs), set) < jaccard(Set($1.memberIDs), set) }),
+               jaccard(Set(old.memberIDs), set) >= 0.6, !used.contains(old.label.lowercased()), tidy(old.label) != nil, keepable(old, g) {
+                // Kept, but without people's names; if only a name was left, it is named afresh.
+                let cleaned = tidy(old.label) ?? ""
+                (label, desc, why) = (cleaned, cleaned.isEmpty ? "" : old.description, old.rationale)
+                used.insert(label.lowercased())
+            }
+            let scored = g.map { id in (id, g.reduce(0.0) { $0 + (edges[Pair(id, $1)] ?? 0) }) }
+            out.append((label, desc, why, scored))
+        }
+        var wanted: [String: [Int64]] = [:]
+        for (file, label) in pins where !label.isEmpty { wanted[label, default: []].append(file) }
+        for (label, ids) in wanted.sorted(by: { $0.key < $1.key }) {
+            let members = ids.sorted().map { ($0, 0.0) }
+            if let i = out.firstIndex(where: { $0.label.caseInsensitiveCompare(label) == .orderedSame }) {
+                out[i].members += members
+            } else {
+                let old = previous.first { $0.label.caseInsensitiveCompare(label) == .orderedSame }
+                out.append((label, old?.description ?? "", old?.rationale ?? "You created this group.", members))
+            }
+        }
+        for (dir, ids) in datasets.sorted(by: { $0.key < $1.key }) {
+            let pinned = Set(pins.keys)
+            let members = ids.filter { !pinned.contains($0) }.sorted().map { ($0, 0.0) }
+            guard !members.isEmpty else { continue }
+            let name = ClusterEngine.capWords(PathSafety.spaced((dir as NSString).lastPathComponent.replacingOccurrences(of: "[-_.]", with: " ", options: .regularExpression)).capitalized)
+            var label = (name.split(separator: " ").count >= 3 ? name : name + " Dataset")
+            if out.contains(where: { $0.label.lowercased() == label.lowercased() }) { label += " 2" }
+            out.append((label, "\(members.count) files a program generated in \((dir as NSString).lastPathComponent).",
+                        "Folders that differ only by a number: output of a tool, kept together.", members))
+        }
+        try store.replaceClusters(out, tiers: graded.tier.mapValues(\.rawValue))
+        store.setSetting("namingVersion", namingVersion)
+
+        return try await nameUnnamed(progress: progress, isCancelled: isCancelled)
+    }
+
+    /// Names every collection that has no name yet, largest first. Safe to stop and run again: a run
+    /// cut short (Sheaf quit while naming) picks up where it stopped. Saved names are first cleaned of
+    /// people's names; any left empty are named again too.
+    @discardableResult
+    public func nameUnnamed(progress: @escaping (Int, Int) -> Void = { _, _ in },
+                            isCancelled: @escaping () -> Bool = { false }) async throws -> [Cluster] {
+        try tidyNames()
+        let files = Dictionary(uniqueKeysWithValues: try store.files().filter { $0.status == .indexed }.map { ($0.id, $0) })
+        var used = Set(try store.clusters().map { $0.label.lowercased() }.filter { !$0.isEmpty })
+        let entityIndex = try store.entityIndex()
+        let entityNames = try store.entityNames()
+        let unnamed = try store.clusters().filter { $0.label.isEmpty }.sorted { $0.memberIDs.count > $1.memberIDs.count }
+        // Six groups per call to the writing model; a group the batch could not name is named on its own.
+        var named: [Int64: (String, String, String)] = [:]
+        let batchSize = ProcessInfo.processInfo.environment["SHEAF_NAME_BATCH"].flatMap(Int.init) ?? 6
+        func inputs(_ c: Cluster) -> (members: [FileRecord], shared: [String]) {
+            let set = Set(c.memberIDs)
+            let shared = entityIndex.filter { Set($0.value).intersection(set).count >= max(2, set.count / 2) }
+                .sorted { $0.value.count > $1.value.count }.prefix(5).compactMap { entityNames[$0.key] }
+            return (c.memberIDs.compactMap { files[$0] }, shared)
+        }
+        // Pictures nobody has described get a plain name from evidence, not a guess from the writing model.
+        var pictures = Set<Int64>()
+        for c in unnamed { if let p = evidenceName(inputs(c).members) { named[c.id] = (p.0, p.1, p.1); pictures.insert(c.id) } }
+        for (i, c) in unnamed.enumerated() {
+            if isCancelled() { break }
+            progress(i, unnamed.count)
+            if i % batchSize == 0, batchSize > 1,
+               ProcessInfo.processInfo.environment["SHEAF_NAMER"] != "keywords" {
+                let batch = Array(unnamed[i..<min(i + batchSize, unnamed.count)]).filter { named[$0.id] == nil }
+                if !batch.isEmpty, let got = try? await nameBatch(batch.map(inputs)) {
+                    for (c2, r) in zip(batch, got) { if let r { named[c2.id] = (r.0, r.1, r.1) } }
+                }
+            }
+            let (members, shared) = inputs(c)
+            let result: (String, String, String)
+            if let r = named[c.id] { result = r }
+            else if let r = try? await name(members: members, sharedEntities: shared) { result = r }
+            else { continue }
+            let (label, desc, why) = result
+            // Another run may have named collections meanwhile: check against what is saved now.
+            used.formUnion(((try? store.clusters()) ?? []).map { $0.label.lowercased() }.filter { !$0.isEmpty })
+            var unique = label, n = 2
+            if used.contains(unique.lowercased()) {
+                // A second "Educational Certificates" says what sets it apart before falling back to a number:
+                // the kind of papers it mostly is, or the year most of its files are from.
+                let kind = ClusterEngine.kindLabel(c.memberIDs, kinds: memberKinds(members))
+                let years = members.map { f -> Int in
+                    if let r = f.name.range(of: "(19|20)\\d{2}", options: .regularExpression), let y = Int(f.name[r]) { return y }
+                    return Calendar.current.component(.year, from: Date(timeIntervalSince1970: f.mtime))
+                }
+                let year = Dictionary(grouping: years, by: { $0 }).max { $0.value.count < $1.value.count }?.key
+                let words = label.split(separator: " ")
+                let short = words.count >= 3 ? words.prefix(2).joined(separator: " ") : label
+                // A word these files share and the rest of the library rarely uses ("Zepto Observation Logs").
+                let lw = Set(label.lowercased().split(separator: " ").map(String.init))
+                // Not for pictures: their words are the classifier's guesses ("easter egg") and stray marks.
+                let distinct = pictures.contains(c.id) ? nil : (try? keywordName(members: members, sharedEntities: shared))?.0
+                    .split(separator: " ").map(String.init).first { !lw.contains($0.lowercased()) && $0.count >= 3 }
+                let options = [distinct.map { ClusterEngine.capWords("\($0) \(short)") },
+                               kind == "Related Files" ? nil : kind, year.map { "\(short) \($0)" }].compactMap { $0 }
+                // A qualifier is checked like any name: never part of the owner's name ("Kash" from "Arjun").
+                let ownerBits = ownerNames.flatMap { Store.normalizeEntity($0).split(separator: " ").map(String.init) }
+                let clean = options.compactMap { o -> String? in
+                    let first = o.split(separator: " ").first.map { String($0).lowercased() } ?? ""
+                    if ownerBits.contains(where: { $0.contains(first) && first.count >= 3 }) || personWords.contains(first) { return nil }
+                    return tidy(o)
+                }
+                if let pick = clean.first(where: { !used.contains($0.lowercased()) }) { unique = pick }
+            }
+            while used.contains(unique.lowercased()) { unique = "\(label) \(n)"; n += 1 }
+            used.insert(unique.lowercased())
+            try store.nameCluster(c.id, label: unique, description: desc, rationale: why)
+        }
+        progress(unnamed.count, unnamed.count)
+        return try store.clusters()
+    }
+
+    func jaccard(_ a: Set<Int64>, _ b: Set<Int64>) -> Double {
+        let u = a.union(b).count
+        return u == 0 ? 0 : Double(a.intersection(b).count) / Double(u)
+    }
+
+    /// Human-readable reason a file sits in its group, built from stored relationships.
+    public static func explainMembership(fileID: Int64, cluster: Cluster, store: Store, includeRationale: Bool = true) throws -> String {
+        let members = Set(cluster.memberIDs)
+        var byOther: [Int64: [Relationship]] = [:]
+        for r in try store.relationships(fileID: fileID) where members.contains(r.other(fileID)) {
+            byOther[r.other(fileID), default: []].append(r)
+        }
+        let ranked = byOther.sorted { $0.value.reduce(0) { $0 + $1.weight } > $1.value.reduce(0) { $0 + $1.weight } }.prefix(2)
+        var parts: [String] = []
+        for (other, rs) in ranked {
+            guard let f = try store.file(other) else { continue }
+            let bits = rs.map { r -> String in
+                r.kind == "semantic" ? "\(Int((r.weight * 100).rounded()))% similar in meaning"
+                    : r.explanation.replacingOccurrences(of: "Both mention", with: "both mention").replacingOccurrences(of: ".", with: "")
+            }
+            parts.append("“\(f.name)” (\(bits.joined(separator: "; ")))")
+        }
+        var s = includeRationale ? cluster.rationale.trimmingCharacters(in: .whitespaces) : ""
+        if !parts.isEmpty { s += (s.isEmpty ? "" : " ") + "Closest to \(parts.joined(separator: " and "))." }
+        return s
+    }
+
+    /// A few words on what a file shares with the rest of its group, for the Organise list:
+    /// "Mentions Suresh Rao, rent", "About leases, deposits". Rules only; empty when nothing specific is known.
+    public static func briefReason(fileID: Int64, cluster: Cluster, store: Store) -> String {
+        let members = Set(cluster.memberIDs)
+        let rels = ((try? store.relationships(fileID: fileID)) ?? []).filter { members.contains($0.other(fileID)) }
+            .sorted { $0.weight > $1.weight }
+        // Names the file shares with another member: "Both mention A, B."
+        for r in rels where r.kind != "semantic" && r.explanation.hasPrefix("Both mention ") {
+            let names = r.explanation.dropFirst("Both mention ".count).trimmingCharacters(in: CharacterSet(charactersIn: ". "))
+                .components(separatedBy: ", ").filter { !$0.isEmpty }
+            if !names.isEmpty { return "Mentions " + names.prefix(2).joined(separator: ", ") }
+        }
+        // Topics it has in common with its closest relative.
+        if let me = try? store.file(fileID) {
+            for r in rels {
+                guard let other = try? store.file(r.other(fileID)) else { continue }
+                let shared = me.topics.filter { t in other.topics.contains { $0.caseInsensitiveCompare(t) == .orderedSame } }
+                if !shared.isEmpty { return "About " + shared.prefix(2).joined(separator: ", ") }
+            }
+            if let top = rels.first, let other = try? store.file(top.other(fileID)) {
+                let n = (other.name as NSString).deletingPathExtension
+                return "Similar to " + (n.count > 28 ? String(n.prefix(27)) + "…" : n)
+            }
+        }
+        return ""
+    }
+}

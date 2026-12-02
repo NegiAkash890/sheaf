@@ -1,0 +1,135 @@
+import Foundation
+
+/// Turns discovered groups into a *proposal*: a list of moves (and optional renames)
+/// inside one folder. Proposing touches nothing on disk.
+public final class Organizer: @unchecked Sendable {
+    let store: Store
+    public init(store: Store) { self.store = store }
+
+    /// Renaming needs a model-suggested name per file. Only grouped files that do not
+    /// have one yet are sent to the reasoning model.
+    public func prepareNames(rootID: Int64, ai: OllamaClient, progress: @escaping (Int, Int) -> Void = { _, _ in }) async {
+        let ids = ((try? store.clusters()) ?? []).flatMap { $0.memberIDs }
+        let todo = ids.compactMap { try? store.file($0) }
+            .filter { $0.rootID == rootID && $0.suggestedName == nil && $0.extractMethod != "metadata" }
+        let indexer = Indexer(store: store, ai: ai)
+        let engine = ClusterEngine(store: store, ai: ai)
+        indexer.owners = engine.ownerNames
+        indexer.ownerPeople = engine.ownerPeople
+        indexer.issuerBook = engine.issuerBook()
+        // A few at a time: the writing model is mostly waiting between calls, so this is about 2x quicker; two is as fast as four.
+        let width = max(1, ProcessInfo.processInfo.environment["SHEAF_RENAME_PARALLEL"].flatMap(Int.init) ?? 2)
+        progress(0, todo.count)
+        await withTaskGroup(of: Void.self) { group in
+            var next = 0
+            while next < min(width, todo.count) {
+                let f = todo[next]; next += 1
+                group.addTask { _ = try? await indexer.suggestName(fileID: f.id) }
+            }
+            var finished = 0
+            while await group.next() != nil {
+                finished += 1; progress(finished, todo.count)
+                if next < todo.count {
+                    let f = todo[next]; next += 1
+                    group.addTask { _ = try? await indexer.suggestName(fileID: f.id) }
+                }
+            }
+        }
+    }
+
+    /// Where a group's files should live inside `root`.
+    /// 1. If most of the group already sits together in one subfolder, that folder is its
+    ///    home: the rest joins it and nothing new is created.
+    /// 2. Otherwise, if a folder directly inside `root` already carries the group's name
+    ///    (ignoring case and plurals), that folder is used.
+    /// 3. Otherwise a new folder named after the group is proposed.
+    func home(for members: [FileRecord], root: RootFolder, label: String) -> (folder: String, existing: Bool, why: String) {
+        let fm = FileManager.default
+        var byDir: [String: Int] = [:]
+        let inside = members.filter { $0.path.hasPrefix(root.path + "/") }
+        for f in inside {
+            let dir = (f.path as NSString).deletingLastPathComponent
+            if dir != root.path { byDir[dir, default: 0] += 1 }
+        }
+        if let (dir, n) = byDir.max(by: { ($0.value, $1.key) < ($1.value, $0.key) }), n >= 2, n * 2 >= max(inside.count, 1) {
+            return (dir, true, "\(n) of these files are already together in “\((dir as NSString).lastPathComponent)”, so the rest join them there. No new folder is created.")
+        }
+        func words(_ s: String) -> Set<String> {
+            Set(s.lowercased().components(separatedBy: CharacterSet.alphanumerics.inverted).filter { $0.count >= 3 }
+                .map { $0.hasSuffix("s") ? String($0.dropLast()) : $0 })
+        }
+        let want = words(label)
+        for name in ((try? fm.contentsOfDirectory(atPath: root.path)) ?? []).sorted() where !name.hasPrefix(".") {
+            var isDir: ObjCBool = false
+            let path = root.path + "/" + name
+            guard fm.fileExists(atPath: path, isDirectory: &isDir), isDir.boolValue else { continue }
+            let have = words(name)
+            if !have.isEmpty, !want.isEmpty, have.isSubset(of: want) || want.isSubset(of: have) {
+                return (path, true, "A folder called “\(name)” already exists here, so these files go into it instead of a new folder.")
+            }
+        }
+        return (root.path + "/" + PathSafety.sanitizeComponent(label), false, "")
+    }
+
+    /// Builds a proposal for one folder. With `onlyGroup`, the proposal covers just that
+    /// group and gathers its files from every folder Sheaf knows about.
+    public func propose(rootID: Int64, rename: Bool, onlyGroup: Int64? = nil) throws -> Int64 {
+        guard let root = try store.root(rootID) else { throw AIError("Folder not found") }
+        let fm = FileManager.default
+        var ops: [(fileID: Int64, src: String, dst: String, reason: String)] = []
+        var briefs: [Int64: String] = [:]
+        var folders: [PlanFolder] = []
+        var claimed = Set<String>()
+        // One spelling per word across all the new names ("Orbit Learning", not "Orbit Learning" in one and "Orbit Learning" in the next).
+        let named = try store.files(rootID: onlyGroup == nil ? rootID : nil).compactMap { f in f.suggestedName.map { (f.id, $0) } }
+        let spelled = Dictionary(uniqueKeysWithValues: zip(named.map(\.0), NameTemplate.sameSpelling(named.map(\.1))))
+        for c in try store.clusters() where onlyGroup == nil || c.id == onlyGroup {
+            let everyone = try c.memberIDs.compactMap { try store.file($0) }.filter { !$0.missing }
+            let members = onlyGroup == nil ? everyone.filter { $0.rootID == rootID } : everyone
+            guard members.count >= (onlyGroup == nil ? 2 : 1) else { continue }
+            guard !PathSafety.sanitizeComponent(c.label).isEmpty else { continue }     // still waiting for its name
+            let place = home(for: members, root: root, label: c.label)
+            var moved = 0
+            for f in members {
+                var base = (f.name as NSString).deletingPathExtension
+                var renamed = false
+                if rename, let s = spelled[f.id] ?? f.suggestedName, !s.isEmpty, s.caseInsensitiveCompare(base) != .orderedSame {
+                    base = s; renamed = true
+                }
+                let ext = (f.name as NSString).pathExtension
+                func candidate(_ n: Int) -> String {
+                    let stem = n == 1 ? base : "\(base) \(n)"
+                    return "\(place.folder)/\(ext.isEmpty ? stem : stem + "." + ext)"
+                }
+                var n = 1
+                var dst = candidate(n)
+                if dst == f.path { continue }     // already where it belongs
+                while claimed.contains(dst.lowercased()) || (fm.fileExists(atPath: dst) && dst.lowercased() != f.path.lowercased()) {
+                    n += 1; dst = candidate(n)
+                }
+                claimed.insert(dst.lowercased())
+                // The per-file reason is only the part specific to this file; what the whole
+                // folder has in common is recorded once, on the folder.
+                var reason = (try? ClusterEngine.explainMembership(fileID: f.id, cluster: c, store: store, includeRationale: false)) ?? ""
+                if renamed, let s = f.summary, !s.isEmpty { reason += (reason.isEmpty ? "" : " ") + "New name reflects its content: \(s)" }
+                ops.append((f.id, f.path, dst, reason))
+                briefs[f.id] = ClusterEngine.briefReason(fileID: f.id, cluster: c, store: store)
+                moved += 1
+            }
+            if moved > 0 {
+                let about = [c.description.isEmpty ? c.rationale : c.description, place.why].filter { !$0.isEmpty }.joined(separator: " ")
+                if let i = folders.firstIndex(where: { $0.folder == place.folder }) {
+                    // Two groups share a home folder: keep both reasons, each under its group's name.
+                    if !folders[i].note.hasPrefix(folders[i].groupLabel + ": ") { folders[i].note = folders[i].groupLabel + ": " + folders[i].note }
+                    folders[i].note += "\n" + c.label + ": " + about
+                } else {
+                    folders.append(PlanFolder(folder: place.folder, note: about, existing: place.existing, groupLabel: c.label))
+                }
+            }
+        }
+        let id = try store.createPlan(rootID: rootID, ops: ops)
+        try store.setBriefs(planID: id, briefs)
+        try store.setPlanFolders(id, folders)
+        return id
+    }
+}

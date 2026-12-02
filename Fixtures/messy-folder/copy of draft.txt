@@ -1,0 +1,8 @@
+Dear Hiring Manager,
+I am writing to apply for the Associate Product Manager role at Northwind Labs.
+For the past two years I worked as a software engineer on a learning platform, where I shipped a counsellor dashboard used by 300 advisors and cut page load time by 40 percent.
+I moved towards product work because I kept asking why we were building things, not only how.
+I recently led a small team building a habit tracker for students, taking it from interviews to a working beta.
+I would welcome the chance to discuss how I can contribute to Northwind Labs.
+Sincerely,
+Arjun Sethi

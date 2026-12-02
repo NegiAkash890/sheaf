@@ -1,0 +1,1328 @@
+{
+ "label": "A2 granite3.3 2b fixed",
+ "namer": "granite3.3:2b",
+ "embed": "embeddinggemma-2:270m-q8_0-text",
+ "index_seconds": 73,
+ "rename_seconds": 130,
+ "chat_ram_mb": 1698,
+ "groups_found": 7,
+ "pair_precision": 0.504,
+ "pair_recall": 0.92,
+ "pair_f1": 0.651,
+ "loners_grouped": [
+  "wifi setup.txt",
+  "untitled.txt",
+  "todo.txt"
+ ],
+ "ambiguous_landed": {
+  "🏖️ beach run!!.txt": "Goa Vacation Files",
+  "Goa photos.zip": "Goa Vacation Files"
+ },
+ "group_names": {
+  "exact": 0,
+  "related": 4,
+  "off": 7,
+  "missing": 0
+ },
+ "names_over_3_words": 0,
+ "file_names": {
+  "good": 47,
+  "changed": 12,
+  "unchanged": 3
+ },
+ "search": {
+  "all": {
+   "n": 35,
+   "recall@1": 0.886,
+   "mrr": 0.924
+  },
+  "code": {
+   "n": 1,
+   "recall@1": 1.0,
+   "mrr": 1.0
+  },
+  "deep text": {
+   "n": 2,
+   "recall@1": 1.0,
+   "mrr": 1.0
+  },
+  "exact": {
+   "n": 6,
+   "recall@1": 0.833,
+   "mrr": 0.917
+  },
+  "image text": {
+   "n": 5,
+   "recall@1": 1.0,
+   "mrr": 1.0
+  },
+  "misleading name": {
+   "n": 1,
+   "recall@1": 1.0,
+   "mrr": 1.0
+  },
+  "other language": {
+   "n": 2,
+   "recall@1": 1.0,
+   "mrr": 1.0
+  },
+  "page": {
+   "n": 1,
+   "recall@1": 1.0,
+   "mrr": 1.0
+  },
+  "paraphrase": {
+   "n": 10,
+   "recall@1": 0.8,
+   "mrr": 0.883
+  },
+  "photo": {
+   "n": 4,
+   "recall@1": 1.0,
+   "mrr": 1.0
+  },
+  "scanned pdf": {
+   "n": 1,
+   "recall@1": 1.0,
+   "mrr": 1.0
+  },
+  "sideways image": {
+   "n": 1,
+   "recall@1": 0.0,
+   "mrr": 0.0
+  },
+  "word file": {
+   "n": 1,
+   "recall@1": 1.0,
+   "mrr": 1.0
+  }
+ },
+ "detail": {
+  "groups": [
+   {
+    "label": "Animal and Plant",
+    "files": [
+     "IMG_0101 copy.jpg",
+     "IMG_0101.jpg",
+     "IMG_0102.jpg",
+     "IMG_0103.jpg",
+     "IMG_0104.jpg",
+     "IMG_0201.jpg",
+     "IMG_0202.jpg",
+     "IMG_0203.jpg",
+     "IMG_0204.jpg",
+     "IMG_0301.jpg",
+     "IMG_0302.jpg",
+     "IMG_0303.jpg",
+     "IMG_9931.jpg",
+     "WhatsApp Image 2026-02-15.jpeg",
+     "todo.txt",
+     "untitled.txt"
+    ]
+   },
+   {
+    "label": "Goa Vacation Files",
+    "files": [
+     "Goa photos.zip",
+     "Goa/notes.txt",
+     "IMG_4471.png",
+     "expenses (1).csv",
+     "flight_eticket (1).pdf",
+     "flight_eticket.pdf",
+     "packing.md",
+     "plan v2.txt",
+     "plan.csv",
+     "receipt_0091.jpg",
+     "runs log.csv",
+     "🏖️ beach run!!.txt"
+    ]
+   },
+   {
+    "label": "Riya Kapoor's Financial",
+    "files": [
+     "80C proofs.csv",
+     "Re_ geyser.txt",
+     "Scan 14-06-2026.pdf",
+     "agreement_final_FINAL.pdf",
+     "car service.txt",
+     "form16 summary.txt",
+     "itr notes.txt",
+     "kal ka plan.txt",
+     "moving checklist.txt",
+     "race_bib.png",
+     "rent receipts.csv",
+     "scan_2211.png"
+    ]
+   },
+   {
+    "label": "Recipe Collection",
+    "files": [
+     "Untitled 3.txt",
+     "groceries.txt",
+     "new doc.txt",
+     "मसाला डोसा.txt"
+    ]
+   },
+   {
+    "label": "Kitebase Sync Files",
+    "files": [
+     "Kitebase/CHANGELOG.md",
+     "Kitebase/notes.txt",
+     "Kitebase/sync_fix.swift",
+     "api.json",
+     "bug 412.txt",
+     "prd.md",
+     "screenshot 2026-01-12.png",
+     "standup notes.txt",
+     "wifi setup.txt"
+    ]
+   },
+   {
+    "label": "recipe collection 2",
+    "files": [
+     "recipe card.jpg",
+     "tax_2026.txt"
+    ]
+   },
+   {
+    "label": "Riya Kapoor's Job",
+    "files": [
+     "Archive/2024/old resume.md",
+     "Negotiation points.docx",
+     "cover letter draft.txt",
+     "interview prep.md",
+     "offer.pdf",
+     "resume notes.md"
+    ]
+   }
+  ],
+  "names": [
+   {
+    "theme": "goa trip",
+    "golden": "Goa Trip",
+    "got": "Goa Vacation Files",
+    "words": 3,
+    "verdict": "related"
+   },
+   {
+    "theme": "flat rental",
+    "golden": "Indiranagar Flat",
+    "got": "Riya Kapoor's Financial",
+    "words": 3,
+    "verdict": "off"
+   },
+   {
+    "theme": "taxes",
+    "golden": "Tax Filing 2026",
+    "got": "Riya Kapoor's Financial",
+    "words": 3,
+    "verdict": "off"
+   },
+   {
+    "theme": "job search",
+    "golden": "Brightwave Job Application",
+    "got": "Riya Kapoor's Job",
+    "words": 3,
+    "verdict": "related"
+   },
+   {
+    "theme": "kitebase app",
+    "golden": "Kitebase App",
+    "got": "Kitebase Sync Files",
+    "words": 3,
+    "verdict": "related"
+   },
+   {
+    "theme": "cooking",
+    "golden": "Recipes",
+    "got": "Recipe Collection",
+    "words": 2,
+    "verdict": "off"
+   },
+   {
+    "theme": "running",
+    "golden": "Marathon Training",
+    "got": "Goa Vacation Files",
+    "words": 3,
+    "verdict": "off"
+   },
+   {
+    "theme": "bird photos",
+    "golden": "Bird Photos",
+    "got": "Animal and Plant",
+    "words": 3,
+    "verdict": "related"
+   },
+   {
+    "theme": "flower photos",
+    "golden": "Flower Photos",
+    "got": "Animal and Plant",
+    "words": 3,
+    "verdict": "off"
+   },
+   {
+    "theme": "sports photos",
+    "golden": "Sports Photos",
+    "got": "Animal and Plant",
+    "words": 3,
+    "verdict": "off"
+   },
+   {
+    "theme": "car service",
+    "golden": "Car Service",
+    "got": "Animal and Plant",
+    "words": 3,
+    "verdict": "off"
+   }
+  ],
+  "file_names": [
+   {
+    "file": "flight_eticket.pdf",
+    "golden": "Goa Flight E-Ticket",
+    "got": "IndiGo E-Ticket Itinerary Ms Riya Kapoor",
+    "verdict": "good"
+   },
+   {
+    "file": "IMG_4471.png",
+    "golden": "Casa Azul Hotel Booking",
+    "got": "Travel Confirmation",
+    "verdict": "changed"
+   },
+   {
+    "file": "packing.md",
+    "golden": "Goa Packing List",
+    "got": "goa pack list",
+    "verdict": "good"
+   },
+   {
+    "file": "plan v2.txt",
+    "golden": "Goa Itinerary",
+    "got": "Goa DayByDay Plan",
+    "verdict": "good"
+   },
+   {
+    "file": "expenses (1).csv",
+    "golden": "Goa Trip Expenses",
+    "got": "Travel Expenses",
+    "verdict": "good"
+   },
+   {
+    "file": "receipt_0091.jpg",
+    "golden": "Fisherman's Wharf Receipt",
+    "got": "Fisherman's Warf Goan Menu",
+    "verdict": "good"
+   },
+   {
+    "file": "agreement_final_FINAL.pdf",
+    "golden": "Rental Agreement",
+    "got": "Rental Agreement",
+    "verdict": "good"
+   },
+   {
+    "file": "scan_2211.png",
+    "golden": "BESCOM Bill January 2026",
+    "got": "BESCOM January 2026 Electricity Bill Riya Kapoor",
+    "verdict": "good"
+   },
+   {
+    "file": "Re_ geyser.txt",
+    "golden": "Geyser Repair Email",
+    "got": "Geyser Repair Request",
+    "verdict": "good"
+   },
+   {
+    "file": "rent receipts.csv",
+    "golden": "Rent Receipts 2026",
+    "got": "rent payments",
+    "verdict": "good"
+   },
+   {
+    "file": "moving checklist.txt",
+    "golden": "Moving Checklist",
+    "got": "Indiranagar Move Checklist",
+    "verdict": "good"
+   },
+   {
+    "file": "itr notes.txt",
+    "golden": "ITR Notes FY 2025-26",
+    "got": "FY202627 Income Tax Return",
+    "verdict": "changed"
+   },
+   {
+    "file": "80C proofs.csv",
+    "golden": "80C Investment Proofs",
+    "got": "Investment Transactions",
+    "verdict": "good"
+   },
+   {
+    "file": "form16 summary.txt",
+    "golden": "Form 16 Summary",
+    "got": "Riya Kapoor Form16 Summary",
+    "verdict": "good"
+   },
+   {
+    "file": "resume notes.md",
+    "golden": "Resume Notes",
+    "got": "Riya Kapoor Resume",
+    "verdict": "good"
+   },
+   {
+    "file": "cover letter draft.txt",
+    "golden": "Brightwave Cover Letter",
+    "got": "Senior Product Analyst Application",
+    "verdict": "changed"
+   },
+   {
+    "file": "interview prep.md",
+    "golden": "Brightwave Interview Prep",
+    "got": "Kabir Shah Interview Prep",
+    "verdict": "good"
+   },
+   {
+    "file": "offer.pdf",
+    "golden": "Brightwave Offer Letter",
+    "got": "Job Offer Senior Product Analyst",
+    "verdict": "good"
+   },
+   {
+    "file": "prd.md",
+    "golden": "Kitebase PRD",
+    "got": "Kitebase Requirements",
+    "verdict": "good"
+   },
+   {
+    "file": "bug 412.txt",
+    "golden": "KB-412 Sync Crash Bug",
+    "got": "App Sync Conflict Bug",
+    "verdict": "good"
+   },
+   {
+    "file": "standup notes.txt",
+    "golden": "Kitebase Standup Notes",
+    "got": "Kitebase Sync Issues",
+    "verdict": "good"
+   },
+   {
+    "file": "api.json",
+    "golden": "Kitebase Sync API",
+    "got": "Kitebase SyncAPI",
+    "verdict": "good"
+   },
+   {
+    "file": "screenshot 2026-01-12.png",
+    "golden": "Sync Error Screenshot",
+    "got": "Kitebase Debug Log",
+    "verdict": "changed"
+   },
+   {
+    "file": "Untitled 3.txt",
+    "golden": "Paneer Butter Masala Recipe",
+    "got": "Paneer Butter Masala Recipe",
+    "verdict": "good"
+   },
+   {
+    "file": "new doc.txt",
+    "golden": "Masala Chai Recipe",
+    "got": "Masala Chai Recipe",
+    "verdict": "good"
+   },
+   {
+    "file": "groceries.txt",
+    "golden": "Grocery List",
+    "got": "weekly shopping list",
+    "verdict": "good"
+   },
+   {
+    "file": "recipe card.jpg",
+    "golden": "Banana Walnut Cake Recipe",
+    "got": "Banana Walnut Cake Recipe",
+    "verdict": "good"
+   },
+   {
+    "file": "plan.csv",
+    "golden": "Half Marathon Plan",
+    "got": "training plan",
+    "verdict": "good"
+   },
+   {
+    "file": "runs log.csv",
+    "golden": "Running Log",
+    "got": "running log",
+    "verdict": "good"
+   },
+   {
+    "file": "race_bib.png",
+    "golden": "TCS World 10K Bib",
+    "got": "TCS World IOK 2026 Race Bib Riya Kapoor",
+    "verdict": "good"
+   },
+   {
+    "file": "IMG_0101.jpg",
+    "golden": "Eagle",
+    "got": "Eagle Perched",
+    "verdict": "good"
+   },
+   {
+    "file": "IMG_0102.jpg",
+    "golden": "Owl",
+    "got": "Raptor Owl",
+    "verdict": "good"
+   },
+   {
+    "file": "IMG_0103.jpg",
+    "golden": "Parrot",
+    "got": "Colorful Parrot",
+    "verdict": "good"
+   },
+   {
+    "file": "IMG_0104.jpg",
+    "golden": "Penguin",
+    "got": "Penguin Outdoors",
+    "verdict": "good"
+   },
+   {
+    "file": "IMG_0201.jpg",
+    "golden": "Lotus",
+    "got": "Tulip Lily Scene",
+    "verdict": "changed"
+   },
+   {
+    "file": "IMG_0202.jpg",
+    "golden": "Sunflower",
+    "got": "Sunflower Bloom",
+    "verdict": "good"
+   },
+   {
+    "file": "IMG_0203.jpg",
+    "golden": "Red Rose",
+    "got": "Beautiful Rose",
+    "verdict": "good"
+   },
+   {
+    "file": "IMG_0204.jpg",
+    "golden": "Dahlia",
+    "got": "Dahlia Bloom",
+    "verdict": "good"
+   },
+   {
+    "file": "IMG_0301.jpg",
+    "golden": "Basketball",
+    "got": "Sports Scene",
+    "verdict": "changed"
+   },
+   {
+    "file": "IMG_0302.jpg",
+    "golden": "Football",
+    "got": "Outdoor Sports Scene",
+    "verdict": "changed"
+   },
+   {
+    "file": "IMG_0303.jpg",
+    "golden": "Tennis Ball",
+    "got": "Sports Scene",
+    "verdict": "changed"
+   },
+   {
+    "file": "wifi setup.txt",
+    "golden": "Router Setup",
+    "got": "WiFiConfiguration",
+    "verdict": "changed"
+   },
+   {
+    "file": "book notes.txt",
+    "golden": "Overstory Notes",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "car service.txt",
+    "golden": "Car Service Reminder",
+    "got": "Honda City Service Schedule",
+    "verdict": "good"
+   },
+   {
+    "file": "flight_eticket (1).pdf",
+    "golden": "Goa Flight E-Ticket",
+    "got": "IndiGo Riya Kapoor Itinerary",
+    "verdict": "changed"
+   },
+   {
+    "file": "tax_2026.txt",
+    "golden": "Chocolate Mug Cake Recipe",
+    "got": "Chocolate Mug Cake Recipe",
+    "verdict": "good"
+   },
+   {
+    "file": "मसाला डोसा.txt",
+    "golden": "Masala Dosa Recipe",
+    "got": "Dosaa Recipe",
+    "verdict": "good"
+   },
+   {
+    "file": "kal ka plan.txt",
+    "golden": "Plumber Geyser Reminder",
+    "got": "Plumbing Fix",
+    "verdict": "changed"
+   },
+   {
+    "file": "untitled.txt",
+    "golden": "(empty: keep as is)",
+    "got": "",
+    "verdict": "good"
+   },
+   {
+    "file": "todo.txt",
+    "golden": "Call Mom",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "🏖️ beach run!!.txt",
+    "golden": "Candolim Beach Run",
+    "got": "Candolim Beach Morning Run",
+    "verdict": "good"
+   },
+   {
+    "file": "Scan 14-06-2026.pdf",
+    "golden": "Rent Receipt June 2026",
+    "got": "June 2026 Rent Receipt",
+    "verdict": "good"
+   },
+   {
+    "file": "IMG_9931.jpg",
+    "golden": "Honda Service Invoice",
+    "got": "Document Listing",
+    "verdict": "changed"
+   },
+   {
+    "file": "Kitebase/CHANGELOG.md",
+    "golden": "Kitebase Changelog",
+    "got": "Kitebase Release Notes",
+    "verdict": "good"
+   },
+   {
+    "file": "Kitebase/notes.txt",
+    "golden": "Kitebase v2 Ideas",
+    "got": "KitebaseV2 Ideas",
+    "verdict": "good"
+   },
+   {
+    "file": "Goa/notes.txt",
+    "golden": "Goa Tips",
+    "got": "Goa Itinerary",
+    "verdict": "good"
+   },
+   {
+    "file": "Archive/2024/old resume.md",
+    "golden": "Resume 2024",
+    "got": "Riya Kapoor Resume 2024",
+    "verdict": "good"
+   },
+   {
+    "file": "Kitebase/sync_fix.swift",
+    "golden": "Sync Conflict Fix",
+    "got": "note version conflict",
+    "verdict": "good"
+   },
+   {
+    "file": "Goa photos.zip",
+    "golden": "Goa Photos",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "Negotiation points.docx",
+    "golden": "Brightwave Offer Negotiation",
+    "got": "Negotiation Offers",
+    "verdict": "good"
+   },
+   {
+    "file": "IMG_0101 copy.jpg",
+    "golden": "Eagle",
+    "got": "Eagle Picture",
+    "verdict": "good"
+   },
+   {
+    "file": "WhatsApp Image 2026-02-15.jpeg",
+    "golden": "Eagle",
+    "got": "Eagle Image",
+    "verdict": "good"
+   }
+  ],
+  "queries": [
+   {
+    "q": "when does my flight to Goa leave",
+    "kind": "paraphrase",
+    "want": [
+     "flight_eticket.pdf",
+     "flight_eticket (1).pdf"
+    ],
+    "top": [
+     "flight_eticket.pdf",
+     "flight_eticket (1).pdf",
+     "plan v2.txt",
+     "🏖️ beach run!!.txt",
+     "Goa photos.zip"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "K7XQ2M",
+    "kind": "exact",
+    "want": [
+     "flight_eticket.pdf",
+     "flight_eticket (1).pdf"
+    ],
+    "top": [
+     "flight_eticket.pdf",
+     "flight_eticket (1).pdf",
+     "untitled.txt",
+     "race_bib.png",
+     "todo.txt"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "hotel booking in Calangute",
+    "kind": "image text",
+    "want": [
+     "IMG_4471.png"
+    ],
+    "top": [
+     "IMG_4471.png",
+     "plan v2.txt",
+     "Goa photos.zip",
+     "notes.txt",
+     "expenses (1).csv"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "how much did we spend on the trip",
+    "kind": "paraphrase",
+    "want": [
+     "expenses (1).csv"
+    ],
+    "top": [
+     "packing.md",
+     "plan v2.txt",
+     "expenses (1).csv",
+     "IMG_4471.png",
+     "receipt_0091.jpg"
+    ],
+    "rank": 3
+   },
+   {
+    "q": "dinner bill from Panaji",
+    "kind": "image text",
+    "want": [
+     "receipt_0091.jpg"
+    ],
+    "top": [
+     "receipt_0091.jpg",
+     "expenses (1).csv",
+     "scan_2211.png",
+     "Scan 14-06-2026.pdf",
+     "80C proofs.csv"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "can I keep a dog in the flat",
+    "kind": "page",
+    "want": [
+     "agreement_final_FINAL.pdf"
+    ],
+    "top": [
+     "agreement_final_FINAL.pdf",
+     "moving checklist.txt",
+     "Scan 14-06-2026.pdf",
+     "IMG_0103.jpg",
+     "todo.txt"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "electricity bill amount",
+    "kind": "image text",
+    "want": [
+     "scan_2211.png"
+    ],
+    "top": [
+     "scan_2211.png",
+     "rent receipts.csv",
+     "80C proofs.csv",
+     "Scan 14-06-2026.pdf",
+     "expenses (1).csv"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "7823410956",
+    "kind": "exact",
+    "want": [
+     "scan_2211.png"
+    ],
+    "top": [
+     "scan_2211.png",
+     "untitled.txt",
+     "todo.txt",
+     "race_bib.png",
+     "runs log.csv"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "hot water not working",
+    "kind": "paraphrase",
+    "want": [
+     "Re_ geyser.txt",
+     "kal ka plan.txt"
+    ],
+    "top": [
+     "Re_ geyser.txt",
+     "kal ka plan.txt",
+     "screenshot 2026-01-12.png",
+     "wifi setup.txt",
+     "new doc.txt"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "28,500",
+    "kind": "exact",
+    "want": [
+     "rent receipts.csv",
+     "agreement_final_FINAL.pdf",
+     "Scan 14-06-2026.pdf"
+    ],
+    "top": [
+     "Scan 14-06-2026.pdf",
+     "agreement_final_FINAL.pdf",
+     "untitled.txt",
+     "todo.txt",
+     "runs log.csv"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "tax saving investments",
+    "kind": "paraphrase",
+    "want": [
+     "80C proofs.csv"
+    ],
+    "top": [
+     "itr notes.txt",
+     "80C proofs.csv",
+     "untitled.txt",
+     "form16 summary.txt",
+     "notes.txt"
+    ],
+    "rank": 2
+   },
+   {
+    "q": "HRA exemption",
+    "kind": "exact",
+    "want": [
+     "itr notes.txt"
+    ],
+    "top": [
+     "form16 summary.txt",
+     "itr notes.txt",
+     "untitled.txt",
+     "todo.txt",
+     "race_bib.png"
+    ],
+    "rank": 2
+   },
+   {
+    "q": "salary offered by Brightwave",
+    "kind": "paraphrase",
+    "want": [
+     "offer.pdf",
+     "Negotiation points.docx"
+    ],
+    "top": [
+     "Negotiation points.docx",
+     "offer.pdf",
+     "interview prep.md",
+     "cover letter draft.txt",
+     "form16 summary.txt"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "Kabir Shah",
+    "kind": "exact",
+    "want": [
+     "interview prep.md",
+     "offer.pdf",
+     "Negotiation points.docx"
+    ],
+    "top": [
+     "Negotiation points.docx",
+     "interview prep.md",
+     "offer.pdf",
+     "untitled.txt",
+     "race_bib.png"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "why does the app crash when syncing",
+    "kind": "paraphrase",
+    "want": [
+     "bug 412.txt",
+     "screenshot 2026-01-12.png",
+     "Kitebase/sync_fix.swift",
+     "Kitebase/CHANGELOG.md"
+    ],
+    "top": [
+     "bug 412.txt",
+     "screenshot 2026-01-12.png",
+     "sync_fix.swift",
+     "standup notes.txt",
+     "prd.md"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "E_SYNC_409",
+    "kind": "exact",
+    "want": [
+     "bug 412.txt",
+     "screenshot 2026-01-12.png",
+     "api.json",
+     "Kitebase/sync_fix.swift"
+    ],
+    "top": [
+     "sync_fix.swift",
+     "bug 412.txt",
+     "screenshot 2026-01-12.png",
+     "api.json",
+     "race_bib.png"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "something sweet to bake",
+    "kind": "image text",
+    "want": [
+     "recipe card.jpg"
+    ],
+    "top": [
+     "recipe card.jpg",
+     "tax_2026.txt",
+     "untitled.txt",
+     "todo.txt",
+     "IMG_0203.jpg"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "tea with spices",
+    "kind": "paraphrase",
+    "want": [
+     "new doc.txt"
+    ],
+    "top": [
+     "new doc.txt",
+     "groceries.txt",
+     "untitled.txt",
+     "मसाला डोसा.txt",
+     "Untitled 3.txt"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "how long is my weekend run",
+    "kind": "paraphrase",
+    "want": [
+     "plan.csv"
+    ],
+    "top": [
+     "plan.csv",
+     "🏖️ beach run!!.txt",
+     "runs log.csv",
+     "race_bib.png",
+     "todo.txt"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "my race number",
+    "kind": "image text",
+    "want": [
+     "race_bib.png"
+    ],
+    "top": [
+     "race_bib.png",
+     "plan.csv",
+     "untitled.txt",
+     "🏖️ beach run!!.txt",
+     "runs log.csv"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "photo of a bird",
+    "kind": "photo",
+    "want": [
+     "IMG_0101.jpg",
+     "IMG_0102.jpg",
+     "IMG_0103.jpg",
+     "IMG_0104.jpg",
+     "IMG_0101 copy.jpg",
+     "WhatsApp Image 2026-02-15.jpeg"
+    ],
+    "top": [
+     "IMG_0104.jpg",
+     "IMG_0103.jpg",
+     "IMG_0102.jpg",
+     "WhatsApp Image 2026-02-15.jpeg",
+     "IMG_0101 copy.jpg"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "owl",
+    "kind": "photo",
+    "want": [
+     "IMG_0102.jpg"
+    ],
+    "top": [
+     "IMG_0102.jpg",
+     "IMG_0101 copy.jpg",
+     "IMG_0101.jpg",
+     "WhatsApp Image 2026-02-15.jpeg",
+     "IMG_0103.jpg"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "sunflower",
+    "kind": "photo",
+    "want": [
+     "IMG_0202.jpg"
+    ],
+    "top": [
+     "IMG_0202.jpg",
+     "IMG_0204.jpg",
+     "IMG_0203.jpg",
+     "IMG_0201.jpg",
+     "untitled.txt"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "basketball",
+    "kind": "photo",
+    "want": [
+     "IMG_0301.jpg"
+    ],
+    "top": [
+     "IMG_0301.jpg",
+     "IMG_0303.jpg",
+     "IMG_0302.jpg",
+     "todo.txt",
+     "untitled.txt"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "router password",
+    "kind": "paraphrase",
+    "want": [
+     "wifi setup.txt"
+    ],
+    "top": [
+     "wifi setup.txt",
+     "untitled.txt",
+     "screenshot 2026-01-12.png",
+     "todo.txt",
+     "moving checklist.txt"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "when is the car due for service",
+    "kind": "paraphrase",
+    "want": [
+     "car service.txt",
+     "IMG_9931.jpg"
+    ],
+    "top": [
+     "car service.txt",
+     "scan_2211.png",
+     "todo.txt",
+     "untitled.txt",
+     "receipt_0091.jpg"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "KB-977",
+    "kind": "deep text",
+    "want": [
+     "Kitebase/CHANGELOG.md"
+    ],
+    "top": [
+     "CHANGELOG.md",
+     "untitled.txt",
+     "todo.txt",
+     "api.json",
+     "standup notes.txt"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "attachments dropped during sync",
+    "kind": "deep text",
+    "want": [
+     "Kitebase/CHANGELOG.md"
+    ],
+    "top": [
+     "CHANGELOG.md",
+     "sync_fix.swift",
+     "screenshot 2026-01-12.png",
+     "bug 412.txt",
+     "standup notes.txt"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "dosa recipe",
+    "kind": "other language",
+    "want": [
+     "मसाला डोसा.txt"
+    ],
+    "top": [
+     "मसाला डोसा.txt",
+     "recipe card.jpg",
+     "groceries.txt",
+     "todo.txt",
+     "Untitled 3.txt"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "plumber",
+    "kind": "other language",
+    "want": [
+     "kal ka plan.txt"
+    ],
+    "top": [
+     "kal ka plan.txt",
+     "Re_ geyser.txt",
+     "todo.txt",
+     "untitled.txt",
+     "IMG_0203.jpg"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "rent receipt for June",
+    "kind": "scanned pdf",
+    "want": [
+     "Scan 14-06-2026.pdf"
+    ],
+    "top": [
+     "Scan 14-06-2026.pdf",
+     "rent receipts.csv",
+     "agreement_final_FINAL.pdf",
+     "kal ka plan.txt",
+     "itr notes.txt"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "SV-55102",
+    "kind": "sideways image",
+    "want": [
+     "IMG_9931.jpg"
+    ],
+    "top": [
+     "untitled.txt",
+     "todo.txt",
+     "race_bib.png",
+     "IMG_0201.jpg",
+     "IMG_0202.jpg"
+    ],
+    "rank": null
+   },
+   {
+    "q": "chocolate cake",
+    "kind": "misleading name",
+    "want": [
+     "tax_2026.txt"
+    ],
+    "top": [
+     "tax_2026.txt",
+     "recipe card.jpg",
+     "untitled.txt",
+     "todo.txt",
+     "IMG_0203.jpg"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "joining bonus",
+    "kind": "word file",
+    "want": [
+     "Negotiation points.docx"
+    ],
+    "top": [
+     "Negotiation points.docx",
+     "untitled.txt",
+     "todo.txt",
+     "cover letter draft.txt",
+     "80C proofs.csv"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "code that keeps both versions on a conflict",
+    "kind": "code",
+    "want": [
+     "Kitebase/sync_fix.swift"
+    ],
+    "top": [
+     "sync_fix.swift",
+     "api.json",
+     "bug 412.txt",
+     "screenshot 2026-01-12.png",
+     "standup notes.txt"
+    ],
+    "rank": 1
+   }
+  ],
+  "edges": [
+   {
+    "file": "flight_eticket (1).pdf",
+    "case": "exact duplicate",
+    "landed_in": "Goa Vacation Files",
+    "name": "IndiGo Riya Kapoor Itinerary",
+    "golden_theme": "goa trip"
+   },
+   {
+    "file": "IMG_0101 copy.jpg",
+    "case": "exact duplicate photo",
+    "landed_in": "Animal and Plant",
+    "name": "Eagle Picture",
+    "golden_theme": "bird photos"
+   },
+   {
+    "file": "WhatsApp Image 2026-02-15.jpeg",
+    "case": "smaller re-saved copy of a photo",
+    "landed_in": "Animal and Plant",
+    "name": "Eagle Image",
+    "golden_theme": "bird photos"
+   },
+   {
+    "file": "tax_2026.txt",
+    "case": "name says tax, content is a recipe",
+    "landed_in": "recipe collection 2",
+    "name": "Chocolate Mug Cake Recipe",
+    "golden_theme": "cooking"
+   },
+   {
+    "file": "मसाला डोसा.txt",
+    "case": "Hindi text and Hindi file name",
+    "landed_in": "Recipe Collection",
+    "name": "Dosaa Recipe",
+    "golden_theme": "cooking"
+   },
+   {
+    "file": "kal ka plan.txt",
+    "case": "Hinglish",
+    "landed_in": "Riya Kapoor's Financial",
+    "name": "Plumbing Fix",
+    "golden_theme": "flat rental"
+   },
+   {
+    "file": "untitled.txt",
+    "case": "empty file",
+    "landed_in": "Animal and Plant",
+    "name": "",
+    "golden_theme": "alone"
+   },
+   {
+    "file": "todo.txt",
+    "case": "two words only",
+    "landed_in": "Animal and Plant",
+    "name": "",
+    "golden_theme": "alone"
+   },
+   {
+    "file": "🏖️ beach run!!.txt",
+    "case": "emoji in name; Goa or running",
+    "landed_in": "Goa Vacation Files",
+    "name": "Candolim Beach Morning Run",
+    "golden_theme": "either"
+   },
+   {
+    "file": "Scan 14-06-2026.pdf",
+    "case": "scanned PDF with no text layer",
+    "landed_in": "Riya Kapoor's Financial",
+    "name": "June 2026 Rent Receipt",
+    "golden_theme": "flat rental"
+   },
+   {
+    "file": "IMG_9931.jpg",
+    "case": "sideways photo of a bill",
+    "landed_in": "Animal and Plant",
+    "name": "Document Listing",
+    "golden_theme": "car service"
+   },
+   {
+    "file": "Kitebase/CHANGELOG.md",
+    "case": "long file, key fact near the end",
+    "landed_in": "Kitebase Sync Files",
+    "name": "Kitebase Release Notes",
+    "golden_theme": "kitebase app"
+   },
+   {
+    "file": "Kitebase/notes.txt",
+    "case": "same file name as Goa/notes.txt",
+    "landed_in": "Kitebase Sync Files",
+    "name": "KitebaseV2 Ideas",
+    "golden_theme": "kitebase app"
+   },
+   {
+    "file": "Goa/notes.txt",
+    "case": "same file name as Kitebase/notes.txt",
+    "landed_in": "Goa Vacation Files",
+    "name": "Goa Itinerary",
+    "golden_theme": "goa trip"
+   },
+   {
+    "file": "Archive/2024/old resume.md",
+    "case": "older version, nested folder",
+    "landed_in": "Riya Kapoor's Job",
+    "name": "Riya Kapoor Resume 2024",
+    "golden_theme": "job search"
+   },
+   {
+    "file": "Kitebase/sync_fix.swift",
+    "case": "source code",
+    "landed_in": "Kitebase Sync Files",
+    "name": "note version conflict",
+    "golden_theme": "kitebase app"
+   },
+   {
+    "file": "Goa photos.zip",
+    "case": "archive: only the name is readable",
+    "landed_in": "Goa Vacation Files",
+    "name": "",
+    "golden_theme": "either"
+   },
+   {
+    "file": "Negotiation points.docx",
+    "case": "Word file",
+    "landed_in": "Riya Kapoor's Job",
+    "name": "Negotiation Offers",
+    "golden_theme": "job search"
+   }
+  ]
+ }
+}

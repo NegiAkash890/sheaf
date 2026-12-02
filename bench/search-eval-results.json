@@ -1,0 +1,569 @@
+[
+ {
+  "label": "EmbeddingGemma hybrid",
+  "embed_model": "embeddinggemma",
+  "legacy_prompts": false,
+  "index_seconds": 36,
+  "answered": 41,
+  "median_query_ms": 28,
+  "scores": {
+   "all": {
+    "n": 41,
+    "recall@1": 0.927,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "mrr": 0.963
+   },
+   "exact": {
+    "n": 13,
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "mrr": 1.0
+   },
+   "hard": {
+    "n": 8,
+    "recall@1": 0.625,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "mrr": 0.812
+   },
+   "paraphrase": {
+    "n": 20,
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "mrr": 1.0
+   }
+  },
+  "misses": [
+   "things I still need to book for the trip",
+   "who is blocked and on what",
+   "people I talked to about getting a job"
+  ],
+  "date": "2026-11-21",
+  "machine": "MacBook Air M2, 8 GB"
+ },
+ {
+  "label": "EmbeddingGemma 1 (300M)",
+  "embed_model": "embeddinggemma",
+  "legacy_prompts": false,
+  "index_seconds": 36,
+  "answered": 41,
+  "median_query_ms": 29,
+  "scores": {
+   "all": {
+    "n": 41,
+    "recall@1": 0.927,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "mrr": 0.963
+   },
+   "exact": {
+    "n": 13,
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "mrr": 1.0
+   },
+   "hard": {
+    "n": 8,
+    "recall@1": 0.625,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "mrr": 0.812
+   },
+   "paraphrase": {
+    "n": 20,
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "mrr": 1.0
+   }
+  },
+  "misses": [
+   "things I still need to book for the trip",
+   "who is blocked and on what",
+   "people I talked to about getting a job"
+  ],
+  "date": "2026-11-21",
+  "machine": "MacBook Air M2, 8 GB"
+ },
+ {
+  "label": "EmbeddingGemma 2 (270M text)",
+  "embed_model": "embeddinggemma-2:270m-q8_0-text",
+  "legacy_prompts": false,
+  "index_seconds": 33,
+  "answered": 41,
+  "median_query_ms": 34,
+  "scores": {
+   "all": {
+    "n": 41,
+    "recall@1": 0.927,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "mrr": 0.959
+   },
+   "exact": {
+    "n": 13,
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "mrr": 1.0
+   },
+   "hard": {
+    "n": 8,
+    "recall@1": 0.75,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "mrr": 0.875
+   },
+   "paraphrase": {
+    "n": 20,
+    "recall@1": 0.95,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "mrr": 0.967
+   }
+  },
+  "misses": [
+   "what time do I land back home",
+   "who is blocked and on what",
+   "people I talked to about getting a job"
+  ],
+  "date": "2026-11-21",
+  "machine": "MacBook Air M2, 8 GB"
+ },
+ {
+  "label": "nomic-embed-text",
+  "embed_model": "nomic-embed-text",
+  "legacy_prompts": false,
+  "index_seconds": 1,
+  "answered": 41,
+  "median_query_ms": 5,
+  "scores": {
+   "all": {
+    "n": 41,
+    "recall@1": 0.756,
+    "recall@3": 0.951,
+    "recall@5": 0.976,
+    "mrr": 0.859
+   },
+   "exact": {
+    "n": 13,
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "mrr": 1.0
+   },
+   "hard": {
+    "n": 8,
+    "recall@1": 0.875,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "mrr": 0.938
+   },
+   "paraphrase": {
+    "n": 20,
+    "recall@1": 0.55,
+    "recall@3": 0.9,
+    "recall@5": 0.95,
+    "mrr": 0.735
+   }
+  },
+  "misses": [
+   "what time do I land back home",
+   "something sweet to bake",
+   "what should I ask the interviewer",
+   "a comforting lentil dish for dinner",
+   "what should I wear in Japan in March",
+   "who is responsible for the offline sync work",
+   "how to make my CV stronger for product jobs",
+   "how much did the whole Japan trip cost",
+   "which features are out of scope for the habit app",
+   "android problem with time zones"
+  ],
+  "date": "2026-11-21",
+  "machine": "MacBook Air M2, 8 GB"
+ },
+ {
+  "label": "EmbeddingGemma (model prompts)",
+  "embed_model": "embeddinggemma",
+  "legacy_prompts": false,
+  "index_seconds": 1,
+  "answered": 41,
+  "median_query_ms": 5,
+  "scores": {
+   "all": {
+    "n": 41,
+    "recall@1": 0.829,
+    "recall@3": 0.927,
+    "recall@5": 0.951,
+    "mrr": 0.88
+   },
+   "exact": {
+    "n": 13,
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "mrr": 1.0
+   },
+   "hard": {
+    "n": 8,
+    "recall@1": 0.875,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "mrr": 0.938
+   },
+   "paraphrase": {
+    "n": 20,
+    "recall@1": 0.7,
+    "recall@3": 0.85,
+    "recall@5": 0.9,
+    "mrr": 0.779
+   }
+  },
+  "misses": [
+   "when does my flight to Tokyo leave",
+   "a comforting lentil dish for dinner",
+   "who is responsible for the offline sync work",
+   "how to make my CV stronger for product jobs",
+   "how much did the whole Japan trip cost",
+   "which features are out of scope for the habit app",
+   "android problem with time zones"
+  ],
+  "date": "2026-11-21",
+  "machine": "MacBook Air M2, 8 GB"
+ },
+ {
+  "label": "EmbeddingGemma (old, no prompts)",
+  "embed_model": "embeddinggemma",
+  "legacy_prompts": true,
+  "index_seconds": 1,
+  "answered": 41,
+  "median_query_ms": 5,
+  "scores": {
+   "all": {
+    "n": 41,
+    "recall@1": 0.829,
+    "recall@3": 0.902,
+    "recall@5": 0.976,
+    "mrr": 0.875
+   },
+   "exact": {
+    "n": 13,
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "mrr": 1.0
+   },
+   "hard": {
+    "n": 8,
+    "recall@1": 0.875,
+    "recall@3": 0.875,
+    "recall@5": 1.0,
+    "mrr": 0.906
+   },
+   "paraphrase": {
+    "n": 20,
+    "recall@1": 0.7,
+    "recall@3": 0.85,
+    "recall@5": 0.95,
+    "mrr": 0.781
+   }
+  },
+  "misses": [
+   "what should I ask the interviewer",
+   "a comforting lentil dish for dinner",
+   "who is responsible for the offline sync work",
+   "how to make my CV stronger for product jobs",
+   "how much did the whole Japan trip cost",
+   "which features are out of scope for the habit app",
+   "android problem with time zones"
+  ],
+  "date": "2026-11-21",
+  "machine": "MacBook Air M2, 8 GB"
+ },
+ {
+  "label": "Qwen3 Embedding 0.6B (model prompts)",
+  "embed_model": "qwen3-embedding:0.6b",
+  "legacy_prompts": false,
+  "index_seconds": 1,
+  "answered": 41,
+  "median_query_ms": 5,
+  "scores": {
+   "all": {
+    "n": 41,
+    "recall@1": 0.732,
+    "recall@3": 0.951,
+    "recall@5": 0.951,
+    "mrr": 0.829
+   },
+   "exact": {
+    "n": 13,
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "mrr": 1.0
+   },
+   "hard": {
+    "n": 8,
+    "recall@1": 0.625,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "mrr": 0.812
+   },
+   "paraphrase": {
+    "n": 20,
+    "recall@1": 0.6,
+    "recall@3": 0.9,
+    "recall@5": 0.9,
+    "mrr": 0.725
+   }
+  },
+  "misses": [
+   "when does my flight to Tokyo leave",
+   "what should I ask the interviewer",
+   "a comforting lentil dish for dinner",
+   "what should I wear in Japan in March",
+   "who is responsible for the offline sync work",
+   "how much did the whole Japan trip cost",
+   "which features are out of scope for the habit app",
+   "how do I sync check-ins made without internet",
+   "people I talked to about getting a job",
+   "my accommodation in Kyoto",
+   "android problem with time zones"
+  ],
+  "date": "2026-11-21",
+  "machine": "MacBook Air M2, 8 GB"
+ },
+ {
+  "label": "Qwen3 Embedding 0.6B (old, no prompts)",
+  "embed_model": "qwen3-embedding:0.6b",
+  "legacy_prompts": true,
+  "index_seconds": 1,
+  "answered": 41,
+  "median_query_ms": 5,
+  "scores": {
+   "all": {
+    "n": 41,
+    "recall@1": 0.732,
+    "recall@3": 0.902,
+    "recall@5": 0.951,
+    "mrr": 0.825
+   },
+   "exact": {
+    "n": 13,
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "mrr": 1.0
+   },
+   "hard": {
+    "n": 8,
+    "recall@1": 0.75,
+    "recall@3": 0.875,
+    "recall@5": 1.0,
+    "mrr": 0.844
+   },
+   "paraphrase": {
+    "n": 20,
+    "recall@1": 0.55,
+    "recall@3": 0.85,
+    "recall@5": 0.9,
+    "mrr": 0.704
+   }
+  },
+  "misses": [
+   "what time do I land back home",
+   "something sweet to bake",
+   "what should I ask the interviewer",
+   "a comforting lentil dish for dinner",
+   "what should I wear in Japan in March",
+   "who is responsible for the offline sync work",
+   "how to make my CV stronger for product jobs",
+   "how much did the whole Japan trip cost",
+   "which features are out of scope for the habit app",
+   "people I talked to about getting a job",
+   "android problem with time zones"
+  ],
+  "date": "2026-11-21",
+  "machine": "MacBook Air M2, 8 GB"
+ },
+ {
+  "label": "EmbeddingGemma 2 now",
+  "embed_model": "embeddinggemma-2:270m-q8_0-text",
+  "legacy_prompts": false,
+  "index_seconds": 42,
+  "answered": 41,
+  "median_query_ms": 38,
+  "scores": {
+   "all": {
+    "n": 41,
+    "recall@1": 0.951,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "mrr": 0.976
+   },
+   "exact": {
+    "n": 13,
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "mrr": 1.0
+   },
+   "hard": {
+    "n": 8,
+    "recall@1": 0.875,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "mrr": 0.938
+   },
+   "paraphrase": {
+    "n": 20,
+    "recall@1": 0.95,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "mrr": 0.975
+   }
+  },
+  "misses": [
+   "which features are out of scope for the habit app",
+   "people I talked to about getting a job"
+  ],
+  "date": "2026-11-21",
+  "machine": "MacBook Air M2, 8 GB"
+ },
+ {
+  "label": "Nov21 baseline search",
+  "embed_model": "embeddinggemma-2:270m-q8_0-text",
+  "legacy_prompts": false,
+  "index_seconds": 39,
+  "answered": 41,
+  "median_query_ms": 38,
+  "scores": {
+   "all": {
+    "n": 41,
+    "recall@1": 0.951,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "mrr": 0.976
+   },
+   "exact": {
+    "n": 13,
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "mrr": 1.0
+   },
+   "hard": {
+    "n": 8,
+    "recall@1": 0.875,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "mrr": 0.938
+   },
+   "paraphrase": {
+    "n": 20,
+    "recall@1": 0.95,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "mrr": 0.975
+   }
+  },
+  "misses": [
+   "which features are out of scope for the habit app",
+   "people I talked to about getting a job"
+  ],
+  "date": "2026-11-21",
+  "machine": "MacBook Air M2, 8 GB"
+ },
+ {
+  "label": "Nov21 after fixes search",
+  "embed_model": "embeddinggemma-2:270m-q8_0-text",
+  "legacy_prompts": false,
+  "index_seconds": 45,
+  "answered": 41,
+  "median_query_ms": 107,
+  "scores": {
+   "all": {
+    "n": 41,
+    "recall@1": 0.951,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "mrr": 0.976
+   },
+   "exact": {
+    "n": 13,
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "mrr": 1.0
+   },
+   "hard": {
+    "n": 8,
+    "recall@1": 0.875,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "mrr": 0.938
+   },
+   "paraphrase": {
+    "n": 20,
+    "recall@1": 0.95,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "mrr": 0.975
+   }
+  },
+  "misses": [
+   "which features are out of scope for the habit app",
+   "people I talked to about getting a job"
+  ],
+  "date": "2026-11-21",
+  "machine": "MacBook Air M2, 8 GB"
+ },
+ {
+  "label": "v7 search",
+  "embed_model": "embeddinggemma-2:270m-q8_0-text",
+  "legacy_prompts": false,
+  "index_seconds": 48,
+  "answered": 41,
+  "median_query_ms": 33,
+  "scores": {
+   "all": {
+    "n": 41,
+    "recall@1": 0.951,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "mrr": 0.976
+   },
+   "exact": {
+    "n": 13,
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "mrr": 1.0
+   },
+   "hard": {
+    "n": 8,
+    "recall@1": 0.875,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "mrr": 0.938
+   },
+   "paraphrase": {
+    "n": 20,
+    "recall@1": 0.95,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "mrr": 0.975
+   }
+  },
+  "misses": [
+   "which features are out of scope for the habit app",
+   "people I talked to about getting a job"
+  ],
+  "date": "2026-11-21",
+  "machine": "MacBook Air M2, 8 GB"
+ }
+]

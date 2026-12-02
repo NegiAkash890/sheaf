@@ -1,0 +1,9 @@
+Lumen sprint 14 planning notes
+Attendees: Priya Raman, Dev Malhotra, Sana Iqbal
+Carried over: offline sync conflict resolution (Dev), still blocked on the API change.
+Committed this sprint:
+1. Streak freeze logic and unit tests - Dev - 5 points
+2. Weekly review screen UI - Sana - 8 points
+3. Push notification opt-in copy test - Priya - 2 points
+Risks: Android 14 exact alarm permission may break reminders.
+Demo on Friday, retro right after.

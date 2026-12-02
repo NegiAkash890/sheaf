@@ -1,0 +1,311 @@
+{
+ "note": "Search eval for Fixtures/messy-folder. 'want' lists every file that is a correct answer for the query; a hit on any of them counts.",
+ "queries": [
+  {
+   "q": "when does my flight to Tokyo leave",
+   "kind": "paraphrase",
+   "want": [
+    "IMG_2291.pdf"
+   ]
+  },
+  {
+   "q": "what time do I land back home",
+   "kind": "paraphrase",
+   "want": [
+    "IMG_2291.pdf",
+    "notes_final2.txt"
+   ]
+  },
+  {
+   "q": "how much is the security deposit",
+   "kind": "paraphrase",
+   "want": [
+    "untitled.txt"
+   ]
+  },
+  {
+   "q": "how long is my lease",
+   "kind": "paraphrase",
+   "want": [
+    "untitled.txt"
+   ]
+  },
+  {
+   "q": "why did the streak reset",
+   "kind": "paraphrase",
+   "want": [
+    "bug.txt"
+   ]
+  },
+  {
+   "q": "something sweet to bake",
+   "kind": "paraphrase",
+   "want": [
+    "Document.txt"
+   ]
+  },
+  {
+   "q": "what should I ask the interviewer",
+   "kind": "paraphrase",
+   "want": [
+    "prep.md"
+   ]
+  },
+  {
+   "q": "how do I set up the wifi",
+   "kind": "paraphrase",
+   "want": [
+    "README.txt"
+   ]
+  },
+  {
+   "q": "how many units of electricity did I use",
+   "kind": "paraphrase",
+   "want": [
+    "scan0034.txt"
+   ]
+  },
+  {
+   "q": "what is the GST on my invoice",
+   "kind": "paraphrase",
+   "want": [
+    "inv.txt"
+   ]
+  },
+  {
+   "q": "a comforting lentil dish for dinner",
+   "kind": "paraphrase",
+   "want": [
+    "asdf.txt"
+   ]
+  },
+  {
+   "q": "what should I wear in Japan in March",
+   "kind": "paraphrase",
+   "want": [
+    "doc1.md"
+   ]
+  },
+  {
+   "q": "who is responsible for the offline sync work",
+   "kind": "paraphrase",
+   "want": [
+    "meeting 14.txt"
+   ]
+  },
+  {
+   "q": "how to make my CV stronger for product jobs",
+   "kind": "paraphrase",
+   "want": [
+    "cv notes.txt"
+   ]
+  },
+  {
+   "q": "cover letter for a product manager role",
+   "kind": "paraphrase",
+   "want": [
+    "copy of draft.txt"
+   ]
+  },
+  {
+   "q": "how much did the whole Japan trip cost",
+   "kind": "paraphrase",
+   "want": [
+    "export (3).csv"
+   ]
+  },
+  {
+   "q": "my tap is leaking and the heater is broken",
+   "kind": "paraphrase",
+   "want": [
+    "re_ fwd.txt"
+   ]
+  },
+  {
+   "q": "which features are out of scope for the habit app",
+   "kind": "paraphrase",
+   "want": [
+    "new.md"
+   ]
+  },
+  {
+   "q": "how do I sync check-ins made without internet",
+   "kind": "paraphrase",
+   "want": [
+    "spec_v2_FINAL.json"
+   ]
+  },
+  {
+   "q": "when is the tax filing deadline",
+   "kind": "paraphrase",
+   "want": [
+    "2023.txt"
+   ]
+  },
+  {
+   "q": "JL740",
+   "kind": "exact",
+   "want": [
+    "IMG_2291.pdf",
+    "export (3).csv"
+   ]
+  },
+  {
+   "q": "Kavya Menon",
+   "kind": "exact",
+   "want": [
+    "prep.md",
+    "cv notes.txt"
+   ]
+  },
+  {
+   "q": "Dev Malhotra",
+   "kind": "exact",
+   "want": [
+    "meeting 14.txt",
+    "bug.txt",
+    "new.md",
+    "spec_v2_FINAL.json"
+   ]
+  },
+  {
+   "q": "Linden Court",
+   "kind": "exact",
+   "want": [
+    "untitled.txt",
+    "re_ fwd.txt",
+    "scan0034.txt"
+   ]
+  },
+  {
+   "q": "kasuri methi",
+   "kind": "exact",
+   "want": [
+    "asdf.txt",
+    "list.txt"
+   ]
+  },
+  {
+   "q": "Piece Hostel Sanjo",
+   "kind": "exact",
+   "want": [
+    "notes_final2.txt",
+    "export (3).csv"
+   ]
+  },
+  {
+   "q": "Section 80C",
+   "kind": "exact",
+   "want": [
+    "2023.txt"
+   ]
+  },
+  {
+   "q": "meter number 55120937",
+   "kind": "exact",
+   "want": [
+    "scan0034.txt"
+   ]
+  },
+  {
+   "q": "Northwind Labs",
+   "kind": "exact",
+   "want": [
+    "copy of draft.txt",
+    "prep.md",
+    "cv notes.txt"
+   ]
+  },
+  {
+   "q": "Brightloop",
+   "kind": "exact",
+   "want": [
+    "inv.txt",
+    "cv notes.txt"
+   ]
+  },
+  {
+   "q": "teamLab",
+   "kind": "exact",
+   "want": [
+    "notes_final2.txt",
+    "export (3).csv"
+   ]
+  },
+  {
+   "q": "28,500",
+   "kind": "exact",
+   "want": [
+    "untitled.txt"
+   ]
+  },
+  {
+   "q": "Archer AX23",
+   "kind": "exact",
+   "want": [
+    "README.txt"
+   ]
+  },
+  {
+   "q": "things I still need to book for the trip",
+   "kind": "hard",
+   "want": [
+    "notes_final2.txt"
+   ]
+  },
+  {
+   "q": "who is blocked and on what",
+   "kind": "hard",
+   "want": [
+    "meeting 14.txt"
+   ]
+  },
+  {
+   "q": "documents I need before filing taxes",
+   "kind": "hard",
+   "want": [
+    "2023.txt",
+    "inv.txt"
+   ]
+  },
+  {
+   "q": "what do I owe and when is it due",
+   "kind": "hard",
+   "want": [
+    "scan0034.txt",
+    "inv.txt"
+   ]
+  },
+  {
+   "q": "ingredients I need to buy for baking",
+   "kind": "hard",
+   "want": [
+    "list.txt",
+    "Document.txt"
+   ]
+  },
+  {
+   "q": "people I talked to about getting a job",
+   "kind": "hard",
+   "want": [
+    "prep.md",
+    "cv notes.txt"
+   ]
+  },
+  {
+   "q": "my accommodation in Kyoto",
+   "kind": "hard",
+   "want": [
+    "notes_final2.txt",
+    "export (3).csv"
+   ]
+  },
+  {
+   "q": "android problem with time zones",
+   "kind": "hard",
+   "want": [
+    "bug.txt"
+   ]
+  }
+ ]
+}

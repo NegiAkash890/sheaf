@@ -1,0 +1,2842 @@
+{
+ "3B today, serial": {
+  "model": "granite4.1:3b",
+  "variant": "cur",
+  "concurrency": 1,
+  "files": 57,
+  "good": 40,
+  "wall_s": 106.9,
+  "per_file_s": 1.87,
+  "avg_prompt_tokens": 113,
+  "avg_output_tokens": 14.0,
+  "rows": [
+   {
+    "file": "IMG_0202.jpg",
+    "golden": "Sunflower",
+    "got": "Sunflower Plant",
+    "good": true
+   },
+   {
+    "file": "itr notes.txt",
+    "golden": "ITR Notes FY 2025-26",
+    "got": "ITR2025 26 Summary",
+    "good": true
+   },
+   {
+    "file": "flight_eticket.pdf",
+    "golden": "Goa Flight E-Ticket",
+    "got": "IndiGo ETicket RiyaKapoor BLR TO GOX 2026Feb14",
+    "good": false
+   },
+   {
+    "file": "IMG_0203.jpg",
+    "golden": "Red Rose",
+    "got": "Rose Flower Plant",
+    "good": true
+   },
+   {
+    "file": "IMG_0201.jpg",
+    "golden": "Lotus",
+    "got": "Tulip Lily Flower",
+    "good": false
+   },
+   {
+    "file": "मसाला डोसा.txt",
+    "golden": "Masala Dosa Recipe",
+    "got": "Masala Dosa Recipe",
+    "good": true
+   },
+   {
+    "file": "book notes.txt",
+    "golden": "Overstory Notes",
+    "got": "The Overstory Notes",
+    "good": true
+   },
+   {
+    "file": "prd.md",
+    "golden": "Kitebase PRD",
+    "got": "Kitebase Product Requirements",
+    "good": true
+   },
+   {
+    "file": "tax_2026.txt",
+    "golden": "Chocolate Mug Cake Recipe",
+    "got": "MugCakeRecipe2026",
+    "good": false
+   },
+   {
+    "file": "IMG_0204.jpg",
+    "golden": "Dahlia",
+    "got": "Dahlia Flower",
+    "good": true
+   },
+   {
+    "file": "standup notes.txt",
+    "golden": "Kitebase Standup Notes",
+    "got": "Kitebase Standup Jan 12",
+    "good": true
+   },
+   {
+    "file": "screenshot 2026-01-12.png",
+    "golden": "Sync Error Screenshot",
+    "got": "Kitebase Sync Error",
+    "good": true
+   },
+   {
+    "file": "packing.md",
+    "golden": "Goa Packing List",
+    "got": "Goa Trip Packing List",
+    "good": true
+   },
+   {
+    "file": "Archive/2024/old resume.md",
+    "golden": "Resume 2024",
+    "got": "Riya Kapoor Resume 2024",
+    "good": true
+   },
+   {
+    "file": "plan.csv",
+    "golden": "Half Marathon Plan",
+    "got": "Running Plan Weekly",
+    "good": true
+   },
+   {
+    "file": "IMG_4471.png",
+    "golden": "Casa Azul Hotel Booking",
+    "got": "GoaResortBookingDetails",
+    "good": false
+   },
+   {
+    "file": "receipt_0091.jpg",
+    "golden": "Fisherman's Wharf Receipt",
+    "got": "GoanMealBill",
+    "good": false
+   },
+   {
+    "file": "offer.pdf",
+    "golden": "Brightwave Offer Letter",
+    "got": "Brightwave Offer Employment",
+    "good": true
+   },
+   {
+    "file": "rent receipts.csv",
+    "golden": "Rent Receipts 2026",
+    "got": "Rent Receipts 2026",
+    "good": true
+   },
+   {
+    "file": "race_bib.png",
+    "golden": "TCS World 10K Bib",
+    "got": "Bengaluru2026RaceBib",
+    "good": false
+   },
+   {
+    "file": "IMG_0301.jpg",
+    "golden": "Basketball",
+    "got": "Sports Recreation",
+    "good": false
+   },
+   {
+    "file": "resume notes.md",
+    "golden": "Resume Notes",
+    "got": "RiyaKapoorResumeNotes",
+    "good": false
+   },
+   {
+    "file": "IMG_0103.jpg",
+    "golden": "Parrot",
+    "got": "Parrot Bird Animal",
+    "good": true
+   },
+   {
+    "file": "IMG_0102.jpg",
+    "golden": "Owl",
+    "got": "OwlRaptorBird",
+    "good": false
+   },
+   {
+    "file": "cover letter draft.txt",
+    "golden": "Brightwave Cover Letter",
+    "got": "Brightwave Senior Product Analyst Cover Letter",
+    "good": true
+   },
+   {
+    "file": "IMG_0302.jpg",
+    "golden": "Football",
+    "got": "Outdoor Sports Recreation",
+    "good": false
+   },
+   {
+    "file": "scan_2211.png",
+    "golden": "BESCOM Bill January 2026",
+    "got": "BESCOM Jan2026 Bill RiyaKapoor",
+    "good": true
+   },
+   {
+    "file": "Untitled 3.txt",
+    "golden": "Paneer Butter Masala Recipe",
+    "got": "Paneer Butter Masala Recipe",
+    "good": true
+   },
+   {
+    "file": "IMG_0101.jpg",
+    "golden": "Eagle",
+    "got": "EagleRaptorAnimal",
+    "good": false
+   },
+   {
+    "file": "IMG_0303.jpg",
+    "golden": "Tennis Ball",
+    "got": "Sports Recreation",
+    "good": false
+   },
+   {
+    "file": "interview prep.md",
+    "golden": "Brightwave Interview Prep",
+    "got": "Brightwave Interview Prep",
+    "good": true
+   },
+   {
+    "file": "Kitebase/notes.txt",
+    "golden": "Kitebase v2 Ideas",
+    "got": "Kitebase V2 Ideas",
+    "good": true
+   },
+   {
+    "file": "Kitebase/CHANGELOG.md",
+    "golden": "Kitebase Changelog",
+    "got": "Kitebase Changelog Updates",
+    "good": true
+   },
+   {
+    "file": "IMG_0101 copy.jpg",
+    "golden": "Eagle",
+    "got": "EagleRaptorAnimal",
+    "good": false
+   },
+   {
+    "file": "IMG_0104.jpg",
+    "golden": "Penguin",
+    "got": "PenguinOutdoorSky",
+    "good": false
+   },
+   {
+    "file": "Goa/notes.txt",
+    "golden": "Goa Tips",
+    "got": "Goa Travel Tips",
+    "good": true
+   },
+   {
+    "file": "plan v2.txt",
+    "golden": "Goa Itinerary",
+    "got": "Goa Itinerary V2",
+    "good": true
+   },
+   {
+    "file": "kal ka plan.txt",
+    "golden": "Plumber Geyser Reminder",
+    "got": "Plumber Bathroom Leak Suresh Message",
+    "good": true
+   },
+   {
+    "file": "80C proofs.csv",
+    "golden": "80C Investment Proofs",
+    "got": "Investment Proofs",
+    "good": true
+   },
+   {
+    "file": "recipe card.jpg",
+    "golden": "Banana Walnut Cake Recipe",
+    "got": "Banana Walnut Cake Recipe",
+    "good": true
+   },
+   {
+    "file": "Scan 14-06-2026.pdf",
+    "golden": "Rent Receipt June 2026",
+    "got": "Rent Receipt June 2026",
+    "good": true
+   },
+   {
+    "file": "bug 412.txt",
+    "golden": "KB-412 Sync Crash Bug",
+    "got": "Bug KB 412 Sync Crash Editing",
+    "good": true
+   },
+   {
+    "file": "agreement_final_FINAL.pdf",
+    "golden": "Rental Agreement",
+    "got": "Bengaluru Rental Agreement Suresh Rao Riya Kapoor",
+    "good": true
+   },
+   {
+    "file": "IMG_9931.jpg",
+    "golden": "Honda Service Invoice",
+    "got": "Document Print",
+    "good": false
+   },
+   {
+    "file": "Re_ geyser.txt",
+    "golden": "Geyser Repair Email",
+    "got": "Riya Geyser Bathroom Issue",
+    "good": true
+   },
+   {
+    "file": "form16 summary.txt",
+    "golden": "Form 16 Summary",
+    "got": "Form16 Summary Northbeam",
+    "good": true
+   },
+   {
+    "file": "expenses (1).csv",
+    "golden": "Goa Trip Expenses",
+    "got": "Travel Expenses Summary",
+    "good": true
+   },
+   {
+    "file": "flight_eticket (1).pdf",
+    "golden": "Goa Flight E-Ticket",
+    "got": "IndiGo ETicket RiyaKapoor BLR TO GOX 2026Feb14",
+    "good": false
+   },
+   {
+    "file": "🏖️ beach run!!.txt",
+    "golden": "Candolim Beach Run",
+    "got": "Goa Beach Sunrise Run",
+    "good": true
+   },
+   {
+    "file": "new doc.txt",
+    "golden": "Masala Chai Recipe",
+    "got": "Masala Chai Recipe",
+    "good": true
+   },
+   {
+    "file": "car service.txt",
+    "golden": "Car Service Reminder",
+    "got": "Honda City Service Schedule",
+    "good": true
+   },
+   {
+    "file": "moving checklist.txt",
+    "golden": "Moving Checklist",
+    "got": "Indiranagar Moving Prep",
+    "good": true
+   },
+   {
+    "file": "runs log.csv",
+    "golden": "Running Log",
+    "got": "RunningLog2026",
+    "good": false
+   },
+   {
+    "file": "wifi setup.txt",
+    "golden": "Router Setup",
+    "got": "TP Link Archer C6 WiFi Setup",
+    "good": true
+   },
+   {
+    "file": "WhatsApp Image 2026-02-15.jpeg",
+    "golden": "Eagle",
+    "got": "Eagle Raptor Bird",
+    "good": true
+   },
+   {
+    "file": "groceries.txt",
+    "golden": "Grocery List",
+    "got": "Weekly Grocery List",
+    "good": true
+   },
+   {
+    "file": "Negotiation points.docx",
+    "golden": "Brightwave Offer Negotiation",
+    "got": "Brightwave Negotiation Details",
+    "good": true
+   }
+  ]
+ },
+ "3B today, 4 at once": {
+  "model": "granite4.1:3b",
+  "variant": "cur",
+  "concurrency": 4,
+  "files": 57,
+  "good": 37,
+  "wall_s": 45.2,
+  "per_file_s": 0.79,
+  "avg_prompt_tokens": 113,
+  "avg_output_tokens": 13.9,
+  "rows": [
+   {
+    "file": "IMG_0202.jpg",
+    "golden": "Sunflower",
+    "got": "Sunflower Plant",
+    "good": true
+   },
+   {
+    "file": "itr notes.txt",
+    "golden": "ITR Notes FY 2025-26",
+    "got": "ITR2025 26 Summary",
+    "good": true
+   },
+   {
+    "file": "flight_eticket.pdf",
+    "golden": "Goa Flight E-Ticket",
+    "got": "IndiGo ETicket Riya Kapoor BLR TO GOX 2026",
+    "good": false
+   },
+   {
+    "file": "IMG_0203.jpg",
+    "golden": "Red Rose",
+    "got": "Rose Flower Plant",
+    "good": true
+   },
+   {
+    "file": "IMG_0201.jpg",
+    "golden": "Lotus",
+    "got": "Tulip Lily Flower",
+    "good": false
+   },
+   {
+    "file": "मसाला डोसा.txt",
+    "golden": "Masala Dosa Recipe",
+    "got": "Masala Dosa Recipe",
+    "good": true
+   },
+   {
+    "file": "book notes.txt",
+    "golden": "Overstory Notes",
+    "got": "The Overstory Insights",
+    "good": true
+   },
+   {
+    "file": "prd.md",
+    "golden": "Kitebase PRD",
+    "got": "Kitebase Product Requirements",
+    "good": true
+   },
+   {
+    "file": "tax_2026.txt",
+    "golden": "Chocolate Mug Cake Recipe",
+    "got": "MugCakeRecipe2026",
+    "good": false
+   },
+   {
+    "file": "IMG_0204.jpg",
+    "golden": "Dahlia",
+    "got": "Dahlia Flower",
+    "good": true
+   },
+   {
+    "file": "standup notes.txt",
+    "golden": "Kitebase Standup Notes",
+    "got": "Kitebase Standup Jan 12",
+    "good": true
+   },
+   {
+    "file": "screenshot 2026-01-12.png",
+    "golden": "Sync Error Screenshot",
+    "got": "Kitebase Sync Error",
+    "good": true
+   },
+   {
+    "file": "packing.md",
+    "golden": "Goa Packing List",
+    "got": "Goa Trip Packing List",
+    "good": true
+   },
+   {
+    "file": "Archive/2024/old resume.md",
+    "golden": "Resume 2024",
+    "got": "Riya Kapoor Resume 2024",
+    "good": true
+   },
+   {
+    "file": "plan.csv",
+    "golden": "Half Marathon Plan",
+    "got": "Running Plan Weekly",
+    "good": true
+   },
+   {
+    "file": "IMG_4471.png",
+    "golden": "Casa Azul Hotel Booking",
+    "got": "GoaResortBookingDetails",
+    "good": false
+   },
+   {
+    "file": "receipt_0091.jpg",
+    "golden": "Fisherman's Wharf Receipt",
+    "got": "GoanMealBill",
+    "good": false
+   },
+   {
+    "file": "offer.pdf",
+    "golden": "Brightwave Offer Letter",
+    "got": "Brightwave Offer Employment",
+    "good": true
+   },
+   {
+    "file": "rent receipts.csv",
+    "golden": "Rent Receipts 2026",
+    "got": "Rent Receipts 2026",
+    "good": true
+   },
+   {
+    "file": "race_bib.png",
+    "golden": "TCS World 10K Bib",
+    "got": "Bengaluru2026RaceBib",
+    "good": false
+   },
+   {
+    "file": "IMG_0301.jpg",
+    "golden": "Basketball",
+    "got": "Sports Recreation",
+    "good": false
+   },
+   {
+    "file": "resume notes.md",
+    "golden": "Resume Notes",
+    "got": "RiyaKapoorResumeNotes",
+    "good": false
+   },
+   {
+    "file": "IMG_0103.jpg",
+    "golden": "Parrot",
+    "got": "Parrot Bird Animal",
+    "good": true
+   },
+   {
+    "file": "IMG_0102.jpg",
+    "golden": "Owl",
+    "got": "OwlRaptorBird",
+    "good": false
+   },
+   {
+    "file": "cover letter draft.txt",
+    "golden": "Brightwave Cover Letter",
+    "got": "Brightwave Senior Product Analyst Cover Letter",
+    "good": true
+   },
+   {
+    "file": "IMG_0302.jpg",
+    "golden": "Football",
+    "got": "Outdoor Sports Recreation",
+    "good": false
+   },
+   {
+    "file": "scan_2211.png",
+    "golden": "BESCOM Bill January 2026",
+    "got": "BESCOM Jan2026 Bill RiyaKapoor",
+    "good": true
+   },
+   {
+    "file": "Untitled 3.txt",
+    "golden": "Paneer Butter Masala Recipe",
+    "got": "Paneer Butter Masala Recipe",
+    "good": true
+   },
+   {
+    "file": "IMG_0101.jpg",
+    "golden": "Eagle",
+    "got": "EagleRaptorAnimal",
+    "good": false
+   },
+   {
+    "file": "IMG_0303.jpg",
+    "golden": "Tennis Ball",
+    "got": "Sports Recreation",
+    "good": false
+   },
+   {
+    "file": "interview prep.md",
+    "golden": "Brightwave Interview Prep",
+    "got": "Brightwave Interview Prep",
+    "good": true
+   },
+   {
+    "file": "Kitebase/notes.txt",
+    "golden": "Kitebase v2 Ideas",
+    "got": "Kitebase V2 Ideas",
+    "good": true
+   },
+   {
+    "file": "Kitebase/CHANGELOG.md",
+    "golden": "Kitebase Changelog",
+    "got": "Kitebase Changelog Updates",
+    "good": true
+   },
+   {
+    "file": "IMG_0101 copy.jpg",
+    "golden": "Eagle",
+    "got": "EagleRaptorAnimal",
+    "good": false
+   },
+   {
+    "file": "IMG_0104.jpg",
+    "golden": "Penguin",
+    "got": "PenguinOutdoorSky",
+    "good": false
+   },
+   {
+    "file": "Goa/notes.txt",
+    "golden": "Goa Tips",
+    "got": "Goa Travel Tips",
+    "good": true
+   },
+   {
+    "file": "plan v2.txt",
+    "golden": "Goa Itinerary",
+    "got": "Goa Itinerary V2",
+    "good": true
+   },
+   {
+    "file": "kal ka plan.txt",
+    "golden": "Plumber Geyser Reminder",
+    "got": "Plumber Bathroom Leak Suresh Message",
+    "good": true
+   },
+   {
+    "file": "80C proofs.csv",
+    "golden": "80C Investment Proofs",
+    "got": "Investment Proofs",
+    "good": true
+   },
+   {
+    "file": "recipe card.jpg",
+    "golden": "Banana Walnut Cake Recipe",
+    "got": "Banana Walnut Cake Recipe",
+    "good": true
+   },
+   {
+    "file": "Scan 14-06-2026.pdf",
+    "golden": "Rent Receipt June 2026",
+    "got": "RiyaRentReceiptJun2026",
+    "good": false
+   },
+   {
+    "file": "bug 412.txt",
+    "golden": "KB-412 Sync Crash Bug",
+    "got": "Bug412 SyncCrash EditingTwoDevices",
+    "good": false
+   },
+   {
+    "file": "agreement_final_FINAL.pdf",
+    "golden": "Rental Agreement",
+    "got": "Bengaluru Rental Agreement Suresh Rao Riya Kapoor",
+    "good": true
+   },
+   {
+    "file": "IMG_9931.jpg",
+    "golden": "Honda Service Invoice",
+    "got": "Document Print",
+    "good": false
+   },
+   {
+    "file": "Re_ geyser.txt",
+    "golden": "Geyser Repair Email",
+    "got": "Riya Geyser Bathroom Issue",
+    "good": true
+   },
+   {
+    "file": "form16 summary.txt",
+    "golden": "Form 16 Summary",
+    "got": "Form16 Summary Northbeam",
+    "good": true
+   },
+   {
+    "file": "expenses (1).csv",
+    "golden": "Goa Trip Expenses",
+    "got": "Travel Expenses Summary",
+    "good": true
+   },
+   {
+    "file": "flight_eticket (1).pdf",
+    "golden": "Goa Flight E-Ticket",
+    "got": "IndiGo BLR TO GOX 2026 RiyaKapoor",
+    "good": false
+   },
+   {
+    "file": "🏖️ beach run!!.txt",
+    "golden": "Candolim Beach Run",
+    "got": "Goa Beach Sunrise Run",
+    "good": true
+   },
+   {
+    "file": "new doc.txt",
+    "golden": "Masala Chai Recipe",
+    "got": "Masala Chai Recipe",
+    "good": true
+   },
+   {
+    "file": "car service.txt",
+    "golden": "Car Service Reminder",
+    "got": "Honda City Service Schedule",
+    "good": true
+   },
+   {
+    "file": "moving checklist.txt",
+    "golden": "Moving Checklist",
+    "got": "Indiranagar Moving Prep",
+    "good": true
+   },
+   {
+    "file": "runs log.csv",
+    "golden": "Running Log",
+    "got": "RunningLog2026",
+    "good": false
+   },
+   {
+    "file": "wifi setup.txt",
+    "golden": "Router Setup",
+    "got": "TP Link Archer C6 WiFi Setup",
+    "good": true
+   },
+   {
+    "file": "WhatsApp Image 2026-02-15.jpeg",
+    "golden": "Eagle",
+    "got": "Eagle Raptor Bird",
+    "good": true
+   },
+   {
+    "file": "groceries.txt",
+    "golden": "Grocery List",
+    "got": "WeeklyGroceryList",
+    "good": false
+   },
+   {
+    "file": "Negotiation points.docx",
+    "golden": "Brightwave Offer Negotiation",
+    "got": "Brightwave Negotiation Details",
+    "good": true
+   }
+  ]
+ },
+ "3B fewshot, 4 at once": {
+  "model": "granite4.1:3b",
+  "variant": "fewshot",
+  "concurrency": 4,
+  "files": 57,
+  "good": 42,
+  "wall_s": 61.2,
+  "per_file_s": 1.07,
+  "avg_prompt_tokens": 329,
+  "avg_output_tokens": 11.5,
+  "rows": [
+   {
+    "file": "IMG_0202.jpg",
+    "golden": "Sunflower",
+    "got": "Flora Types",
+    "good": false
+   },
+   {
+    "file": "itr notes.txt",
+    "golden": "ITR Notes FY 2025-26",
+    "got": "Income Tax Return FY 2025 26",
+    "good": true
+   },
+   {
+    "file": "flight_eticket.pdf",
+    "golden": "Goa Flight E-Ticket",
+    "got": "IndiGo Flight Itinerary Feb 2026",
+    "good": true
+   },
+   {
+    "file": "IMG_0203.jpg",
+    "golden": "Red Rose",
+    "got": "Flora Types",
+    "good": false
+   },
+   {
+    "file": "IMG_0201.jpg",
+    "golden": "Lotus",
+    "got": "Flowers Showcase",
+    "good": false
+   },
+   {
+    "file": "मसाला डोसा.txt",
+    "golden": "Masala Dosa Recipe",
+    "got": "Masala Dosa Recipe",
+    "good": true
+   },
+   {
+    "file": "book notes.txt",
+    "golden": "Overstory Notes",
+    "got": "The Overstory Book Notes",
+    "good": true
+   },
+   {
+    "file": "prd.md",
+    "golden": "Kitebase PRD",
+    "got": "Kitebase Product Requirements",
+    "good": true
+   },
+   {
+    "file": "tax_2026.txt",
+    "golden": "Chocolate Mug Cake Recipe",
+    "got": "Chocolate Mug Cake Recipe",
+    "good": true
+   },
+   {
+    "file": "IMG_0204.jpg",
+    "golden": "Dahlia",
+    "got": "Flower Plant Dahlia Shows",
+    "good": true
+   },
+   {
+    "file": "standup notes.txt",
+    "golden": "Kitebase Standup Notes",
+    "got": "Kitebase Standup Jan 12",
+    "good": true
+   },
+   {
+    "file": "screenshot 2026-01-12.png",
+    "golden": "Sync Error Screenshot",
+    "got": "Kitebase Sync Error",
+    "good": true
+   },
+   {
+    "file": "packing.md",
+    "golden": "Goa Packing List",
+    "got": "Goa Trip Packing List",
+    "good": true
+   },
+   {
+    "file": "Archive/2024/old resume.md",
+    "golden": "Resume 2024",
+    "got": "Riya Kapoor Resume 2024",
+    "good": true
+   },
+   {
+    "file": "plan.csv",
+    "golden": "Half Marathon Plan",
+    "got": "Running Training Plan",
+    "good": true
+   },
+   {
+    "file": "IMG_4471.png",
+    "golden": "Casa Azul Hotel Booking",
+    "got": "Casa Azul Booking Feb 2026",
+    "good": true
+   },
+   {
+    "file": "receipt_0091.jpg",
+    "golden": "Fisherman's Wharf Receipt",
+    "got": "FISHERMAN'S WHARF Bill Sep 2026",
+    "good": true
+   },
+   {
+    "file": "offer.pdf",
+    "golden": "Brightwave Offer Letter",
+    "got": "Brightwave Offer Letter Apr 2026",
+    "good": true
+   },
+   {
+    "file": "rent receipts.csv",
+    "golden": "Rent Receipts 2026",
+    "got": "Suresh Rao Rent Invoice",
+    "good": true
+   },
+   {
+    "file": "race_bib.png",
+    "golden": "TCS World 10K Bib",
+    "got": "TCS World IOK Bengaluru 2026",
+    "good": true
+   },
+   {
+    "file": "IMG_0301.jpg",
+    "golden": "Basketball",
+    "got": "Sports Events Listing",
+    "good": false
+   },
+   {
+    "file": "resume notes.md",
+    "golden": "Resume Notes",
+    "got": "Riya Kapoor Resume Notes",
+    "good": true
+   },
+   {
+    "file": "IMG_0103.jpg",
+    "golden": "Parrot",
+    "got": "Shows List",
+    "good": false
+   },
+   {
+    "file": "IMG_0102.jpg",
+    "golden": "Owl",
+    "got": "Bird Shows",
+    "good": false
+   },
+   {
+    "file": "cover letter draft.txt",
+    "golden": "Brightwave Cover Letter",
+    "got": "Brightwave Senior Product Analyst Application",
+    "good": true
+   },
+   {
+    "file": "IMG_0302.jpg",
+    "golden": "Football",
+    "got": "Outdoor Activities Shows",
+    "good": false
+   },
+   {
+    "file": "scan_2211.png",
+    "golden": "BESCOM Bill January 2026",
+    "got": "BESCOM January 2026 Bill",
+    "good": true
+   },
+   {
+    "file": "Untitled 3.txt",
+    "golden": "Paneer Butter Masala Recipe",
+    "got": "Paneer Butter Masala Recipe",
+    "good": true
+   },
+   {
+    "file": "IMG_0101.jpg",
+    "golden": "Eagle",
+    "got": "Birds Show",
+    "good": false
+   },
+   {
+    "file": "IMG_0303.jpg",
+    "golden": "Tennis Ball",
+    "got": "Sports Events",
+    "good": false
+   },
+   {
+    "file": "interview prep.md",
+    "golden": "Brightwave Interview Prep",
+    "got": "Brightwave Round 2 Prep",
+    "good": true
+   },
+   {
+    "file": "Kitebase/notes.txt",
+    "golden": "Kitebase v2 Ideas",
+    "got": "Kitebase V2 Ideas",
+    "good": true
+   },
+   {
+    "file": "Kitebase/CHANGELOG.md",
+    "golden": "Kitebase Changelog",
+    "got": "Kitebase Changelog",
+    "good": true
+   },
+   {
+    "file": "IMG_0101 copy.jpg",
+    "golden": "Eagle",
+    "got": "Birds Show",
+    "good": false
+   },
+   {
+    "file": "IMG_0104.jpg",
+    "golden": "Penguin",
+    "got": "Nature Shows",
+    "good": false
+   },
+   {
+    "file": "Goa/notes.txt",
+    "golden": "Goa Tips",
+    "got": "Goa Travel Tips",
+    "good": true
+   },
+   {
+    "file": "plan v2.txt",
+    "golden": "Goa Itinerary",
+    "got": "Goa Trip Feb 14",
+    "good": true
+   },
+   {
+    "file": "kal ka plan.txt",
+    "golden": "Plumber Geyser Reminder",
+    "got": "Plumber Appointment",
+    "good": true
+   },
+   {
+    "file": "80C proofs.csv",
+    "golden": "80C Investment Proofs",
+    "got": "Financial Documents",
+    "good": false
+   },
+   {
+    "file": "recipe card.jpg",
+    "golden": "Banana Walnut Cake Recipe",
+    "got": "Banana Walnut Cake Recipe",
+    "good": true
+   },
+   {
+    "file": "Scan 14-06-2026.pdf",
+    "golden": "Rent Receipt June 2026",
+    "got": "Riya Kapoor Rent Receipt Jun 2026",
+    "good": true
+   },
+   {
+    "file": "bug 412.txt",
+    "golden": "KB-412 Sync Crash Bug",
+    "got": "Bug KB 412 Sync Crash",
+    "good": true
+   },
+   {
+    "file": "agreement_final_FINAL.pdf",
+    "golden": "Rental Agreement",
+    "got": "Lakeview Residency Rental Agreement Mar 2026",
+    "good": true
+   },
+   {
+    "file": "IMG_9931.jpg",
+    "golden": "Honda Service Invoice",
+    "got": "Document Shows",
+    "good": false
+   },
+   {
+    "file": "Re_ geyser.txt",
+    "golden": "Geyser Repair Email",
+    "got": "Riya Kapoor Geyser Issue",
+    "good": true
+   },
+   {
+    "file": "form16 summary.txt",
+    "golden": "Form 16 Summary",
+    "got": "Northbeam Form 16 2026 27",
+    "good": true
+   },
+   {
+    "file": "expenses (1).csv",
+    "golden": "Goa Trip Expenses",
+    "got": "Trip Expenses",
+    "good": true
+   },
+   {
+    "file": "flight_eticket (1).pdf",
+    "golden": "Goa Flight E-Ticket",
+    "got": "IndiGo Flight Itinerary Feb 2026",
+    "good": true
+   },
+   {
+    "file": "🏖️ beach run!!.txt",
+    "golden": "Candolim Beach Run",
+    "got": "Candolim Beach Run Goa",
+    "good": true
+   },
+   {
+    "file": "new doc.txt",
+    "golden": "Masala Chai Recipe",
+    "got": "Masala Chai Recipe",
+    "good": true
+   },
+   {
+    "file": "car service.txt",
+    "golden": "Car Service Reminder",
+    "got": "Honda City Service Schedule Mar 2026",
+    "good": true
+   },
+   {
+    "file": "moving checklist.txt",
+    "golden": "Moving Checklist",
+    "got": "Indiranagar Move Prep",
+    "good": false
+   },
+   {
+    "file": "runs log.csv",
+    "golden": "Running Log",
+    "got": "Running Race 2026",
+    "good": true
+   },
+   {
+    "file": "wifi setup.txt",
+    "golden": "Router Setup",
+    "got": "TP Link Archer C6 Router",
+    "good": true
+   },
+   {
+    "file": "WhatsApp Image 2026-02-15.jpeg",
+    "golden": "Eagle",
+    "got": "Birds Show",
+    "good": false
+   },
+   {
+    "file": "groceries.txt",
+    "golden": "Grocery List",
+    "got": "Weekly Grocery List",
+    "good": true
+   },
+   {
+    "file": "Negotiation points.docx",
+    "golden": "Brightwave Offer Negotiation",
+    "got": "Brightwave Offer Negotiation",
+    "good": true
+   }
+  ]
+ },
+ "0.6B nocur, serial": {
+  "model": "qwen3:0.6b",
+  "variant": "nocur",
+  "concurrency": 1,
+  "files": 57,
+  "good": 42,
+  "wall_s": 31.5,
+  "per_file_s": 0.55,
+  "avg_prompt_tokens": 118,
+  "avg_output_tokens": 18.0,
+  "rows": [
+   {
+    "file": "IMG_0202.jpg",
+    "golden": "Sunflower",
+    "got": "Flower Sunflower",
+    "good": true
+   },
+   {
+    "file": "itr notes.txt",
+    "golden": "ITR Notes FY 2025-26",
+    "got": "Income Tax Return 2025 2026",
+    "good": true
+   },
+   {
+    "file": "flight_eticket.pdf",
+    "golden": "Goa Flight E-Ticket",
+    "got": "Indigo Ticket",
+    "good": true
+   },
+   {
+    "file": "IMG_0203.jpg",
+    "golden": "Red Rose",
+    "got": "Flower Plant Rose",
+    "good": true
+   },
+   {
+    "file": "IMG_0201.jpg",
+    "golden": "Lotus",
+    "got": "Flower Tulip Lily",
+    "good": false
+   },
+   {
+    "file": "मसाला डोसा.txt",
+    "golden": "Masala Dosa Recipe",
+    "got": "Mashari Dose Recipe",
+    "good": true
+   },
+   {
+    "file": "book notes.txt",
+    "golden": "Overstory Notes",
+    "got": "Overstory",
+    "good": true
+   },
+   {
+    "file": "prd.md",
+    "golden": "Kitebase PRD",
+    "got": "Kitebase Product Requires",
+    "good": true
+   },
+   {
+    "file": "tax_2026.txt",
+    "golden": "Chocolate Mug Cake Recipe",
+    "got": "Chocolate Mug Cake",
+    "good": true
+   },
+   {
+    "file": "IMG_0204.jpg",
+    "golden": "Dahlia",
+    "got": "Flower Plant Dahlia",
+    "good": true
+   },
+   {
+    "file": "standup notes.txt",
+    "golden": "Kitebase Standup Notes",
+    "got": "Kb Standup 12jan",
+    "good": true
+   },
+   {
+    "file": "screenshot 2026-01-12.png",
+    "golden": "Sync Error Screenshot",
+    "got": "Kitebase Sync Error",
+    "good": true
+   },
+   {
+    "file": "packing.md",
+    "golden": "Goa Packing List",
+    "got": "Goa Trip Packs",
+    "good": true
+   },
+   {
+    "file": "Archive/2024/old resume.md",
+    "golden": "Resume 2024",
+    "got": "Riya Kapoor Resume 2024",
+    "good": true
+   },
+   {
+    "file": "plan.csv",
+    "golden": "Half Marathon Plan",
+    "got": "Week Notes",
+    "good": false
+   },
+   {
+    "file": "IMG_4471.png",
+    "golden": "Casa Azul Hotel Booking",
+    "got": "Booking Details",
+    "good": true
+   },
+   {
+    "file": "receipt_0091.jpg",
+    "golden": "Fisherman's Wharf Receipt",
+    "got": "Fisherman Wharf Goa 12 1410 21 05",
+    "good": true
+   },
+   {
+    "file": "offer.pdf",
+    "golden": "Brightwave Offer Letter",
+    "got": "Brightwave Employment",
+    "good": true
+   },
+   {
+    "file": "rent receipts.csv",
+    "golden": "Rent Receipts 2026",
+    "got": "Payment Details",
+    "good": false
+   },
+   {
+    "file": "race_bib.png",
+    "golden": "TCS World 10K Bib",
+    "got": "Tcs World Iok Bengaluru 2026 Riya Kapoor Wave Start",
+    "good": true
+   },
+   {
+    "file": "IMG_0301.jpg",
+    "golden": "Basketball",
+    "got": "Recreation Sports Equipment",
+    "good": false
+   },
+   {
+    "file": "resume notes.md",
+    "golden": "Resume Notes",
+    "got": "Riya Kapoor Resume Notes",
+    "good": true
+   },
+   {
+    "file": "IMG_0103.jpg",
+    "golden": "Parrot",
+    "got": "Bird Parrot Animal",
+    "good": true
+   },
+   {
+    "file": "IMG_0102.jpg",
+    "golden": "Owl",
+    "got": "Animal Bird Raptor Owl",
+    "good": true
+   },
+   {
+    "file": "cover letter draft.txt",
+    "golden": "Brightwave Cover Letter",
+    "got": "Brightwave Senior Product Analyst",
+    "good": true
+   },
+   {
+    "file": "IMG_0302.jpg",
+    "golden": "Football",
+    "got": "Recreation Sports Outdoor",
+    "good": false
+   },
+   {
+    "file": "scan_2211.png",
+    "golden": "BESCOM Bill January 2026",
+    "got": "Electricity Bill 2026",
+    "good": true
+   },
+   {
+    "file": "Untitled 3.txt",
+    "golden": "Paneer Butter Masala Recipe",
+    "got": "Paneer Butter Masala",
+    "good": true
+   },
+   {
+    "file": "IMG_0101.jpg",
+    "golden": "Eagle",
+    "got": "Animal Eagle Bird",
+    "good": true
+   },
+   {
+    "file": "IMG_0303.jpg",
+    "golden": "Tennis Ball",
+    "got": "Sports Recreation",
+    "good": false
+   },
+   {
+    "file": "interview prep.md",
+    "golden": "Brightwave Interview Prep",
+    "got": "Brightwave Round2 Prep",
+    "good": true
+   },
+   {
+    "file": "Kitebase/notes.txt",
+    "golden": "Kitebase v2 Ideas",
+    "got": "Kitebase V2 Notes",
+    "good": true
+   },
+   {
+    "file": "Kitebase/CHANGELOG.md",
+    "golden": "Kitebase Changelog",
+    "got": "Kitebase Changelog 1 8",
+    "good": true
+   },
+   {
+    "file": "IMG_0101 copy.jpg",
+    "golden": "Eagle",
+    "got": "Animal Eagle Bird",
+    "good": true
+   },
+   {
+    "file": "IMG_0104.jpg",
+    "golden": "Penguin",
+    "got": "Bird Sky Penguin Outdoor",
+    "good": true
+   },
+   {
+    "file": "Goa/notes.txt",
+    "golden": "Goa Tips",
+    "got": "Goa Market Items",
+    "good": true
+   },
+   {
+    "file": "plan v2.txt",
+    "golden": "Goa Itinerary",
+    "got": "Goa Day Trip",
+    "good": true
+   },
+   {
+    "file": "kal ka plan.txt",
+    "golden": "Plumber Geyser Reminder",
+    "got": "Subah Plumbing Rent Messages",
+    "good": false
+   },
+   {
+    "file": "80C proofs.csv",
+    "golden": "80C Investment Proofs",
+    "got": "Instrument Details",
+    "good": false
+   },
+   {
+    "file": "recipe card.jpg",
+    "golden": "Banana Walnut Cake Recipe",
+    "got": "Cake Bake Recipe",
+    "good": true
+   },
+   {
+    "file": "Scan 14-06-2026.pdf",
+    "golden": "Rent Receipt June 2026",
+    "got": "Rent Receipt 2026",
+    "good": true
+   },
+   {
+    "file": "bug 412.txt",
+    "golden": "KB-412 Sync Crash Bug",
+    "got": "Bug 412",
+    "good": false
+   },
+   {
+    "file": "agreement_final_FINAL.pdf",
+    "golden": "Rental Agreement",
+    "got": "Rent Agreement Bengaluru 2026",
+    "good": true
+   },
+   {
+    "file": "IMG_9931.jpg",
+    "golden": "Honda Service Invoice",
+    "got": "Document Pages",
+    "good": false
+   },
+   {
+    "file": "Re_ geyser.txt",
+    "golden": "Geyser Repair Email",
+    "got": "Geyser Bathroom Reply",
+    "good": true
+   },
+   {
+    "file": "form16 summary.txt",
+    "golden": "Form 16 Summary",
+    "got": "Form 16 Summary Northbeam Analytics Pvt Ltd",
+    "good": true
+   },
+   {
+    "file": "expenses (1).csv",
+    "golden": "Goa Trip Expenses",
+    "got": "Travel Payments",
+    "good": false
+   },
+   {
+    "file": "flight_eticket (1).pdf",
+    "golden": "Goa Flight E-Ticket",
+    "got": "Indigo Tickets",
+    "good": false
+   },
+   {
+    "file": "🏖️ beach run!!.txt",
+    "golden": "Candolim Beach Run",
+    "got": "Goa Morning Run",
+    "good": true
+   },
+   {
+    "file": "new doc.txt",
+    "golden": "Masala Chai Recipe",
+    "got": "Masala Chai Ingredients",
+    "good": true
+   },
+   {
+    "file": "car service.txt",
+    "golden": "Car Service Reminder",
+    "got": "Honda City Service",
+    "good": true
+   },
+   {
+    "file": "moving checklist.txt",
+    "golden": "Moving Checklist",
+    "got": "Indiranagar Flat Update",
+    "good": false
+   },
+   {
+    "file": "runs log.csv",
+    "golden": "Running Log",
+    "got": "Speed Data",
+    "good": false
+   },
+   {
+    "file": "wifi setup.txt",
+    "golden": "Router Setup",
+    "got": "Lakeviewhome Router",
+    "good": true
+   },
+   {
+    "file": "WhatsApp Image 2026-02-15.jpeg",
+    "golden": "Eagle",
+    "got": "Animal Eagle Bird",
+    "good": true
+   },
+   {
+    "file": "groceries.txt",
+    "golden": "Grocery List",
+    "got": "Pancake Ingredients",
+    "good": false
+   },
+   {
+    "file": "Negotiation points.docx",
+    "golden": "Brightwave Offer Negotiation",
+    "got": "Brightwave Negotiation",
+    "good": true
+   }
+  ]
+ },
+ "0.6B nocur, 4 at once": {
+  "model": "qwen3:0.6b",
+  "variant": "nocur",
+  "concurrency": 4,
+  "files": 57,
+  "good": 42,
+  "wall_s": 14.9,
+  "per_file_s": 0.26,
+  "avg_prompt_tokens": 118,
+  "avg_output_tokens": 18.0,
+  "rows": [
+   {
+    "file": "IMG_0202.jpg",
+    "golden": "Sunflower",
+    "got": "Flower Sunflower",
+    "good": true
+   },
+   {
+    "file": "itr notes.txt",
+    "golden": "ITR Notes FY 2025-26",
+    "got": "Income Tax Return 2025 2026",
+    "good": true
+   },
+   {
+    "file": "flight_eticket.pdf",
+    "golden": "Goa Flight E-Ticket",
+    "got": "Indigo Ticket",
+    "good": true
+   },
+   {
+    "file": "IMG_0203.jpg",
+    "golden": "Red Rose",
+    "got": "Flower Plant Rose",
+    "good": true
+   },
+   {
+    "file": "IMG_0201.jpg",
+    "golden": "Lotus",
+    "got": "Flower Tulip Lily",
+    "good": false
+   },
+   {
+    "file": "मसाला डोसा.txt",
+    "golden": "Masala Dosa Recipe",
+    "got": "Mashari Dose Recipe",
+    "good": true
+   },
+   {
+    "file": "book notes.txt",
+    "golden": "Overstory Notes",
+    "got": "Overstory",
+    "good": true
+   },
+   {
+    "file": "prd.md",
+    "golden": "Kitebase PRD",
+    "got": "Kitebase Product Requires",
+    "good": true
+   },
+   {
+    "file": "tax_2026.txt",
+    "golden": "Chocolate Mug Cake Recipe",
+    "got": "Chocolate Mug Cake",
+    "good": true
+   },
+   {
+    "file": "IMG_0204.jpg",
+    "golden": "Dahlia",
+    "got": "Flower Plant Dahlia",
+    "good": true
+   },
+   {
+    "file": "standup notes.txt",
+    "golden": "Kitebase Standup Notes",
+    "got": "Kb Standup 12jan",
+    "good": true
+   },
+   {
+    "file": "screenshot 2026-01-12.png",
+    "golden": "Sync Error Screenshot",
+    "got": "Kitebase Sync Error",
+    "good": true
+   },
+   {
+    "file": "packing.md",
+    "golden": "Goa Packing List",
+    "got": "Goa Trip Packs",
+    "good": true
+   },
+   {
+    "file": "Archive/2024/old resume.md",
+    "golden": "Resume 2024",
+    "got": "Riya Kapoor Resume 2024",
+    "good": true
+   },
+   {
+    "file": "plan.csv",
+    "golden": "Half Marathon Plan",
+    "got": "Week Notes",
+    "good": false
+   },
+   {
+    "file": "IMG_4471.png",
+    "golden": "Casa Azul Hotel Booking",
+    "got": "Booking Details",
+    "good": true
+   },
+   {
+    "file": "receipt_0091.jpg",
+    "golden": "Fisherman's Wharf Receipt",
+    "got": "Fisherman Wharf Goa 12 1410 21 05",
+    "good": true
+   },
+   {
+    "file": "offer.pdf",
+    "golden": "Brightwave Offer Letter",
+    "got": "Brightwave Employment",
+    "good": true
+   },
+   {
+    "file": "rent receipts.csv",
+    "golden": "Rent Receipts 2026",
+    "got": "Payment Details",
+    "good": false
+   },
+   {
+    "file": "race_bib.png",
+    "golden": "TCS World 10K Bib",
+    "got": "Tcs World Iok Bengaluru 2026 Riya Kapoor Wave Start",
+    "good": true
+   },
+   {
+    "file": "IMG_0301.jpg",
+    "golden": "Basketball",
+    "got": "Recreation Sports Equipment",
+    "good": false
+   },
+   {
+    "file": "resume notes.md",
+    "golden": "Resume Notes",
+    "got": "Riya Kapoor Resume Notes",
+    "good": true
+   },
+   {
+    "file": "IMG_0103.jpg",
+    "golden": "Parrot",
+    "got": "Bird Parrot Animal",
+    "good": true
+   },
+   {
+    "file": "IMG_0102.jpg",
+    "golden": "Owl",
+    "got": "Animal Bird Raptor Owl",
+    "good": true
+   },
+   {
+    "file": "cover letter draft.txt",
+    "golden": "Brightwave Cover Letter",
+    "got": "Brightwave Senior Product Analyst",
+    "good": true
+   },
+   {
+    "file": "IMG_0302.jpg",
+    "golden": "Football",
+    "got": "Recreation Sports Outdoor",
+    "good": false
+   },
+   {
+    "file": "scan_2211.png",
+    "golden": "BESCOM Bill January 2026",
+    "got": "Electricity Bill 2026",
+    "good": true
+   },
+   {
+    "file": "Untitled 3.txt",
+    "golden": "Paneer Butter Masala Recipe",
+    "got": "Paneer Butter Metasala",
+    "good": true
+   },
+   {
+    "file": "IMG_0101.jpg",
+    "golden": "Eagle",
+    "got": "Animal Eagle Bird",
+    "good": true
+   },
+   {
+    "file": "IMG_0303.jpg",
+    "golden": "Tennis Ball",
+    "got": "Sports Recreation",
+    "good": false
+   },
+   {
+    "file": "interview prep.md",
+    "golden": "Brightwave Interview Prep",
+    "got": "Brightwave Round2 Prep",
+    "good": true
+   },
+   {
+    "file": "Kitebase/notes.txt",
+    "golden": "Kitebase v2 Ideas",
+    "got": "Kitebase V2 Notes",
+    "good": true
+   },
+   {
+    "file": "Kitebase/CHANGELOG.md",
+    "golden": "Kitebase Changelog",
+    "got": "Kitebase Changelog 1 8",
+    "good": true
+   },
+   {
+    "file": "IMG_0101 copy.jpg",
+    "golden": "Eagle",
+    "got": "Animal Eagle Bird",
+    "good": true
+   },
+   {
+    "file": "IMG_0104.jpg",
+    "golden": "Penguin",
+    "got": "Bird Sky Penguin Outdoor",
+    "good": true
+   },
+   {
+    "file": "Goa/notes.txt",
+    "golden": "Goa Tips",
+    "got": "Goa Market Items",
+    "good": true
+   },
+   {
+    "file": "plan v2.txt",
+    "golden": "Goa Itinerary",
+    "got": "Goa Day Trip",
+    "good": true
+   },
+   {
+    "file": "kal ka plan.txt",
+    "golden": "Plumber Geyser Reminder",
+    "got": "Subah Plumbing Rent Messages",
+    "good": false
+   },
+   {
+    "file": "80C proofs.csv",
+    "golden": "80C Investment Proofs",
+    "got": "Instrument Details",
+    "good": false
+   },
+   {
+    "file": "recipe card.jpg",
+    "golden": "Banana Walnut Cake Recipe",
+    "got": "Cake Bake Recipe",
+    "good": true
+   },
+   {
+    "file": "Scan 14-06-2026.pdf",
+    "golden": "Rent Receipt June 2026",
+    "got": "Rent Receipt 2026",
+    "good": true
+   },
+   {
+    "file": "bug 412.txt",
+    "golden": "KB-412 Sync Crash Bug",
+    "got": "Bug 412",
+    "good": false
+   },
+   {
+    "file": "agreement_final_FINAL.pdf",
+    "golden": "Rental Agreement",
+    "got": "Rent Agreement Bengaluru 2026",
+    "good": true
+   },
+   {
+    "file": "IMG_9931.jpg",
+    "golden": "Honda Service Invoice",
+    "got": "Document Pages",
+    "good": false
+   },
+   {
+    "file": "Re_ geyser.txt",
+    "golden": "Geyser Repair Email",
+    "got": "Geyser Bathroom Reply",
+    "good": true
+   },
+   {
+    "file": "form16 summary.txt",
+    "golden": "Form 16 Summary",
+    "got": "Form 16 Summary Northbeam Analytics Pvt Ltd",
+    "good": true
+   },
+   {
+    "file": "expenses (1).csv",
+    "golden": "Goa Trip Expenses",
+    "got": "Travel Payments",
+    "good": false
+   },
+   {
+    "file": "flight_eticket (1).pdf",
+    "golden": "Goa Flight E-Ticket",
+    "got": "Indigo Tickets",
+    "good": false
+   },
+   {
+    "file": "🏖️ beach run!!.txt",
+    "golden": "Candolim Beach Run",
+    "got": "Goa Morning Run",
+    "good": true
+   },
+   {
+    "file": "new doc.txt",
+    "golden": "Masala Chai Recipe",
+    "got": "Masala Chai Ingredients",
+    "good": true
+   },
+   {
+    "file": "car service.txt",
+    "golden": "Car Service Reminder",
+    "got": "Honda City Service",
+    "good": true
+   },
+   {
+    "file": "moving checklist.txt",
+    "golden": "Moving Checklist",
+    "got": "Indiranagar Flat Update",
+    "good": false
+   },
+   {
+    "file": "runs log.csv",
+    "golden": "Running Log",
+    "got": "Speed Data",
+    "good": false
+   },
+   {
+    "file": "wifi setup.txt",
+    "golden": "Router Setup",
+    "got": "Lakeviewhome Router",
+    "good": true
+   },
+   {
+    "file": "WhatsApp Image 2026-02-15.jpeg",
+    "golden": "Eagle",
+    "got": "Animal Eagle Bird",
+    "good": true
+   },
+   {
+    "file": "groceries.txt",
+    "golden": "Grocery List",
+    "got": "Pancake Ingredients",
+    "good": false
+   },
+   {
+    "file": "Negotiation points.docx",
+    "golden": "Brightwave Offer Negotiation",
+    "got": "Brightwave Negotiation",
+    "good": true
+   }
+  ]
+ },
+ "0.6B fewshot, 4 at once": {
+  "model": "qwen3:0.6b",
+  "variant": "fewshot",
+  "concurrency": 4,
+  "files": 57,
+  "good": 42,
+  "wall_s": 15.9,
+  "per_file_s": 0.28,
+  "avg_prompt_tokens": 363,
+  "avg_output_tokens": 14.1,
+  "rows": [
+   {
+    "file": "IMG_0202.jpg",
+    "golden": "Sunflower",
+    "got": "Flower Plant Sunflower",
+    "good": true
+   },
+   {
+    "file": "itr notes.txt",
+    "golden": "ITR Notes FY 2025-26",
+    "got": "Income Tax Return FY 2025 26 (AY 2026 27)",
+    "good": true
+   },
+   {
+    "file": "flight_eticket.pdf",
+    "golden": "Goa Flight E-Ticket",
+    "got": "IndiGo Electronic Ticket Itinerary 2026",
+    "good": true
+   },
+   {
+    "file": "IMG_0203.jpg",
+    "golden": "Red Rose",
+    "got": "Flower Plant Rose",
+    "good": true
+   },
+   {
+    "file": "IMG_0201.jpg",
+    "golden": "Lotus",
+    "got": "Flower & Plant Display",
+    "good": false
+   },
+   {
+    "file": "मसाला डोसा.txt",
+    "golden": "Masala Dosa Recipe",
+    "got": "Mashroom Recipe For Rice Dosa",
+    "good": true
+   },
+   {
+    "file": "book notes.txt",
+    "golden": "Overstory Notes",
+    "got": "The Overstory Notes",
+    "good": true
+   },
+   {
+    "file": "prd.md",
+    "golden": "Kitebase PRD",
+    "got": "Kitebase Product Requirements",
+    "good": true
+   },
+   {
+    "file": "tax_2026.txt",
+    "golden": "Chocolate Mug Cake Recipe",
+    "got": "Chocolate Cake Recipe 2026",
+    "good": true
+   },
+   {
+    "file": "IMG_0204.jpg",
+    "golden": "Dahlia",
+    "got": "Flower Plant Dali",
+    "good": false
+   },
+   {
+    "file": "standup notes.txt",
+    "golden": "Kitebase Standup Notes",
+    "got": "Kitebase Standup Jan 2026",
+    "good": true
+   },
+   {
+    "file": "screenshot 2026-01-12.png",
+    "golden": "Sync Error Screenshot",
+    "got": "Kitebase Debug Console Sync 2026",
+    "good": true
+   },
+   {
+    "file": "packing.md",
+    "golden": "Goa Packing List",
+    "got": "Goa Trip Packing List",
+    "good": true
+   },
+   {
+    "file": "Archive/2024/old resume.md",
+    "golden": "Resume 2024",
+    "got": "Riya Kapoor Resume 2024",
+    "good": true
+   },
+   {
+    "file": "plan.csv",
+    "golden": "Half Marathon Plan",
+    "got": "Week Plan For Fitness Training",
+    "good": true
+   },
+   {
+    "file": "IMG_4471.png",
+    "golden": "Casa Azul Hotel Booking",
+    "got": "Casa Azul Beach Resort Booking Confirmation",
+    "good": true
+   },
+   {
+    "file": "receipt_0091.jpg",
+    "golden": "Fisherman's Wharf Receipt",
+    "got": "FISHERMAN'S WHARF 2026",
+    "good": true
+   },
+   {
+    "file": "offer.pdf",
+    "golden": "Brightwave Offer Letter",
+    "got": "BRIGHTWAVE TECHNOLOGIES PVT LTD Employment Offer 2026",
+    "good": true
+   },
+   {
+    "file": "rent receipts.csv",
+    "golden": "Rent Receipts 2026",
+    "got": "Suresh Rao UPI Payment Details",
+    "good": false
+   },
+   {
+    "file": "race_bib.png",
+    "golden": "TCS World 10K Bib",
+    "got": "TCS WORLD IOK 2026",
+    "good": true
+   },
+   {
+    "file": "IMG_0301.jpg",
+    "golden": "Basketball",
+    "got": "Recreation & Sports",
+    "good": false
+   },
+   {
+    "file": "resume notes.md",
+    "golden": "Resume Notes",
+    "got": "Riya Kapoor Resume Notes",
+    "good": true
+   },
+   {
+    "file": "IMG_0103.jpg",
+    "golden": "Parrot",
+    "got": "Birds And Parrots",
+    "good": false
+   },
+   {
+    "file": "IMG_0102.jpg",
+    "golden": "Owl",
+    "got": "Birds And Animals",
+    "good": false
+   },
+   {
+    "file": "cover letter draft.txt",
+    "golden": "Brightwave Cover Letter",
+    "got": "Senior Product Analyst At Brightwave",
+    "good": true
+   },
+   {
+    "file": "IMG_0302.jpg",
+    "golden": "Football",
+    "got": "Outdoor Sports Equipment Shows",
+    "good": false
+   },
+   {
+    "file": "scan_2211.png",
+    "golden": "BESCOM Bill January 2026",
+    "got": "Bangalore Electricity Supply Company Electricity Bill Jan 2026",
+    "good": true
+   },
+   {
+    "file": "Untitled 3.txt",
+    "golden": "Paneer Butter Masala Recipe",
+    "got": "Paneer Butter Masala Recipe",
+    "good": true
+   },
+   {
+    "file": "IMG_0101.jpg",
+    "golden": "Eagle",
+    "got": "Animal Species List",
+    "good": false
+   },
+   {
+    "file": "IMG_0303.jpg",
+    "golden": "Tennis Ball",
+    "got": "Shows: Ball, Recreation, Sports Equipment",
+    "good": true
+   },
+   {
+    "file": "interview prep.md",
+    "golden": "Brightwave Interview Prep",
+    "got": "Brightwave Round 2 Prep Interview",
+    "good": true
+   },
+   {
+    "file": "Kitebase/notes.txt",
+    "golden": "Kitebase v2 Ideas",
+    "got": "Kitebase V2 Features",
+    "good": true
+   },
+   {
+    "file": "Kitebase/CHANGELOG.md",
+    "golden": "Kitebase Changelog",
+    "got": "Kitebase Changelog 1.8",
+    "good": true
+   },
+   {
+    "file": "IMG_0101 copy.jpg",
+    "golden": "Eagle",
+    "got": "Birds And Animals",
+    "good": false
+   },
+   {
+    "file": "IMG_0104.jpg",
+    "golden": "Penguin",
+    "got": "Animal Or Bird In The Sky",
+    "good": false
+   },
+   {
+    "file": "Goa/notes.txt",
+    "golden": "Goa Tips",
+    "got": "Goa Flea Market Events",
+    "good": true
+   },
+   {
+    "file": "plan v2.txt",
+    "golden": "Goa Itinerary",
+    "got": "Goa Day By Day Journey",
+    "good": true
+   },
+   {
+    "file": "kal ka plan.txt",
+    "golden": "Plumber Geyser Reminder",
+    "got": "Kal Subah Plumber Leak Notice",
+    "good": true
+   },
+   {
+    "file": "80C proofs.csv",
+    "golden": "80C Investment Proofs",
+    "got": "ELSS Mutual Fund SIP Statement 2026",
+    "good": false
+   },
+   {
+    "file": "recipe card.jpg",
+    "golden": "Banana Walnut Cake Recipe",
+    "got": "Baking Recipe For Banana Walnut Cake",
+    "good": true
+   },
+   {
+    "file": "Scan 14-06-2026.pdf",
+    "golden": "Rent Receipt June 2026",
+    "got": "Riya Kapoor Rent Receipt June 2026",
+    "good": true
+   },
+   {
+    "file": "bug 412.txt",
+    "golden": "KB-412 Sync Crash Bug",
+    "got": "Bug KB 412 Sync Error",
+    "good": true
+   },
+   {
+    "file": "agreement_final_FINAL.pdf",
+    "golden": "Rental Agreement",
+    "got": "Rental Agreement Bengaluru 2026",
+    "good": true
+   },
+   {
+    "file": "IMG_9931.jpg",
+    "golden": "Honda Service Invoice",
+    "got": "Printed Page",
+    "good": false
+   },
+   {
+    "file": "Re_ geyser.txt",
+    "golden": "Geyser Repair Email",
+    "got": "Riya Kapoor Re: Geyser In Bathroom",
+    "good": true
+   },
+   {
+    "file": "form16 summary.txt",
+    "golden": "Form 16 Summary",
+    "got": "Northbeam Analytics Pvt Ltd Form 16 2026 27",
+    "good": true
+   },
+   {
+    "file": "expenses (1).csv",
+    "golden": "Goa Trip Expenses",
+    "got": "Riya's Travel Expenses 2026",
+    "good": true
+   },
+   {
+    "file": "flight_eticket (1).pdf",
+    "golden": "Goa Flight E-Ticket",
+    "got": "IndiGo Ticket Itinerary 2026",
+    "good": true
+   },
+   {
+    "file": "🏖️ beach run!!.txt",
+    "golden": "Candolim Beach Run",
+    "got": "Goa Morning Run At Sunrise 2026",
+    "good": true
+   },
+   {
+    "file": "new doc.txt",
+    "golden": "Masala Chai Recipe",
+    "got": "Masala Chai Recipe",
+    "good": true
+   },
+   {
+    "file": "car service.txt",
+    "golden": "Car Service Reminder",
+    "got": "Honda City Service 2026",
+    "good": true
+   },
+   {
+    "file": "moving checklist.txt",
+    "golden": "Moving Checklist",
+    "got": "Indiranagar Flat Setup",
+    "good": false
+   },
+   {
+    "file": "runs log.csv",
+    "golden": "Running Log",
+    "got": "2026 01 03 08 1 48:20 5:58 148",
+    "good": false
+   },
+   {
+    "file": "wifi setup.txt",
+    "golden": "Router Setup",
+    "got": "Home Router TP Link Archer C6",
+    "good": true
+   },
+   {
+    "file": "WhatsApp Image 2026-02-15.jpeg",
+    "golden": "Eagle",
+    "got": "Birds And Animals",
+    "good": false
+   },
+   {
+    "file": "groceries.txt",
+    "golden": "Grocery List",
+    "got": "Weeks' Menu List",
+    "good": true
+   },
+   {
+    "file": "Negotiation points.docx",
+    "golden": "Brightwave Offer Negotiation",
+    "got": "Brightwave Offer & Terms",
+    "good": true
+   }
+  ]
+ },
+ "0.6B fewshot400, 4 at once": {
+  "model": "qwen3:0.6b",
+  "variant": "fewshot400",
+  "concurrency": 4,
+  "files": 57,
+  "good": 41,
+  "wall_s": 15.1,
+  "per_file_s": 0.26,
+  "avg_prompt_tokens": 359,
+  "avg_output_tokens": 14.2,
+  "rows": [
+   {
+    "file": "IMG_0202.jpg",
+    "golden": "Sunflower",
+    "got": "Flower Plant Sunflower",
+    "good": true
+   },
+   {
+    "file": "itr notes.txt",
+    "golden": "ITR Notes FY 2025-26",
+    "got": "Income Tax Return FY 2025 26 (AY 2026 27)",
+    "good": true
+   },
+   {
+    "file": "flight_eticket.pdf",
+    "golden": "Goa Flight E-Ticket",
+    "got": "IndiGo Ticket Itinerary 2026",
+    "good": true
+   },
+   {
+    "file": "IMG_0203.jpg",
+    "golden": "Red Rose",
+    "got": "Flower Plant Rose",
+    "good": true
+   },
+   {
+    "file": "IMG_0201.jpg",
+    "golden": "Lotus",
+    "got": "Flower & Plant Display",
+    "good": false
+   },
+   {
+    "file": "मसाला डोसा.txt",
+    "golden": "Masala Dosa Recipe",
+    "got": "Mashroom Recipe For Rice Dosa",
+    "good": true
+   },
+   {
+    "file": "book notes.txt",
+    "golden": "Overstory Notes",
+    "got": "The Overstory Notes",
+    "good": true
+   },
+   {
+    "file": "prd.md",
+    "golden": "Kitebase PRD",
+    "got": "Kitebase Product Requirements",
+    "good": true
+   },
+   {
+    "file": "tax_2026.txt",
+    "golden": "Chocolate Mug Cake Recipe",
+    "got": "Chocolate Cake Recipe 2026",
+    "good": true
+   },
+   {
+    "file": "IMG_0204.jpg",
+    "golden": "Dahlia",
+    "got": "Flower Plant Dali",
+    "good": false
+   },
+   {
+    "file": "standup notes.txt",
+    "golden": "Kitebase Standup Notes",
+    "got": "Kitebase Standup Jan 2026",
+    "good": true
+   },
+   {
+    "file": "screenshot 2026-01-12.png",
+    "golden": "Sync Error Screenshot",
+    "got": "Kitebase Debug Console Sync 2026",
+    "good": true
+   },
+   {
+    "file": "packing.md",
+    "golden": "Goa Packing List",
+    "got": "Goa Trip Packing List",
+    "good": true
+   },
+   {
+    "file": "Archive/2024/old resume.md",
+    "golden": "Resume 2024",
+    "got": "Riya Kapoor Resume 2024",
+    "good": true
+   },
+   {
+    "file": "plan.csv",
+    "golden": "Half Marathon Plan",
+    "got": "Week Plan For Fitness Training",
+    "good": true
+   },
+   {
+    "file": "IMG_4471.png",
+    "golden": "Casa Azul Hotel Booking",
+    "got": "Casa Azul Beach Resort Booking Confirmation",
+    "good": true
+   },
+   {
+    "file": "receipt_0091.jpg",
+    "golden": "Fisherman's Wharf Receipt",
+    "got": "FISHERMAN'S WHARF 2026",
+    "good": true
+   },
+   {
+    "file": "offer.pdf",
+    "golden": "Brightwave Offer Letter",
+    "got": "BRIGHTWAVE TECHNOLOGIES PVT LTD Employment Offer 2026",
+    "good": true
+   },
+   {
+    "file": "rent receipts.csv",
+    "golden": "Rent Receipts 2026",
+    "got": "Suresh Rao UPI Payment Details",
+    "good": false
+   },
+   {
+    "file": "race_bib.png",
+    "golden": "TCS World 10K Bib",
+    "got": "TCS WORLD IOK 2026",
+    "good": true
+   },
+   {
+    "file": "IMG_0301.jpg",
+    "golden": "Basketball",
+    "got": "Recreation & Sports",
+    "good": false
+   },
+   {
+    "file": "resume notes.md",
+    "golden": "Resume Notes",
+    "got": "Riya Kapoor Resume Notes",
+    "good": true
+   },
+   {
+    "file": "IMG_0103.jpg",
+    "golden": "Parrot",
+    "got": "Birds And Parrots",
+    "good": false
+   },
+   {
+    "file": "IMG_0102.jpg",
+    "golden": "Owl",
+    "got": "Birds And Raptors",
+    "good": false
+   },
+   {
+    "file": "cover letter draft.txt",
+    "golden": "Brightwave Cover Letter",
+    "got": "Senior Product Analyst At Brightwave",
+    "good": true
+   },
+   {
+    "file": "IMG_0302.jpg",
+    "golden": "Football",
+    "got": "Outdoor Sports Equipment Shows",
+    "good": false
+   },
+   {
+    "file": "scan_2211.png",
+    "golden": "BESCOM Bill January 2026",
+    "got": "Bangalore Electricity Supply Company Electricity Bill Jan 2026",
+    "good": true
+   },
+   {
+    "file": "Untitled 3.txt",
+    "golden": "Paneer Butter Masala Recipe",
+    "got": "Paneer Butter Masala Recipe",
+    "good": true
+   },
+   {
+    "file": "IMG_0101.jpg",
+    "golden": "Eagle",
+    "got": "Birds And Animals",
+    "good": false
+   },
+   {
+    "file": "IMG_0303.jpg",
+    "golden": "Tennis Ball",
+    "got": "Shows: Ball, Recreation, Sports Equipment",
+    "good": true
+   },
+   {
+    "file": "interview prep.md",
+    "golden": "Brightwave Interview Prep",
+    "got": "Brightwave Round 2 Prep Interview",
+    "good": true
+   },
+   {
+    "file": "Kitebase/notes.txt",
+    "golden": "Kitebase v2 Ideas",
+    "got": "Kitebase V2 Features",
+    "good": true
+   },
+   {
+    "file": "Kitebase/CHANGELOG.md",
+    "golden": "Kitebase Changelog",
+    "got": "Kitebase Changelog 1.4",
+    "good": true
+   },
+   {
+    "file": "IMG_0101 copy.jpg",
+    "golden": "Eagle",
+    "got": "Birds And Animals",
+    "good": false
+   },
+   {
+    "file": "IMG_0104.jpg",
+    "golden": "Penguin",
+    "got": "Animal & Bird Displays",
+    "good": false
+   },
+   {
+    "file": "Goa/notes.txt",
+    "golden": "Goa Tips",
+    "got": "Goa Flea Market Events",
+    "good": true
+   },
+   {
+    "file": "plan v2.txt",
+    "golden": "Goa Itinerary",
+    "got": "Goa Day By Day Journey",
+    "good": true
+   },
+   {
+    "file": "kal ka plan.txt",
+    "golden": "Plumber Geyser Reminder",
+    "got": "Kal Subah Plumber Leak",
+    "good": true
+   },
+   {
+    "file": "80C proofs.csv",
+    "golden": "80C Investment Proofs",
+    "got": "ELSS Mutual Fund SIP Statement 2026",
+    "good": false
+   },
+   {
+    "file": "recipe card.jpg",
+    "golden": "Banana Walnut Cake Recipe",
+    "got": "Baking Recipe For Banana Walnut Cake",
+    "good": true
+   },
+   {
+    "file": "Scan 14-06-2026.pdf",
+    "golden": "Rent Receipt June 2026",
+    "got": "Riya Kapoor Rent Receipt June 2026",
+    "good": true
+   },
+   {
+    "file": "bug 412.txt",
+    "golden": "KB-412 Sync Crash Bug",
+    "got": "Bug KB 412 Sync Error",
+    "good": true
+   },
+   {
+    "file": "agreement_final_FINAL.pdf",
+    "golden": "Rental Agreement",
+    "got": "Rental Agreement Bengaluru 2026",
+    "good": true
+   },
+   {
+    "file": "IMG_9931.jpg",
+    "golden": "Honda Service Invoice",
+    "got": "Printed Page",
+    "good": false
+   },
+   {
+    "file": "Re_ geyser.txt",
+    "golden": "Geyser Repair Email",
+    "got": "Riya Kapoor Re: Geyser In Bathroom",
+    "good": true
+   },
+   {
+    "file": "form16 summary.txt",
+    "golden": "Form 16 Summary",
+    "got": "Northbeam Analytics Pvt Ltd Form 16 2026 27",
+    "good": true
+   },
+   {
+    "file": "expenses (1).csv",
+    "golden": "Goa Trip Expenses",
+    "got": "Riya's Travel & Dining List 2026",
+    "good": false
+   },
+   {
+    "file": "flight_eticket (1).pdf",
+    "golden": "Goa Flight E-Ticket",
+    "got": "IndiGo Ticket Itinerary 2026",
+    "good": true
+   },
+   {
+    "file": "🏖️ beach run!!.txt",
+    "golden": "Candolim Beach Run",
+    "got": "Goa Morning Run At Sunrise 2026",
+    "good": true
+   },
+   {
+    "file": "new doc.txt",
+    "golden": "Masala Chai Recipe",
+    "got": "Masala Chai Recipe",
+    "good": true
+   },
+   {
+    "file": "car service.txt",
+    "golden": "Car Service Reminder",
+    "got": "Honda City Service Reminder 2026",
+    "good": true
+   },
+   {
+    "file": "moving checklist.txt",
+    "golden": "Moving Checklist",
+    "got": "Indiranagar Flat Setup",
+    "good": false
+   },
+   {
+    "file": "runs log.csv",
+    "golden": "Running Log",
+    "got": "2026 01 03 08 1 48:20 5:58 148",
+    "good": false
+   },
+   {
+    "file": "wifi setup.txt",
+    "golden": "Router Setup",
+    "got": "Home Router TP Link Archer C6",
+    "good": true
+   },
+   {
+    "file": "WhatsApp Image 2026-02-15.jpeg",
+    "golden": "Eagle",
+    "got": "Birds And Animals",
+    "good": false
+   },
+   {
+    "file": "groceries.txt",
+    "golden": "Grocery List",
+    "got": "Weeks' Menu List",
+    "good": true
+   },
+   {
+    "file": "Negotiation points.docx",
+    "golden": "Brightwave Offer Negotiation",
+    "got": "Brightwave Offer & Terms",
+    "good": true
+   }
+  ]
+ },
+ "350M fewshot, 4 at once": {
+  "model": "granite4:350m-h",
+  "variant": "fewshot",
+  "concurrency": 4,
+  "files": 57,
+  "good": 30,
+  "wall_s": 39.8,
+  "per_file_s": 0.7,
+  "avg_prompt_tokens": 329,
+  "avg_output_tokens": 11.2,
+  "rows": [
+   {
+    "file": "IMG_0202.jpg",
+    "golden": "Sunflower",
+    "got": "Shows",
+    "good": false
+   },
+   {
+    "file": "itr notes.txt",
+    "golden": "ITR Notes FY 2025-26",
+    "got": "Income Tax Return FY 2025 26",
+    "good": true
+   },
+   {
+    "file": "flight_eticket.pdf",
+    "golden": "Goa Flight E-Ticket",
+    "got": "IndiGo Ticket Itinerary",
+    "good": true
+   },
+   {
+    "file": "IMG_0203.jpg",
+    "golden": "Red Rose",
+    "got": "Shows",
+    "good": false
+   },
+   {
+    "file": "IMG_0201.jpg",
+    "golden": "Lotus",
+    "got": "Plant, Flower, Tulip, Lily",
+    "good": false
+   },
+   {
+    "file": "मसाला डोसा.txt",
+    "golden": "Masala Dosa Recipe",
+    "got": "मसाला डोसा बनाने की विधि",
+    "good": false
+   },
+   {
+    "file": "book notes.txt",
+    "golden": "Overstory Notes",
+    "got": "The Overstory Notes",
+    "good": true
+   },
+   {
+    "file": "prd.md",
+    "golden": "Kitebase PRD",
+    "got": "Kitebase Product Requirements",
+    "good": true
+   },
+   {
+    "file": "tax_2026.txt",
+    "golden": "Chocolate Mug Cake Recipe",
+    "got": "Chocolate Mug Cake",
+    "good": true
+   },
+   {
+    "file": "IMG_0204.jpg",
+    "golden": "Dahlia",
+    "got": "Flower",
+    "good": false
+   },
+   {
+    "file": "standup notes.txt",
+    "golden": "Kitebase Standup Notes",
+    "got": "Kitebase Standup",
+    "good": true
+   },
+   {
+    "file": "screenshot 2026-01-12.png",
+    "golden": "Sync Error Screenshot",
+    "got": "Kitebase",
+    "good": false
+   },
+   {
+    "file": "packing.md",
+    "golden": "Goa Packing List",
+    "got": "Goa Trip Packing List",
+    "good": true
+   },
+   {
+    "file": "Archive/2024/old resume.md",
+    "golden": "Resume 2024",
+    "got": "Riya Kapoor Resume 2024",
+    "good": true
+   },
+   {
+    "file": "plan.csv",
+    "golden": "Half Marathon Plan",
+    "got": "Week Long Run",
+    "good": false
+   },
+   {
+    "file": "IMG_4471.png",
+    "golden": "Casa Azul Hotel Booking",
+    "got": "Casa Azul Beach Resort Booking",
+    "good": true
+   },
+   {
+    "file": "receipt_0091.jpg",
+    "golden": "Fisherman's Wharf Receipt",
+    "got": "Fisherman's Wharf",
+    "good": true
+   },
+   {
+    "file": "offer.pdf",
+    "golden": "Brightwave Offer Letter",
+    "got": "BRIGHTWAVE TECHNOLOGIES PVT LTD Employment",
+    "good": true
+   },
+   {
+    "file": "rent receipts.csv",
+    "golden": "Rent Receipts 2026",
+    "got": "Suresh Rao Monthly Payments",
+    "good": false
+   },
+   {
+    "file": "race_bib.png",
+    "golden": "TCS World 10K Bib",
+    "got": "Shows Document",
+    "good": false
+   },
+   {
+    "file": "IMG_0301.jpg",
+    "golden": "Basketball",
+    "got": "Recreation Sports Equipment",
+    "good": false
+   },
+   {
+    "file": "resume notes.md",
+    "golden": "Resume Notes",
+    "got": "Riya Kapoor Data Analyst",
+    "good": false
+   },
+   {
+    "file": "IMG_0103.jpg",
+    "golden": "Parrot",
+    "got": "Animal Bird Parrot",
+    "good": true
+   },
+   {
+    "file": "IMG_0102.jpg",
+    "golden": "Owl",
+    "got": "Animal",
+    "good": false
+   },
+   {
+    "file": "cover letter draft.txt",
+    "golden": "Brightwave Cover Letter",
+    "got": "Riya Kapoor Hiring Manager",
+    "good": false
+   },
+   {
+    "file": "IMG_0302.jpg",
+    "golden": "Football",
+    "got": "Recreation Sports Equipment",
+    "good": false
+   },
+   {
+    "file": "scan_2211.png",
+    "golden": "BESCOM Bill January 2026",
+    "got": "BESCOM Electricity Bill Jan 2026",
+    "good": true
+   },
+   {
+    "file": "Untitled 3.txt",
+    "golden": "Paneer Butter Masala Recipe",
+    "got": "Paneer Butter Masala Recipe",
+    "good": true
+   },
+   {
+    "file": "IMG_0101.jpg",
+    "golden": "Eagle",
+    "got": "Animal",
+    "good": false
+   },
+   {
+    "file": "IMG_0303.jpg",
+    "golden": "Tennis Ball",
+    "got": "Shows",
+    "good": false
+   },
+   {
+    "file": "interview prep.md",
+    "golden": "Brightwave Interview Prep",
+    "got": "Brightwave Prep Round 2",
+    "good": true
+   },
+   {
+    "file": "Kitebase/notes.txt",
+    "golden": "Kitebase v2 Ideas",
+    "got": "Kitebase V2 Ideas",
+    "good": true
+   },
+   {
+    "file": "Kitebase/CHANGELOG.md",
+    "golden": "Kitebase Changelog",
+    "got": "Kitebase Changelog",
+    "good": true
+   },
+   {
+    "file": "IMG_0101 copy.jpg",
+    "golden": "Eagle",
+    "got": "Animal",
+    "good": false
+   },
+   {
+    "file": "IMG_0104.jpg",
+    "golden": "Penguin",
+    "got": "Shows",
+    "good": false
+   },
+   {
+    "file": "Goa/notes.txt",
+    "golden": "Goa Tips",
+    "got": "Goa Trip Booking",
+    "good": true
+   },
+   {
+    "file": "plan v2.txt",
+    "golden": "Goa Itinerary",
+    "got": "Goa Day Trip",
+    "good": true
+   },
+   {
+    "file": "kal ka plan.txt",
+    "golden": "Plumber Geyser Reminder",
+    "got": "Kal Subah Plumbing Issue",
+    "good": false
+   },
+   {
+    "file": "80C proofs.csv",
+    "golden": "80C Investment Proofs",
+    "got": "ELSS Mutual Fund SIP",
+    "good": false
+   },
+   {
+    "file": "recipe card.jpg",
+    "golden": "Banana Walnut Cake Recipe",
+    "got": "Shows Document Screenshot",
+    "good": false
+   },
+   {
+    "file": "Scan 14-06-2026.pdf",
+    "golden": "Rent Receipt June 2026",
+    "got": "Riya Kapoor Rent Receipt",
+    "good": true
+   },
+   {
+    "file": "bug 412.txt",
+    "golden": "KB-412 Sync Crash Bug",
+    "got": "Bug KB 412",
+    "good": true
+   },
+   {
+    "file": "agreement_final_FINAL.pdf",
+    "golden": "Rental Agreement",
+    "got": "RENTAL AGREEMENT",
+    "good": true
+   },
+   {
+    "file": "IMG_9931.jpg",
+    "golden": "Honda Service Invoice",
+    "got": "Shows Document",
+    "good": false
+   },
+   {
+    "file": "Re_ geyser.txt",
+    "golden": "Geyser Repair Email",
+    "got": "Riya Suresh Plumbing",
+    "good": false
+   },
+   {
+    "file": "form16 summary.txt",
+    "golden": "Form 16 Summary",
+    "got": "Northbeam Analytics Form 16",
+    "good": true
+   },
+   {
+    "file": "expenses (1).csv",
+    "golden": "Goa Trip Expenses",
+    "got": "Flights BLR GOX Return",
+    "good": false
+   },
+   {
+    "file": "flight_eticket (1).pdf",
+    "golden": "Goa Flight E-Ticket",
+    "got": "IndiGo Ticket Itinerary",
+    "good": true
+   },
+   {
+    "file": "🏖️ beach run!!.txt",
+    "golden": "Candolim Beach Run",
+    "got": "Candolim Beach Morning Run",
+    "good": true
+   },
+   {
+    "file": "new doc.txt",
+    "golden": "Masala Chai Recipe",
+    "got": "Masala Chai Recipe",
+    "good": true
+   },
+   {
+    "file": "car service.txt",
+    "golden": "Car Service Reminder",
+    "got": "Honda City Service",
+    "good": true
+   },
+   {
+    "file": "moving checklist.txt",
+    "golden": "Moving Checklist",
+    "got": "Indiranagar Flat Moving",
+    "good": true
+   },
+   {
+    "file": "runs log.csv",
+    "golden": "Running Log",
+    "got": "2026 01 03",
+    "good": false
+   },
+   {
+    "file": "wifi setup.txt",
+    "golden": "Router Setup",
+    "got": "TP Link Archer C6 Router",
+    "good": true
+   },
+   {
+    "file": "WhatsApp Image 2026-02-15.jpeg",
+    "golden": "Eagle",
+    "got": "Animal",
+    "good": false
+   },
+   {
+    "file": "groceries.txt",
+    "golden": "Grocery List",
+    "got": "Paneer Tomatoes Onions Ginger Cardamom Milk Bananas Walnuts Flour Eggs Rice Dal",
+    "good": false
+   },
+   {
+    "file": "Negotiation points.docx",
+    "golden": "Brightwave Offer Negotiation",
+    "got": "Brightwave Offer",
+    "good": true
+   }
+  ]
+ }
+}

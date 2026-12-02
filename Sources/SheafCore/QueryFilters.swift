@@ -1,0 +1,174 @@
+import Foundation
+
+/// The parts of a search that are about a file's kind, age, size, folder or name rather than its
+/// content: "pkg files", "pdfs from last week about rent", "videos larger than 1 GB", "not images".
+/// Found with plain rules (no model), applied as one database lookup, and taken out of the query so
+/// what is left ("about rent") is searched by meaning. Each filter keeps the words it came from, so
+/// the app can show it as a chip and take it off again.
+public struct QueryFilters: Equatable {
+    public struct Filter: Equatable, Identifiable {
+        public enum Kind: Equatable {
+            case kind(name: String, exts: Set<String>)
+            case notKind(name: String, exts: Set<String>)
+            case modified(after: Double?, before: Double?)
+            case size(min: Int64?, max: Int64?)
+            case folder(String)
+            case named(String)
+            case source(String)
+        }
+        public var kind: Kind
+        /// The words in the query this filter came from.
+        public var words: String
+        /// A short label for a chip: "Installers", "Last week", "Over 1 GB".
+        public var label: String
+        public var id: String { label }
+    }
+    public var filters: [Filter] = []
+    /// The query with the filter words taken out.
+    public var rest: String = ""
+    public var isEmpty: Bool { filters.isEmpty }
+
+    static let kinds: [(names: [String], label: String, exts: Set<String>)] = [
+        (["installer", "installers", "pkg", "pkgs", "mpkg", "dmg", "dmgs", "setup files"], "Installers", ["pkg", "mpkg", "dmg"]),
+        (["zip files", "zip file", "zips", "archive", "archives", "rar", "7z", "tar", "compressed files"], "Archives", ["zip", "rar", "7z", "tar", "gz", "tgz", "bz2", "xz"]),
+        (["screenshot", "screenshots", "screen shot", "screen shots"], "Screenshots", ["png", "jpg", "jpeg", "heic"]),
+        (["image", "images", "photo", "photos", "picture", "pictures", "pic", "pics", "jpg", "jpeg", "png", "heic", "gif"], "Images",
+         ["jpg", "jpeg", "png", "heic", "heif", "gif", "webp", "tif", "tiff", "bmp", "raw", "cr2", "nef", "dng"]),
+        (["video", "videos", "movie", "movies", "mp4", "mov", "screen recordings"], "Videos", ["mp4", "mov", "m4v", "avi", "mkv", "webm"]),
+        (["audio", "song", "songs", "music", "mp3", "voice memo", "voice memos", "podcast"], "Audio", ["mp3", "m4a", "wav", "aac", "flac", "aiff", "aif", "ogg"]),
+        (["pdf", "pdfs"], "PDFs", ["pdf"]),
+        (["spreadsheet", "spreadsheets", "excel", "excel files", "csv", "csvs", "xlsx"], "Spreadsheets", ["xls", "xlsx", "numbers", "csv", "tsv", "ods"]),
+        (["presentation", "presentations", "slide decks", "ppt", "pptx", "keynote files"], "Presentations", ["ppt", "pptx", "key", "odp"]),
+        (["word doc", "word docs", "word file", "word files", "docx"], "Word files", ["doc", "docx", "pages", "rtf", "odt"]),
+        (["text file", "text files", "txt", "markdown", "md files"], "Text files", ["txt", "md", "markdown", "rtf"]),
+        (["source code", "code files", "python files", "swift files", "javascript files", "scripts"], "Code",
+         ["swift", "py", "js", "ts", "tsx", "jsx", "java", "kt", "c", "h", "cpp", "m", "go", "rs", "rb", "php", "sh", "sql", "html", "css"]),
+        (["font", "fonts"], "Fonts", ["ttf", "otf", "woff", "woff2"]),
+        (["ebook", "ebooks", "epub"], "Ebooks", ["epub", "mobi", "azw3"]),
+    ]
+    static let fillers: Set<String> = ["file", "files", "all", "my", "the", "show", "find", "me", "of", "any", "some", "every"]
+
+    public static func parse(_ query: String, now: Date = Date()) -> QueryFilters {
+        var out = QueryFilters()
+        var text = " " + query.lowercased().replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression) + " "
+        func take(_ pattern: String, _ make: ([String]) -> Filter?) {
+            guard let re = try? NSRegularExpression(pattern: pattern) else { return }
+            while let m = re.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)), let r = Range(m.range, in: text) {
+                let groups = (0..<m.numberOfRanges).map { i in Range(m.range(at: i), in: text).map { String(text[$0]) } ?? "" }
+                if let f = make(groups) { out.filters.append(f) }
+                text.replaceSubrange(r, with: " ")
+            }
+        }
+        let cal = Calendar.current
+        let day: Double = 86_400
+        let t = now.timeIntervalSince1970
+        let startOfToday = cal.startOfDay(for: now).timeIntervalSince1970
+        func ext(_ e: String) -> Set<String> { [e.replacingOccurrences(of: ".", with: "")] }
+
+        // Names: "called budget", "named final_v2".
+        take("\\b(?:called|named)\\s+\"?([^\\s\"]+)\"?") { g in Filter(kind: .named(g[1]), words: g[0].trimmed, label: "Named \u{201C}\(g[1])\u{201D}") }
+        // Exclusions: "not pdfs", "except images", "no screenshots".
+        for k in kinds {
+            let alts = k.names.map(NSRegularExpression.escapedPattern(for:)).joined(separator: "|")
+            take("\\b(?:not|except|without|no|excluding)\\s+(?:the\\s+)?(\(alts))\\b") { g in
+                Filter(kind: .notKind(name: k.label, exts: k.exts), words: g[0].trimmed, label: "Not \(k.label.lowercased())")
+            }
+        }
+        // Kinds, by word or by extension (".docx", "docx files").
+        for k in kinds {
+            let alts = k.names.map(NSRegularExpression.escapedPattern(for:)).joined(separator: "|")
+            take("(?<![\\w.])(\(alts))(?![\\w])") { g in Filter(kind: .kind(name: k.label, exts: k.exts), words: g[0].trimmed, label: k.label) }
+        }
+        take("(?<![\\w])\\.([a-z0-9]{2,5})\\b") { g in Filter(kind: .kind(name: "." + g[1], exts: ext(g[1])), words: g[0].trimmed, label: "." + g[1]) }
+        // Dates.
+        take("\\b(today)\\b") { g in Filter(kind: .modified(after: startOfToday, before: nil), words: g[0].trimmed, label: "Today") }
+        take("\\b(yesterday)\\b") { g in Filter(kind: .modified(after: startOfToday - day, before: startOfToday), words: g[0].trimmed, label: "Yesterday") }
+        take("\\b(?:from |in |of )?(this|last|past) (week|month|year)\\b") { g in
+            let span: Double = g[2] == "week" ? 7 * day : (g[2] == "month" ? 30 * day : 365 * day)
+            let after = g[1] == "last" ? t - 2 * span : t - span
+            let before = g[1] == "last" ? t - span : nil
+            return Filter(kind: .modified(after: g[1] == "past" ? t - span : after, before: g[1] == "past" ? nil : before),
+                          words: g[0].trimmed, label: "\(g[1].capitalized) \(g[2])")
+        }
+        take("\\b(?:from|in|since|during)\\s+((?:19|20)\\d\\d)\\b") { g in
+            guard let y = Int(g[1]), let a = cal.date(from: DateComponents(year: y, month: 1, day: 1)),
+                  let b = cal.date(from: DateComponents(year: y + (g[0].contains("since") ? 100 : 1), month: 1, day: 1)) else { return nil }
+            return Filter(kind: .modified(after: a.timeIntervalSince1970, before: b.timeIntervalSince1970), words: g[0].trimmed,
+                          label: g[0].contains("since") ? "Since \(y)" : "In \(y)")
+        }
+        take("\\b(?:older than|over) (\\d+) (day|week|month|year)s?(?: old)?\\b") { g in
+            let n = Double(g[1]) ?? 1, unit: Double = ["day": day, "week": 7 * day, "month": 30 * day, "year": 365 * day][g[2]] ?? day
+            return Filter(kind: .modified(after: nil, before: t - n * unit), words: g[0].trimmed, label: "Older than \(g[1]) \(g[2])\(n == 1 ? "" : "s")")
+        }
+        // "recent files", "old downloads": only next to a word for files, so "old resume" stays a content search.
+        let fileNoun = "(?=\\s+(?:files?|downloads|stuff|photos|images|pdfs|videos|screenshots|installers|documents)\\b)"
+        take("\\b(recent|latest)\\b" + fileNoun) { g in Filter(kind: .modified(after: t - 30 * day, before: nil), words: g[0].trimmed, label: "Last 30 days") }
+        take("\\b(old)\\b" + fileNoun) { g in Filter(kind: .modified(after: nil, before: t - 365 * day), words: g[0].trimmed, label: "Over a year old") }
+        // Size.
+        func bytes(_ n: String, _ u: String) -> Int64 {
+            let v = Double(n) ?? 0
+            return Int64(v * ["kb": 1e3, "mb": 1e6, "gb": 1e9][u, default: 1e6])
+        }
+        take("\\b(?:larger|bigger|more|over|above) than (\\d+(?:\\.\\d+)?) ?(kb|mb|gb)\\b") { g in
+            Filter(kind: .size(min: bytes(g[1], g[2]), max: nil), words: g[0].trimmed, label: "Over \(g[1]) \(g[2].uppercased())")
+        }
+        take("\\b(?:smaller|less|under|below) than (\\d+(?:\\.\\d+)?) ?(kb|mb|gb)\\b") { g in
+            Filter(kind: .size(min: nil, max: bytes(g[1], g[2])), words: g[0].trimmed, label: "Under \(g[1]) \(g[2].uppercased())")
+        }
+        take("\\b(big|large|huge|largest|biggest|heavy)\\b" + fileNoun) { g in Filter(kind: .size(min: 100_000_000, max: nil), words: g[0].trimmed, label: "Over 100 MB") }
+        // Where a download came from: "from gmail", "downloaded from slack", "via whatsapp", "from irctc.co.in".
+        let alts = SourceTag.searchNames.keys.sorted { $0.count > $1.count }.map(NSRegularExpression.escapedPattern(for:)).joined(separator: "|")
+        take("\\b(?:downloaded |sent |received )?(?:from|via|on) (?:my |the )?(\(alts))\\b(?: files?| downloads?)?") { g in
+            let n = SourceTag.searchNames[g[1]] ?? g[1].capitalized
+            return Filter(kind: .source(n), words: g[0].trimmed, label: "From \(n)")
+        }
+        take("\\b(?:downloaded )?(?:from|via) ([a-z0-9-]+(?:\\.[a-z0-9-]+)+)\\b") { g in
+            Filter(kind: .source(g[1]), words: g[0].trimmed, label: "From \(g[1])")
+        }
+        // Folders.
+        take("\\b(?:in|on|from) (?:my |the )?(downloads|desktop|documents|pictures|movies|music)(?: folder)?\\b") { g in
+            Filter(kind: .folder(g[1].capitalized), words: g[0].trimmed, label: "In \(g[1].capitalized)")
+        }
+        let rest = text.split(separator: " ").map(String.init).filter { !fillers.contains($0) && !["from", "in", "with", "and", "about", "on"].contains($0) }
+        // "about" etc. only matter between words; keep the original wording for meaning search.
+        out.rest = out.filters.isEmpty ? query : rest.joined(separator: " ")
+        return out
+    }
+}
+
+private extension String { var trimmed: String { trimmingCharacters(in: .whitespaces) } }
+
+extension Store {
+    /// Ids of files (read or not) that pass every filter, as one query on the files table.
+    public func fileIDs(passing f: QueryFilters) -> Set<Int64> {
+        var sql = "SELECT id FROM files WHERE missing=0"
+        var params: [DBValue] = []
+        var kindSets: [Set<String>] = []
+        for x in f.filters {
+            switch x.kind {
+            case .kind(_, let exts): kindSets.append(exts)
+            case .notKind(_, let exts):
+                sql += " AND lower(ifnull(ext,'')) NOT IN (\(exts.map { _ in "?" }.joined(separator: ",")))"; params += exts.map { .text($0) }
+            case .modified(let a, let b):
+                if let a { sql += " AND mtime >= ?"; params.append(.double(a)) }
+                if let b { sql += " AND mtime < ?"; params.append(.double(b)) }
+            case .size(let lo, let hi):
+                if let lo { sql += " AND size >= ?"; params.append(.int(lo)) }
+                if let hi { sql += " AND size <= ?"; params.append(.int(hi)) }
+            case .folder(let name):
+                sql += " AND path LIKE ?"; params.append(.text("%/\(name)/%"))
+            case .named(let n):
+                sql += " AND lower(name) LIKE ?"; params.append(.text("%\(n.lowercased())%"))
+            case .source(let n):
+                sql += " AND lower(ifnull(source,'')) LIKE ?"; params.append(.text("%\(n.lowercased())%"))
+            }
+        }
+        // Several kinds ("pdfs and images") mean either one.
+        let union = kindSets.reduce(Set<String>()) { $0.union($1) }
+        if !union.isEmpty {
+            sql += " AND lower(ifnull(ext,'')) IN (\(union.map { _ in "?" }.joined(separator: ",")))"; params += union.map { .text($0) }
+        }
+        if f.filters.contains(where: { $0.label == "Screenshots" }) { sql += " AND lower(name) LIKE '%screen%'" }
+        return Set(((try? db.query(sql, params)) ?? []).compactMap { $0["id"].int })
+    }
+}

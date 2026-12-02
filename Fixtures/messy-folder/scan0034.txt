@@ -1,0 +1,7 @@
+BSES ELECTRICITY BILL
+Consumer: Meera Pillai   Address: Flat 4B, Linden Court
+Billing period: 01 Sep to 30 Sep   Units consumed: 312 kWh
+Energy charges 2,184.00   Fixed charges 250.00   Surcharge 174.72   Tax 109.20
+Amount payable: 2,717.92   Due date: 18 October
+Previous reading 18842  Current reading 19154  Meter no. 55120937
+Pay online or at any BSES payment centre. Late payment surcharge applies after the due date.

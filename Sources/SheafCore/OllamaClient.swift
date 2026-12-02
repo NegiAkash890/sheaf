@@ -1,0 +1,270 @@
+import Foundation
+
+public struct AIError: Error, CustomStringConvertible {
+    public let message: String
+    public init(_ m: String) { message = m }
+    public var description: String { message }
+}
+
+/// A model Sheaf offers to download. Sizes are the download sizes Ollama reports.
+public struct ModelChoice: Identifiable, Hashable, Sendable {
+    public let name: String
+    public let title: String
+    public let size: String
+    public let licence: String
+    public let note: String
+    public var id: String { name }
+}
+
+/// The two sizes of writing model Sheaf offers, both from IBM's Granite family (Apache-2.0).
+/// The writing model names collections and files; it does not decide which files belong together.
+public enum ModelTier: String, CaseIterable, Identifiable, Sendable {
+    case bigger, light
+    public var id: String { rawValue }
+    public var model: String {
+        switch self {
+        case .bigger: return "granite4.1:3b"
+        case .light: return "hf.co/ibm-granite/granite-3.3-2b-instruct-GGUF:Q3_K_M"
+        }
+    }
+    public var label: String { self == .bigger ? "Bigger (Recommended)" : "Light (Quicker)" }
+    public var size: String { self == .bigger ? "2.1 GB" : "1.25 GB" }
+    public var note: String {
+        self == .bigger ? "More specific collection names. A little slower and uses more memory."
+                        : "Smaller and faster. Collection names are more general."
+    }
+}
+
+/// Talks to a local Ollama server over loopback HTTP. The host is fixed to 127.0.0.1. The only other
+/// network access in the app is OllamaInstaller, which runs only when the person chooses Install Ollama. Model downloads are
+/// requested from Ollama, which fetches them from its own registry.
+public final class OllamaClient: @unchecked Sendable {
+    public static let defaultEmbedModel = "embeddinggemma-2:270m-q8_0-text"
+    public static let preferredChatModels = [ModelTier.bigger.model, ModelTier.light.model, "granite3.3:2b", "llama3.2:3b", "phi3.5", "phi4-mini", "qwen2.5:3b", "gemma3:4b", "llama3.2"]
+
+    /// The reasoning model offered first when nothing is installed.
+    public static let recommendedChatModel = ModelTier.bigger.model
+    public static let embedChoice = ModelChoice(name: "embeddinggemma-2:270m-q8_0-text", title: "EmbeddingGemma 2", size: "303 MB", licence: "Apache 2.0",
+                                                note: "Understands what your files mean, for search and grouping. Required.")
+    /// Embedding models offered in Settings. The first is the default.
+    public static let embedChoices: [ModelChoice] = [
+        embedChoice,
+        ModelChoice(name: "nomic-embed-text", title: "Nomic Embed Text", size: "274 MB", licence: "Apache-2.0",
+                    note: "About the same size; a close second in our search test."),
+    ]
+    /// Reasoning models that fit an 8 GB Mac and were measured on the Sheaf benchmark.
+    public static let chatChoices: [ModelChoice] = [
+        ModelChoice(name: ModelTier.bigger.model, title: "Granite 4.1 3B", size: ModelTier.bigger.size, licence: "Apache-2.0", note: ModelTier.bigger.note),
+        ModelChoice(name: "hf.co/ibm-granite/granite-3.3-2b-instruct-GGUF:Q3_K_M", title: "Granite 3.3 2B (compact)", size: "1.25 GB", licence: "Apache-2.0",
+                    note: "Names your collections and files. Same names as the full model in our 62-file test, with 300 MB less to download and less memory."),
+        ModelChoice(name: "granite3.3:2b", title: "Granite 3.3 2B", size: "1.5 GB", licence: "Apache-2.0", note: "The full-size version of the default."),
+        ModelChoice(name: "llama3.2:3b", title: "Llama 3.2 3B", size: "2.0 GB", licence: "Llama 3.2 Community License", note: "A little slower, same grouping quality."),
+        ModelChoice(name: "phi3.5", title: "Phi-3.5 Mini", size: "2.2 GB", licence: "MIT", note: "Slower in our benchmark, same grouping quality."),
+        ModelChoice(name: "qwen3.5:4b", title: "Qwen 3.5 4B", size: "3.3 GB", licence: "Apache-2.0", note: "Can also look at photos, so they become searchable by what is in them."),
+    ]
+
+    public let baseURL = URL(string: "http://127.0.0.1:11434")!
+    public var embedModel: String
+    public var chatModel: String
+    /// A model that can look at images, if one is installed and photo descriptions are on.
+    public var visionModel: String?
+    /// Models that "think" before answering are told not to: Sheaf wants the answer only.
+    public var thinkingModels: Set<String> = []
+    /// Every installed model that can look at images.
+    public var visionModels: [String] = []
+    /// How long Ollama keeps a model in memory after use. Short, to respect 8 GB machines.
+    public var keepAlive = "3m"
+    /// The writing model is the big one (about 2.3 GB), and it is only needed in bursts: it is let go 15 seconds
+    /// after its last call, so memory comes back soon after naming ends. SHEAF_CHAT_KEEPALIVE overrides it (benchmarks).
+    public var chatKeepAlive = ProcessInfo.processInfo.environment["SHEAF_CHAT_KEEPALIVE"] ?? "15s"
+    private let session: URLSession
+
+    public init(embedModel: String = OllamaClient.defaultEmbedModel, chatModel: String = OllamaClient.recommendedChatModel) {
+        self.embedModel = embedModel
+        self.chatModel = chatModel
+        let cfg = URLSessionConfiguration.ephemeral
+        cfg.timeoutIntervalForRequest = 300
+        cfg.timeoutIntervalForResource = 600
+        session = URLSession(configuration: cfg)
+    }
+
+    private func request(_ path: String, body: [String: Any]?) async throws -> [String: Any] {
+        var req = URLRequest(url: baseURL.appendingPathComponent(path))
+        if let body {
+            req.httpMethod = "POST"
+            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            req.httpBody = try JSONSerialization.data(withJSONObject: body)
+        }
+        let (data, resp): (Data, URLResponse)
+        do { (data, resp) = try await session.data(for: req) }
+        catch { throw AIError("Ollama is not reachable on 127.0.0.1:11434 (\(error.localizedDescription))") }
+        let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+        guard let http = resp as? HTTPURLResponse, http.statusCode == 200 else {
+            throw AIError("Ollama error: \(obj["error"] as? String ?? "HTTP \((resp as? HTTPURLResponse)?.statusCode ?? 0)")")
+        }
+        return obj
+    }
+
+    public func isRunning() async -> Bool { (try? await request("api/version", body: nil)) != nil }
+
+    public func installedModels() async throws -> [String] {
+        let obj = try await request("api/tags", body: nil)
+        return ((obj["models"] as? [[String: Any]]) ?? []).compactMap { $0["name"] as? String }.sorted()
+    }
+
+    /// Asks Ollama to download a model and reports progress (0...1, nil while unknown).
+    /// Ollama resumes a partial download if this is called again.
+    public func pull(_ model: String, progress: @escaping @Sendable (Double?, String) -> Void) async throws {
+        var req = URLRequest(url: baseURL.appendingPathComponent("api/pull"))
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.httpBody = try JSONSerialization.data(withJSONObject: ["model": model, "stream": true])
+        let cfg = URLSessionConfiguration.ephemeral
+        cfg.timeoutIntervalForRequest = 600            // a stalled connection, not the whole download
+        cfg.timeoutIntervalForResource = 6 * 3600
+        let (bytes, resp): (URLSession.AsyncBytes, URLResponse)
+        do { (bytes, resp) = try await URLSession(configuration: cfg).bytes(for: req) }
+        catch { throw AIError("Ollama is not reachable on 127.0.0.1:11434 (\(error.localizedDescription))") }
+        guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw AIError("Ollama could not start the download of \(model)") }
+        var totals: [String: Double] = [:], done: [String: Double] = [:]
+        var finished = false
+        for try await line in bytes.lines {
+            guard let obj = (try? JSONSerialization.jsonObject(with: Data(line.utf8))) as? [String: Any] else { continue }
+            if let e = obj["error"] as? String { throw AIError("Download of \(model) failed: \(e)") }
+            let status = obj["status"] as? String ?? ""
+            if status == "success" { finished = true }
+            if let d = obj["digest"] as? String, let t = (obj["total"] as? NSNumber)?.doubleValue, t > 0 {
+                totals[d] = t; done[d] = (obj["completed"] as? NSNumber)?.doubleValue ?? 0
+            }
+            let all = totals.values.reduce(0, +)
+            progress(all > 0 ? min(1, done.values.reduce(0, +) / all) : nil, status)
+        }
+        guard finished else { throw AIError("Download of \(model) stopped before it finished. Try again; it continues where it left off.") }
+    }
+
+    /// What a model can do, as Ollama reports it ("completion", "vision", "thinking"...).
+    public func capabilities(of model: String) async -> [String] {
+        ((try? await request("api/show", body: ["model": model]))?["capabilities"] as? [String]) ?? []
+    }
+
+    /// One or two plain sentences about what a picture shows, from the local vision model.
+    public func describeImage(jpeg: Data) async throws -> String {
+        guard let model = visionModel else { throw AIError("No vision model is installed") }
+        var body: [String: Any] = [
+            "model": model, "stream": false, "keep_alive": keepAlive,
+            "options": ["temperature": 0, "num_predict": 90, "seed": 7],
+            "messages": [["role": "user",
+                          "content": "Describe this picture in one or two short plain sentences: who or what is in it, what is happening, and the setting. Mention any occasion that is clearly visible. No preamble.",
+                          "images": [jpeg.base64EncodedString()]]],
+        ]
+        if thinkingModels.contains(model) { body["think"] = false }
+        let obj = try await request("api/chat", body: body)
+        let text = ((obj["message"] as? [String: Any])?["content"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text.count >= 8 else { throw AIError("The vision model returned no description") }
+        return String(text.prefix(600))
+    }
+
+    public static func has(_ model: String, in installed: [String]) -> Bool {
+        installed.contains { $0 == model || $0 == model + ":latest" || $0.hasPrefix(model + ":") }
+    }
+
+    public enum EmbedKind { case document, query, clustering }
+    /// Tag for the grouping vectors: the model, and the format of what is sent for grouping.
+    public static func clusterTag(_ model: String) -> String { "cluster:" + vectorsTag(model) + "@1" }
+
+    /// Retrieval embedding models are trained with a fixed wrapper around the text, and
+    /// work noticeably worse without it. Each family has its own, from its model card.
+    /// Unknown models get the text as is.
+    /// Bumped whenever what is sent to the embedding model changes, so stored vectors get rebuilt.
+    public static let embedFormat = 1
+    /// Records which model, and which input format, made a set of stored vectors.
+    public static func vectorsTag(_ model: String) -> String {
+        model.replacingOccurrences(of: ":latest", with: "") + (embedFormat > 1 ? "@\(embedFormat)" : "")
+    }
+
+    public static func embedPrompt(_ text: String, model: String, kind: EmbedKind, title: String? = nil) -> String {
+        let m = model.lowercased()
+        // Grouping asks what a file is about; each family's own clustering instruction, from its model card.
+        if kind == .clustering {
+            if m.contains("embeddinggemma") { return "task: clustering | query: " + text }
+            if m.contains("nomic") { return "clustering: " + text }
+            if m.contains("qwen3-embedding") { return "Instruct: Identify the topic or theme of the given document\nQuery: " + text }
+            return text
+        }
+        // Benchmark switch: reproduce the old behaviour, where only nomic got a prefix, to measure the fix.
+        if ProcessInfo.processInfo.environment["SHEAF_LEGACY_EMBED_PROMPTS"] == "1", !m.contains("nomic") { return text }
+        // Models without a title slot get the title as a first line.
+        let titled = title.map { $0 + "\n" + text } ?? text
+        if m.contains("nomic") {
+            return kind == .document ? "search_document: " + titled : "search_query: " + text
+        }
+        if m.contains("embeddinggemma") {
+            return kind == .document ? "title: \(title ?? "none") | text: " + text : "task: search result | query: " + text
+        }
+        if m.contains("snowflake-arctic-embed") {
+            // Trained with an instruction on the query side only; documents go in plain.
+            return kind == .document ? titled : "Represent this sentence for searching relevant passages: " + text
+        }
+        if m.contains("qwen3-embedding") {
+            // Only the query side carries the instruction; documents are embedded plain.
+            return kind == .document ? titled
+                : "Instruct: Given a search query, retrieve relevant passages that answer the query\nQuery: " + text
+        }
+        return kind == .document ? titled : text
+    }
+
+    /// Returns one L2-normalised vector per input.
+    public func embed(_ texts: [String], kind: EmbedKind, titles: [String?]? = nil) async throws -> [[Float]] {
+        guard !texts.isEmpty else { return [] }
+        let obj = try await request("api/embed", body: [
+            "model": embedModel, "input": texts.enumerated().map { i, t in
+                OllamaClient.embedPrompt(t, model: embedModel, kind: kind, title: titles.flatMap { i < $0.count ? $0[i] : nil }) },
+            "truncate": true, "keep_alive": keepAlive,
+        ])
+        guard let raw = obj["embeddings"] as? [[Any]], raw.count == texts.count else {
+            throw AIError("Embedding model returned an unexpected response")
+        }
+        return raw.map { VectorMath.normalize($0.map { Float(($0 as? NSNumber)?.doubleValue ?? 0) }) }
+    }
+
+    /// Asks the reasoning model for output constrained to a JSON schema.
+    /// `shots` are worked examples sent as earlier chat turns: (what the user sent, the JSON the model should answer with).
+    public func generateJSON(system: String, user: String, schema: [String: Any], maxTokens: Int = 500,
+                             shots: [(user: String, assistant: String)] = []) async throws -> [String: Any] {
+        var turns: [[String: Any]] = [["role": "system", "content": system]]
+        for shot in shots { turns.append(["role": "user", "content": shot.user]); turns.append(["role": "assistant", "content": shot.assistant]) }
+        turns.append(["role": "user", "content": user])
+        var body: [String: Any] = [
+            "model": chatModel,
+            "stream": false,
+            "format": schema,
+            "keep_alive": chatKeepAlive,
+            "options": ["temperature": 0, "num_ctx": 2048, "num_predict": maxTokens, "seed": 7],
+            "messages": turns,
+        ]
+        if thinkingModels.contains(chatModel) { body["think"] = false }
+        let obj = try await request("api/chat", body: body)
+        guard let content = (obj["message"] as? [String: Any])?["content"] as? String,
+              let data = content.data(using: .utf8),
+              let parsed = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw AIError("Reasoning model returned output that is not valid JSON")
+        }
+        return parsed
+    }
+
+    /// A plain written answer (no JSON), for questions about the person's files. A longer context than the
+    /// short naming calls, since it carries several passages.
+    public func generateText(system: String, user: String, maxTokens: Int = 220) async throws -> String {
+        var body: [String: Any] = [
+            "model": chatModel,
+            "stream": false,
+            "keep_alive": chatKeepAlive,
+            "options": ["temperature": 0, "num_ctx": 4096, "num_predict": maxTokens, "seed": 7],
+            "messages": [["role": "system", "content": system], ["role": "user", "content": user]],
+        ]
+        if thinkingModels.contains(chatModel) { body["think"] = false }
+        let obj = try await request("api/chat", body: body)
+        guard let content = (obj["message"] as? [String: Any])?["content"] as? String else { throw AIError("The writing model gave no answer") }
+        return content
+    }
+}

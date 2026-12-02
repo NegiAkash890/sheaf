@@ -1,0 +1,189 @@
+[
+ {
+  "label": "before",
+  "embed_model": "embeddinggemma",
+  "date": "2026-11-17 22:10",
+  "machine": "MacBook Air M2, 8 GB",
+  "sample_index": {
+   "read_embed_s": 3.1,
+   "index_wall_s": 33.3,
+   "indexed": 20
+  },
+  "sample_search": {
+   "n": 41,
+   "recall@1": 0.927,
+   "recall@3": 1.0,
+   "mrr": 0.963,
+   "first_query_ms": 3702,
+   "median_query_ms": 58,
+   "misses": [
+    "things I still need to book for the trip",
+    "who is blocked and on what",
+    "people I talked to about getting a job"
+   ]
+  },
+  "demo_index": {
+   "read_embed_s": 10.7,
+   "index_wall_s": 52.9,
+   "indexed": 41
+  },
+  "photo_search": {
+   "n": 12,
+   "recall@1": 0.167,
+   "recall@3": 0.25,
+   "mrr": 0.229,
+   "first_query_ms": 286,
+   "median_query_ms": 67,
+   "misses": [
+    "sunset at the beach",
+    "snow covered peaks",
+    "pets",
+    "birthday cake",
+    "candles",
+    "celebrating birthday",
+    "pizza",
+    "something to eat",
+    "wrapped present",
+    "ocean"
+   ]
+  },
+  "large_library": {
+   "files": 10000,
+   "chunks": 14000,
+   "first_query_ms": 1257,
+   "median_query_ms": 1115
+  }
+ },
+ {
+  "label": "after, with file titles (not kept)",
+  "embed_model": "embeddinggemma",
+  "date": "2026-11-17 22:16",
+  "machine": "MacBook Air M2, 8 GB",
+  "sample_index": {
+   "read_embed_s": 1.8,
+   "index_wall_s": 24.8,
+   "indexed": 20
+  },
+  "sample_search": {
+   "n": 41,
+   "recall@1": 0.927,
+   "recall@3": 1.0,
+   "mrr": 0.959,
+   "first_query_ms": 203,
+   "median_query_ms": 52,
+   "misses": [
+    "how do I sync check-ins made without internet",
+    "things I still need to book for the trip",
+    "people I talked to about getting a job"
+   ]
+  },
+  "demo_index": {
+   "read_embed_s": 9.6,
+   "index_wall_s": 51.7,
+   "indexed": 41
+  },
+  "photo_search": {
+   "n": 12,
+   "recall@1": 1.0,
+   "recall@3": 1.0,
+   "mrr": 1.0,
+   "first_query_ms": 269,
+   "median_query_ms": 77,
+   "misses": []
+  },
+  "large_library": {
+   "files": 10000,
+   "chunks": 14000,
+   "first_query_ms": 396,
+   "median_query_ms": 106
+  }
+ },
+ {
+  "label": "after, no file titles",
+  "embed_model": "embeddinggemma",
+  "date": "2026-11-17 22:18",
+  "machine": "MacBook Air M2, 8 GB",
+  "sample_index": {
+   "read_embed_s": 2.3,
+   "index_wall_s": 25.0,
+   "indexed": 20
+  },
+  "sample_search": {
+   "n": 41,
+   "recall@1": 0.927,
+   "recall@3": 1.0,
+   "mrr": 0.963,
+   "first_query_ms": 214,
+   "median_query_ms": 52,
+   "misses": [
+    "things I still need to book for the trip",
+    "who is blocked and on what",
+    "people I talked to about getting a job"
+   ]
+  },
+  "demo_index": {
+   "read_embed_s": 9.3,
+   "index_wall_s": 53.2,
+   "indexed": 41
+  },
+  "photo_search": {
+   "n": 12,
+   "recall@1": 1.0,
+   "recall@3": 1.0,
+   "mrr": 1.0,
+   "first_query_ms": 285,
+   "median_query_ms": 60,
+   "misses": []
+  },
+  "large_library": {
+   "files": 10000,
+   "chunks": 14000,
+   "first_query_ms": 358,
+   "median_query_ms": 99
+  }
+ },
+ {
+  "label": "after",
+  "embed_model": "embeddinggemma",
+  "date": "2026-11-17 22:20",
+  "machine": "MacBook Air M2, 8 GB",
+  "sample_index": {
+   "read_embed_s": 1.8,
+   "index_wall_s": 27.5,
+   "indexed": 20
+  },
+  "sample_search": {
+   "n": 41,
+   "recall@1": 0.927,
+   "recall@3": 1.0,
+   "mrr": 0.963,
+   "first_query_ms": 550,
+   "median_query_ms": 56,
+   "misses": [
+    "things I still need to book for the trip",
+    "who is blocked and on what",
+    "people I talked to about getting a job"
+   ]
+  },
+  "demo_index": {
+   "read_embed_s": 9.1,
+   "index_wall_s": 44.9,
+   "indexed": 41
+  },
+  "photo_search": {
+   "n": 12,
+   "recall@1": 1.0,
+   "recall@3": 1.0,
+   "mrr": 1.0,
+   "first_query_ms": 161,
+   "median_query_ms": 61,
+   "misses": []
+  },
+  "large_library": {
+   "files": 10000,
+   "chunks": 14000,
+   "first_query_ms": 351,
+   "median_query_ms": 96
+  }
+ }
+]

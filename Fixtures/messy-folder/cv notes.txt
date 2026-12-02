@@ -1,0 +1,7 @@
+Resume changes before applying to product roles (Arjun Sethi)
+- Lead with impact numbers: 300 advisors onboarded, 40 percent faster load, 12 user interviews
+- Rename 'Software Engineer' bullet points to show product decisions, not only code
+- Add the student habit tracker beta under Projects with a link
+- Cut the college coursework section to one line
+- Tailor the summary for each application: Northwind Labs, Calder Health, Brightloop
+- Ask Kavya Menon's referral contact to review before sending

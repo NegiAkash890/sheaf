@@ -1,0 +1,3 @@
+Bug KB-412: app crashes during sync after editing the same note on two devices
+Error code: E_SYNC_409 (version conflict). Steps: edit offline on phone and laptop, reconnect both.
+Expected: both versions kept. Actual: crash on the laptop. Assigned to Arjun Mehta.

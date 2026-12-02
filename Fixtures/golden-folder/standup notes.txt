@@ -1,0 +1,4 @@
+Kitebase standup, 12 January
+Arjun Mehta: fixing KB-412 sync crash, adding conflict copies.
+Neha Iyer: onboarding screens done, starting the settings redesign.
+Blocker: need a test device with an old Android version.

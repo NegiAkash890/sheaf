@@ -1,0 +1,22 @@
+{
+ "note": "Hand-labelled themes for Fixtures/messy-folder. Used only to score benchmark runs; Sheaf never sees this file.",
+ "themes": {
+  "japan trip": ["notes_final2.txt", "doc1.md", "export (3).csv", "IMG_2291.pdf"],
+  "flat rental": ["untitled.txt", "scan0034.txt", "re_ fwd.txt"],
+  "lumen app": ["new.md", "meeting 14.txt", "bug.txt", "spec_v2_FINAL.json"],
+  "cooking": ["asdf.txt", "Document.txt", "list.txt"],
+  "job applications": ["copy of draft.txt", "prep.md", "cv notes.txt"],
+  "tax and invoice": ["2023.txt", "inv.txt"],
+  "router manual": ["README.txt"]
+ },
+ "queries": [
+  ["when does my flight to Tokyo leave", "IMG_2291.pdf"],
+  ["how much is the security deposit", "untitled.txt"],
+  ["why did the streak reset", "bug.txt"],
+  ["something sweet to bake", "Document.txt"],
+  ["what should I ask the interviewer", "prep.md"],
+  ["how do I set up the wifi", "README.txt"],
+  ["how many units of electricity did I use", "scan0034.txt"],
+  ["what is the GST on my invoice", "inv.txt"]
+ ]
+}

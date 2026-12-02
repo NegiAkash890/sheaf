@@ -1,0 +1,656 @@
+[
+ {
+  "label": "llama3.2:3b + nomic-embed-text",
+  "chat_model": "llama3.2:3b",
+  "embed_model": "nomic-embed-text",
+  "chat_info": {
+   "parameters": "3.2B",
+   "quantization": "Q4_K_M",
+   "download": "2.0 GB"
+  },
+  "embed_info": {
+   "parameters": "137M",
+   "quantization": "F16",
+   "download": "274 MB"
+  },
+  "files": 20,
+  "failed": 0,
+  "read_seconds": 2,
+  "group_seconds": 42,
+  "names_seconds": 35,
+  "search_seconds": 0.17,
+  "total_seconds": 79,
+  "groups": 5,
+  "group_labels": [
+   "Indian Recipe Notes",
+   "Interview Prep Notes",
+   "Linden Court Documents",
+   "Lumen Team Meeting Notes",
+   "Tokyo Trip Planning"
+  ],
+  "unnamed_groups": 0,
+  "grouped_files": 18,
+  "proposed_moves": 18,
+  "files_given_names": 18,
+  "pair_precision": 0.769,
+  "pair_recall": 0.909,
+  "pair_f1": 0.833,
+  "search_top1": 8,
+  "search_total": 8,
+  "date": "2026-11-16",
+  "machine": "MacBook Air M2, 8 GB"
+ },
+ {
+  "label": "phi3.5 + nomic-embed-text",
+  "chat_model": "phi3.5",
+  "embed_model": "nomic-embed-text",
+  "chat_info": {
+   "parameters": "3.8B",
+   "quantization": "Q4_0",
+   "download": "2.2 GB"
+  },
+  "embed_info": {
+   "parameters": "137M",
+   "quantization": "F16",
+   "download": "274 MB"
+  },
+  "files": 20,
+  "failed": 0,
+  "read_seconds": 2,
+  "group_seconds": 48,
+  "names_seconds": 52,
+  "search_seconds": 0.21,
+  "total_seconds": 102,
+  "groups": 5,
+  "group_labels": [
+   "Indian Cooking",
+   "Linden Court Tenant Files",
+   "Lumen Sprint Planning and Bug Report",
+   "Northwind Labs Interview Prep",
+   "Tokyo Travel Documents"
+  ],
+  "unnamed_groups": 0,
+  "grouped_files": 18,
+  "proposed_moves": 18,
+  "files_given_names": 18,
+  "pair_precision": 0.769,
+  "pair_recall": 0.909,
+  "pair_f1": 0.833,
+  "search_top1": 8,
+  "search_total": 8,
+  "date": "2026-11-16",
+  "machine": "MacBook Air M2, 8 GB"
+ },
+ {
+  "label": "Granite 3.3 2B + nomic-embed-text",
+  "chat_model": "granite3.3:2b",
+  "embed_model": "nomic-embed-text",
+  "chat_info": {
+   "parameters": "2.5B",
+   "quantization": "Q4_K_M",
+   "download": "1.5 GB"
+  },
+  "embed_info": {
+   "parameters": "137M",
+   "quantization": "F16",
+   "download": "274 MB"
+  },
+  "files": 20,
+  "failed": 0,
+  "read_seconds": 2,
+  "group_seconds": 33,
+  "names_seconds": 33,
+  "search_seconds": 0.16,
+  "total_seconds": 68,
+  "groups": 5,
+  "group_labels": [
+   "Financial & Legal Documents",
+   "Japan Trip Documents",
+   "Kavya Menon Job Applications",
+   "Lumen Project Files",
+   "Recipe & Grocery List"
+  ],
+  "unnamed_groups": 0,
+  "grouped_files": 18,
+  "proposed_moves": 18,
+  "files_given_names": 18,
+  "pair_precision": 0.769,
+  "pair_recall": 0.909,
+  "pair_f1": 0.833,
+  "search_top1": 8,
+  "search_total": 8,
+  "date": "2026-11-16",
+  "machine": "MacBook Air M2, 8 GB"
+ },
+ {
+  "label": "Llama 3.2 3B + Qwen3 Embedding 0.6B",
+  "chat_model": "llama3.2:3b",
+  "embed_model": "qwen3-embedding:0.6b",
+  "chat_info": {
+   "parameters": "3.2B",
+   "quantization": "Q4_K_M",
+   "download": "2.0 GB"
+  },
+  "embed_info": {
+   "parameters": "595.78M",
+   "quantization": "Q8_0",
+   "download": "639 MB"
+  },
+  "files": 20,
+  "failed": 0,
+  "read_seconds": 7,
+  "group_seconds": 31,
+  "names_seconds": 43,
+  "search_seconds": 3.76,
+  "total_seconds": 81,
+  "groups": 4,
+  "group_labels": [
+   "Japan Trip Planning",
+   "Linden Court Tenancy",
+   "Lumen Sprint Planning",
+   "Northwind Labs Applications"
+  ],
+  "unnamed_groups": 0,
+  "grouped_files": 15,
+  "proposed_moves": 15,
+  "files_given_names": 15,
+  "pair_precision": 0.857,
+  "pair_recall": 0.818,
+  "pair_f1": 0.837,
+  "search_top1": 6,
+  "search_total": 8,
+  "date": "2026-11-16",
+  "machine": "MacBook Air M2, 8 GB"
+ },
+ {
+  "label": "Phi-4 Mini + nomic-embed-text",
+  "chat_model": "phi4-mini",
+  "embed_model": "nomic-embed-text",
+  "chat_info": {
+   "parameters": "3.8B",
+   "quantization": "Q4_K_M",
+   "download": "2.5 GB"
+  },
+  "embed_info": {
+   "parameters": "137M",
+   "quantization": "F16",
+   "download": "274 MB"
+  },
+  "files": 20,
+  "failed": 0,
+  "read_seconds": 4,
+  "group_seconds": 46,
+  "names_seconds": 70,
+  "search_seconds": 0.24,
+  "total_seconds": 120,
+  "groups": 5,
+  "group_labels": [
+   "Dal Preparation and Grocery List",
+   "Interview Prep",
+   "Japan Travel Itinerary",
+   "Lumen Sprint 14 Planning",
+   "Rental and Utilities"
+  ],
+  "unnamed_groups": 0,
+  "grouped_files": 18,
+  "proposed_moves": 18,
+  "files_given_names": 18,
+  "pair_precision": 0.769,
+  "pair_recall": 0.909,
+  "pair_f1": 0.833,
+  "search_top1": 8,
+  "search_total": 8,
+  "date": "2026-11-16",
+  "machine": "MacBook Air M2, 8 GB"
+ },
+ {
+  "label": "Qwen 3.5 4B + nomic-embed-text",
+  "chat_model": "qwen3.5:4b",
+  "embed_model": "nomic-embed-text",
+  "chat_info": {
+   "parameters": "4.2B",
+   "quantization": "Q4_K_M",
+   "download": "3.3 GB"
+  },
+  "embed_info": {
+   "parameters": "137M",
+   "quantization": "F16",
+   "download": "274 MB"
+  },
+  "files": 20,
+  "failed": 0,
+  "read_seconds": 2,
+  "group_seconds": 85,
+  "names_seconds": 95,
+  "search_seconds": 0.46,
+  "total_seconds": 182,
+  "groups": 5,
+  "group_labels": [
+   "Dal Makhani Recipes and Ingredients",
+   "Japan Trip March 2024",
+   "Linden Court Financials",
+   "Lumen Sprint Planning & Bug Reports",
+   "Northwind Labs APM Interview Prep"
+  ],
+  "unnamed_groups": 0,
+  "grouped_files": 18,
+  "proposed_moves": 18,
+  "files_given_names": 18,
+  "pair_precision": 0.769,
+  "pair_recall": 0.909,
+  "pair_f1": 0.833,
+  "search_top1": 8,
+  "search_total": 8,
+  "date": "2026-11-16",
+  "machine": "MacBook Air M2, 8 GB"
+ },
+ {
+  "label": "Llama 3.2 3B + EmbeddingGemma",
+  "chat_model": "llama3.2:3b",
+  "embed_model": "embeddinggemma",
+  "chat_info": {
+   "parameters": "3.2B",
+   "quantization": "Q4_K_M",
+   "download": "2.0 GB"
+  },
+  "embed_info": {
+   "parameters": "307.58M",
+   "quantization": "BF16",
+   "download": "621 MB"
+  },
+  "files": 20,
+  "failed": 0,
+  "read_seconds": 5,
+  "group_seconds": 29,
+  "names_seconds": 36,
+  "search_seconds": 0.29,
+  "total_seconds": 70,
+  "groups": 4,
+  "group_labels": [
+   "Akira's Japan Trip",
+   "Job Applications and Freelance Work",
+   "Linden Court Tenants",
+   "Lumen Sprint 14 Meeting Notes"
+  ],
+  "unnamed_groups": 0,
+  "grouped_files": 15,
+  "proposed_moves": 15,
+  "files_given_names": 15,
+  "pair_precision": 0.857,
+  "pair_recall": 0.818,
+  "pair_f1": 0.837,
+  "search_top1": 8,
+  "search_total": 8,
+  "date": "2026-11-16",
+  "machine": "MacBook Air M2, 8 GB"
+ },
+ {
+  "label": "snowflake22m",
+  "chat_model": "granite3.3:2b",
+  "embed_model": "snowflake-arctic-embed:22m",
+  "chat_info": {
+   "parameters": "2.5B",
+   "quantization": "Q4_K_M",
+   "download": "1.5 GB"
+  },
+  "embed_info": {
+   "parameters": "23M",
+   "quantization": "F16",
+   "download": "45 MB"
+  },
+  "files": 20,
+  "failed": 0,
+  "read_seconds": 36,
+  "group_seconds": 54,
+  "names_seconds": 49,
+  "search_seconds": 0.25,
+  "total_seconds": 139,
+  "groups": 5,
+  "group_labels": [
+   "Japan Travel Itinerary",
+   "Lumen Development",
+   "Tenant Meera Pillai Linden Court",
+   "job applications and interviews",
+   "recipe ingredients"
+  ],
+  "unnamed_groups": 0,
+  "grouped_files": 18,
+  "proposed_moves": 18,
+  "files_given_names": 18,
+  "pair_precision": 0.76,
+  "pair_recall": 0.864,
+  "pair_f1": 0.809,
+  "search_top1": 5,
+  "search_total": 8,
+  "date": "2026-11-20",
+  "machine": "MacBook Air M2, 8 GB"
+ },
+ {
+  "label": "snowflake33m",
+  "chat_model": "granite3.3:2b",
+  "embed_model": "snowflake-arctic-embed:33m",
+  "chat_info": {
+   "parameters": "2.5B",
+   "quantization": "Q4_K_M",
+   "download": "1.5 GB"
+  },
+  "embed_info": {
+   "parameters": "33M",
+   "quantization": "F16",
+   "download": "67 MB"
+  },
+  "files": 20,
+  "failed": 0,
+  "read_seconds": 2,
+  "group_seconds": 54,
+  "names_seconds": 31,
+  "search_seconds": 0.27,
+  "total_seconds": 87,
+  "groups": 5,
+  "group_labels": [
+   "Japan Travel Itinerary",
+   "Linden Court Tenant Affairs",
+   "Lumen Development",
+   "job applications and interviews",
+   "recipe ingredients"
+  ],
+  "unnamed_groups": 0,
+  "grouped_files": 18,
+  "proposed_moves": 18,
+  "files_given_names": 18,
+  "pair_precision": 0.76,
+  "pair_recall": 0.864,
+  "pair_f1": 0.809,
+  "search_top1": 5,
+  "search_total": 8,
+  "date": "2026-11-20",
+  "machine": "MacBook Air M2, 8 GB"
+ },
+ {
+  "label": "snowflake22m-prefix",
+  "chat_model": "granite3.3:2b",
+  "embed_model": "snowflake-arctic-embed:22m",
+  "chat_info": {
+   "parameters": "2.5B",
+   "quantization": "Q4_K_M",
+   "download": "1.5 GB"
+  },
+  "embed_info": {
+   "parameters": "23M",
+   "quantization": "F16",
+   "download": "45 MB"
+  },
+  "files": 20,
+  "failed": 0,
+  "read_seconds": 2,
+  "group_seconds": 39,
+  "names_seconds": 32,
+  "search_seconds": 0.21,
+  "total_seconds": 73,
+  "groups": 5,
+  "group_labels": [
+   "Japan Trip Documents",
+   "Linden Court Financial & Maintenance",
+   "Lumen Development Files",
+   "Recipe & Grocery List",
+   "Sethi Recruitment Docs"
+  ],
+  "unnamed_groups": 0,
+  "grouped_files": 18,
+  "proposed_moves": 18,
+  "files_given_names": 18,
+  "pair_precision": 0.76,
+  "pair_recall": 0.864,
+  "pair_f1": 0.809,
+  "search_top1": 8,
+  "search_total": 8,
+  "date": "2026-11-20",
+  "machine": "MacBook Air M2, 8 GB"
+ },
+ {
+  "label": "snowflake33m-prefix",
+  "chat_model": "granite3.3:2b",
+  "embed_model": "snowflake-arctic-embed:33m",
+  "chat_info": {
+   "parameters": "2.5B",
+   "quantization": "Q4_K_M",
+   "download": "1.5 GB"
+  },
+  "embed_info": {
+   "parameters": "33M",
+   "quantization": "F16",
+   "download": "67 MB"
+  },
+  "files": 20,
+  "failed": 0,
+  "read_seconds": 4,
+  "group_seconds": 40,
+  "names_seconds": 28,
+  "search_seconds": 0.25,
+  "total_seconds": 72,
+  "groups": 5,
+  "group_labels": [
+   "Japan Trip Documents",
+   "Linden Court Documents",
+   "Lumen Development Files",
+   "Recipe & Grocery List",
+   "Sethi Recruitment Docs"
+  ],
+  "unnamed_groups": 0,
+  "grouped_files": 18,
+  "proposed_moves": 18,
+  "files_given_names": 18,
+  "pair_precision": 0.76,
+  "pair_recall": 0.864,
+  "pair_f1": 0.809,
+  "search_top1": 7,
+  "search_total": 8,
+  "date": "2026-11-20",
+  "machine": "MacBook Air M2, 8 GB"
+ },
+ {
+  "label": "granite3.3:2b + embeddinggemma-2 270m",
+  "chat_model": "granite3.3:2b",
+  "embed_model": "embeddinggemma-2:270m-q8_0-text",
+  "chat_info": {
+   "parameters": "2.5B",
+   "quantization": "Q4_K_M",
+   "download": "1.5 GB"
+  },
+  "embed_info": {
+   "parameters": "271.00M",
+   "quantization": "Q8_0",
+   "download": "303 MB"
+  },
+  "files": 20,
+  "failed": 0,
+  "read_seconds": 2,
+  "group_seconds": 28,
+  "names_seconds": 34,
+  "search_seconds": 0.2,
+  "total_seconds": 64,
+  "groups": 5,
+  "group_labels": [
+   "Interview & Product Role Documents",
+   "Japan Trip Documents",
+   "Linden Court Tenant Affairs - Meera Pillai",
+   "Lumen Development & Meeting Notes",
+   "Weekly Meal Plan & Recipes"
+  ],
+  "unnamed_groups": 0,
+  "grouped_files": 19,
+  "proposed_moves": 19,
+  "files_given_names": 19,
+  "pair_precision": 0.778,
+  "pair_recall": 0.955,
+  "pair_f1": 0.857,
+  "search_top1": 8,
+  "search_total": 8,
+  "date": "2026-11-21",
+  "machine": "MacBook Air M2, 8 GB"
+ },
+ {
+  "label": "namer granite3.3:2b",
+  "chat_model": "granite3.3:2b",
+  "embed_model": "embeddinggemma-2:270m-q8_0-text",
+  "chat_info": {
+   "parameters": "2.5B",
+   "quantization": "Q4_K_M",
+   "download": "1.5 GB"
+  },
+  "embed_info": {
+   "parameters": "271.00M",
+   "quantization": "Q8_0",
+   "download": "303 MB"
+  },
+  "files": 20,
+  "failed": 0,
+  "read_seconds": 4,
+  "group_seconds": 52,
+  "names_seconds": 48,
+  "search_seconds": 0.56,
+  "total_seconds": 104,
+  "groups": 5,
+  "group_labels": [
+   "Interview & Product Role Documents",
+   "Japan Trip Documents",
+   "Linden Court Tenant Affairs - Meera Pillai",
+   "Lumen Development & Meeting Notes",
+   "Weekly Meal Plan & Recipes"
+  ],
+  "unnamed_groups": 0,
+  "grouped_files": 19,
+  "proposed_moves": 19,
+  "files_given_names": 19,
+  "pair_precision": 0.778,
+  "pair_recall": 0.955,
+  "pair_f1": 0.857,
+  "search_top1": 8,
+  "search_total": 8,
+  "date": "2026-11-21",
+  "machine": "MacBook Air M2, 8 GB"
+ },
+ {
+  "label": "namer granite4:350m-h",
+  "chat_model": "granite4:350m-h",
+  "embed_model": "embeddinggemma-2:270m-q8_0-text",
+  "chat_info": {
+   "parameters": "340.33M",
+   "quantization": "Q8_0",
+   "download": "366 MB"
+  },
+  "embed_info": {
+   "parameters": "271.00M",
+   "quantization": "Q8_0",
+   "download": "303 MB"
+  },
+  "files": 20,
+  "failed": 0,
+  "read_seconds": 3,
+  "group_seconds": 14,
+  "names_seconds": 14,
+  "search_seconds": 0.21,
+  "total_seconds": 31,
+  "groups": 5,
+  "group_labels": [
+   "2 to 4 words",
+   "2 to 4 words 2",
+   "2 to 4 words, specific to what these files have in common",
+   "Grocery and Cooking",
+   "Rental Agreement Summary"
+  ],
+  "unnamed_groups": 0,
+  "grouped_files": 19,
+  "proposed_moves": 19,
+  "files_given_names": 19,
+  "pair_precision": 0.778,
+  "pair_recall": 0.955,
+  "pair_f1": 0.857,
+  "search_top1": 8,
+  "search_total": 8,
+  "date": "2026-11-21",
+  "machine": "MacBook Air M2, 8 GB"
+ },
+ {
+  "label": "namer qwen3:0.6b",
+  "chat_model": "qwen3:0.6b",
+  "embed_model": "embeddinggemma-2:270m-q8_0-text",
+  "chat_info": {
+   "parameters": "751.63M",
+   "quantization": "Q4_K_M",
+   "download": "522 MB"
+  },
+  "embed_info": {
+   "parameters": "271.00M",
+   "quantization": "Q8_0",
+   "download": "303 MB"
+  },
+  "files": 20,
+  "failed": 0,
+  "read_seconds": 4,
+  "group_seconds": 10,
+  "names_seconds": 15,
+  "search_seconds": 0.21,
+  "total_seconds": 29,
+  "groups": 5,
+  "group_labels": [
+   "Meera Pillai Linden Court",
+   "Product Development Collaboration",
+   "Sprint Planning & Bug Tracking",
+   "Tokyo Hostel",
+   "cooking recipes"
+  ],
+  "unnamed_groups": 0,
+  "grouped_files": 19,
+  "proposed_moves": 19,
+  "files_given_names": 19,
+  "pair_precision": 0.778,
+  "pair_recall": 0.955,
+  "pair_f1": 0.857,
+  "search_top1": 8,
+  "search_total": 8,
+  "date": "2026-11-21",
+  "machine": "MacBook Air M2, 8 GB"
+ },
+ {
+  "label": "namer keywords (no model)",
+  "chat_model": "granite3.3:2b",
+  "embed_model": "embeddinggemma-2:270m-q8_0-text",
+  "chat_info": {
+   "parameters": "2.5B",
+   "quantization": "Q4_K_M",
+   "download": "1.5 GB"
+  },
+  "embed_info": {
+   "parameters": "271.00M",
+   "quantization": "Q8_0",
+   "download": "303 MB"
+  },
+  "files": 20,
+  "failed": 0,
+  "read_seconds": 4,
+  "group_seconds": 0,
+  "names_seconds": 39,
+  "search_seconds": 0.23,
+  "total_seconds": 43,
+  "groups": 5,
+  "group_labels": [
+   "Arjun Sethi Interviews",
+   "Cream Salt",
+   "Dev Malhotra Streak",
+   "Meera Pillai Flat",
+   "Tokyo Narita"
+  ],
+  "unnamed_groups": 0,
+  "grouped_files": 19,
+  "proposed_moves": 19,
+  "files_given_names": 19,
+  "pair_precision": 0.778,
+  "pair_recall": 0.955,
+  "pair_f1": 0.857,
+  "search_top1": 8,
+  "search_total": 8,
+  "date": "2026-11-21",
+  "machine": "MacBook Air M2, 8 GB"
+ }
+]

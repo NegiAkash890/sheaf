@@ -1,0 +1,237 @@
+import AppKit
+import SwiftUI
+
+/// Developer aid: `Sheaf --snapshot <dir>` renders the app's own window to PNG files
+/// and exits. It captures only Sheaf's window contents, never the screen.
+@MainActor
+enum Snapshotter {
+    static func runIfRequested(state: AppState) {
+        let a = CommandLine.arguments
+        guard let i = a.firstIndex(of: "--snapshot"), i + 1 < a.count else { return }
+        let dir = URL(fileURLWithPath: a[i + 1], isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        UserDefaults.standard.set(true, forKey: "onboarded")
+        if ProcessInfo.processInfo.environment["SHEAF_SHOT_CLEAN"] != nil { UserDefaults.standard.set(true, forKey: "hideNextSteps") }
+        if ProcessInfo.processInfo.environment["SHEAF_SHOT_SITE"] != nil { UserDefaults.standard.set(99, forKey: "graphHintStep") }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            if let w = NSApp.windows.first(where: { $0.isVisible && $0.canBecomeMain }) { w.setContentSize(NSSize(width: Double(ProcessInfo.processInfo.environment["SHEAF_SHOT_WIDTH"] ?? "") ?? 1280, height: Double(ProcessInfo.processInfo.environment["SHEAF_SHOT_HEIGHT"] ?? "") ?? 800)); // Keep the whole window on the screen (the picture is of the window only).
+                if let sc = NSScreen.main { var f = w.frame; let v = sc.visibleFrame; f.size.width = min(f.width, v.width); f.size.height = min(f.height, v.height); f.origin = NSPoint(x: v.minX, y: v.maxY - f.height); w.setFrame(f, display: true) }
+                NSApp.activate(ignoringOtherApps: true); w.orderFrontRegardless(); w.makeKey() }
+            try? await Task.sleep(nanoseconds: 2_500_000_000)
+            if ProcessInfo.processInfo.environment["SHEAF_SHOT_LAYOUT"] != nil {
+                // A file picked on one screen shows its details on the next: check the list still fits beside them.
+                state.selectedFileID = state.files.first(where: { $0.status == .indexed })?.id ?? state.files.first?.id
+                state.showInspector = true
+                for s in [Section.groups, .library, .search, .graph, .groups] {
+                    state.section = s
+                    try? await Task.sleep(nanoseconds: 2_500_000_000)
+                    capture(to: dir.appendingPathComponent("layout-\(String(describing: s).lowercased())-\(s == .groups ? "a" : "b").png"))
+                }
+                NSApp.terminate(nil); return
+            }
+            if let only = ProcessInfo.processInfo.environment["SHEAF_SHOT_ONLY"], let s = Section(rawValue: only) {
+                // One screen only, then the same screen with its first item picked.
+                state.section = s
+                try? await Task.sleep(nanoseconds: 6_000_000_000)
+                capture(to: dir.appendingPathComponent("\(String(describing: s).lowercased()).png"))
+                NotificationCenter.default.post(name: .sheafShotPickFirst, object: nil)
+                try? await Task.sleep(nanoseconds: 1_500_000_000)
+                capture(to: dir.appendingPathComponent("\(String(describing: s).lowercased())-picked.png"))
+                NotificationCenter.default.post(name: .sheafShotOpenFirst, object: nil)
+                try? await Task.sleep(nanoseconds: 2_500_000_000)
+                for w in NSApp.windows.compactMap({ $0.attachedSheet }) { capture(window: w, to: dir.appendingPathComponent("\(String(describing: s).lowercased())-reader.png")) }
+                NSApp.terminate(nil); return
+            }
+            for s in Section.allCases {
+                state.section = s
+                NSApp.windows.first(where: { $0.isVisible && $0.canBecomeMain })?.makeKey()
+                if ProcessInfo.processInfo.environment["SHEAF_SHOT_SITE"] != nil { NSApp.keyWindow?.makeFirstResponder(nil) }
+                if s == .graph { state.selectedFileID = nil; state.graphPath = [] }
+                await state.prepareForSnapshot(s)
+                try? await Task.sleep(nanoseconds: s == .graph || s == .overview ? 5_000_000_000 : 1_500_000_000)
+                capture(to: dir.appendingPathComponent("\(String(describing: s).lowercased()).png"))
+                if s == .graph {
+                    // The same screen focused on the most connected file.
+                    var degree: [Int64: Int] = [:]
+                    for r in state.relationships { degree[r.a, default: 0] += 1; degree[r.b, default: 0] += 1 }
+                    if let top = degree.max(by: { ($0.value, $1.key) < ($1.value, $0.key) })?.key {
+                        if let big = state.clusters.max(by: { $0.memberIDs.count < $1.memberIDs.count }) {
+                            state.graphPath = [.group(big.id)]
+                            try? await Task.sleep(nanoseconds: 1_500_000_000)
+                            capture(to: dir.appendingPathComponent("graph-group.png"))
+                        }
+                        state.graphPath = [.file(top)]
+                        try? await Task.sleep(nanoseconds: 1_500_000_000)
+                        capture(to: dir.appendingPathComponent("graph-focus.png"))
+                        if let name = state.graphNames().files.max(by: { $0.value.count < $1.value.count })?.key {
+                            state.graphPath = [.name(name)]
+                            try? await Task.sleep(nanoseconds: 1_500_000_000)
+                            capture(to: dir.appendingPathComponent("graph-name.png"))
+                        }
+                        state.graphPath = []
+                    }
+                }
+            }
+            if ProcessInfo.processInfo.environment["SHEAF_SHOT_SITE"] != nil {
+                // Overview again, now that the window has settled (the first pass can catch it mid-resize).
+                state.section = .library
+                try? await Task.sleep(nanoseconds: 1_500_000_000)
+                state.section = .overview
+                await state.prepareForSnapshot(.overview)
+                try? await Task.sleep(nanoseconds: 4_000_000_000)
+                if state.section != .overview { state.section = .overview; try? await Task.sleep(nanoseconds: 2_000_000_000) }
+                capture(to: dir.appendingPathComponent("overview.png"))
+            }
+            // The progress panel, shown with a made-up step so it can be checked.
+            state.section = .overview
+            state.busy = true; state.status = "Reading 12 of 41: IMG_4831.jpg"; state.progress = 0.05
+            try? await Task.sleep(nanoseconds: 400_000_000)
+            state.progress = 0.3
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            capture(to: dir.appendingPathComponent("progress.png"))
+            state.busy = false; state.progress = nil
+            // The menu bar panel and its icon, rendered in a plain window so they can be checked.
+            state.query = "flight ticket"; state.runSearch()
+            try? await Task.sleep(nanoseconds: 2_500_000_000)
+            // Each step of the first-run flow, in its own plain window.
+            let noModels = ProcessInfo.processInfo.environment["SHEAF_SHOT_NOMODELS"] != nil
+            for step in OnboardingView.Step.allCases {
+                if noModels { state.installedModels = []; state.ollamaRunning = true }
+                let h = NSHostingView(rootView: OnboardingView(start: step).environmentObject(state))
+                let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 500), styleMask: [.titled], backing: .buffered, defer: false)
+                w.contentView = h; w.center(); w.orderFront(nil)
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                if let img = windowServerImage(w) {
+                    try? NSBitmapImageRep(cgImage: img).representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent("onboarding-\(step.rawValue).png"))
+                }
+                w.orderOut(nil)
+            }
+            if noModels { NSApp.terminate(nil); return }
+            // The merge sheet in each of its modes, for two related groups and for the loose files.
+            if state.clusters.count >= 2 {
+                let pairs: [(String, Int64, Int64)] = [("groups", state.clusters[1].id, state.clusters[0].id),
+                                                      ("unrelated", state.clusters[state.clusters.count - 1].id, state.clusters[0].id),
+                                                      ("loose", -1, state.clusters[0].id),
+                                                      ("ungroup", state.clusters[1].id, -1)]
+                for (tag, a, b) in pairs {
+                    for mode in MergeSheet.Mode.allCases where !(tag != "groups" && mode != .all) || tag == "loose" {
+                        let h = NSHostingView(rootView: MergeSheet(from: a, to: b, start: mode).environmentObject(state))
+                        let w = NSWindow(contentRect: NSRect(origin: .zero, size: h.fittingSize), styleMask: [.titled], backing: .buffered, defer: false)
+                        w.contentView = h; w.center(); w.orderFront(nil)
+                        try? await Task.sleep(nanoseconds: 900_000_000)
+                        w.setContentSize(h.fittingSize)
+                        try? await Task.sleep(nanoseconds: 300_000_000)
+                        if let img = windowServerImage(w) {
+                            try? NSBitmapImageRep(cgImage: img).representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent("merge-\(tag)-\(mode).png"))
+                        }
+                        w.orderOut(nil)
+                    }
+                }
+            }
+            let host = NSHostingView(rootView: MenuBarPanel().environmentObject(state).tint(Theme.accent))
+            let panel = NSWindow(contentRect: NSRect(origin: .zero, size: host.fittingSize), styleMask: [.titled], backing: .buffered, defer: false)
+            panel.contentView = host
+            panel.center(); panel.orderFront(nil)
+            try? await Task.sleep(nanoseconds: 1_200_000_000)
+            if let img = windowServerImage(panel) {
+                try? NSBitmapImageRep(cgImage: img).representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent("menubar-panel.png"))
+            }
+            let big = NSImage(size: NSSize(width: 144, height: 144), flipped: false) { r in
+                NSColor.white.setFill(); r.fill()
+                Theme.menuBarIcon.draw(in: r.insetBy(dx: 18, dy: 18)); return true
+            }
+            if let tiff = big.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff) {
+                try? rep.representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent("menubar-icon.png"))
+            }
+            NSApp.terminate(nil)
+        }
+    }
+
+    /// Captures this app's own window through the window server (so translucent
+    /// materials render properly). Falls back to an in-process render.
+    static func windowServerImage(_ w: NSWindow) -> CGImage? {
+        typealias Fn = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
+        guard let sym = dlsym(dlopen(nil, RTLD_NOW), "CGWindowListCreateImage") else { return nil }
+        let fn = unsafeBitCast(sym, to: Fn.self)
+        // options: this window only (1<<3); image: ignore framing (1<<0) | best resolution (1<<3)
+        return fn(.null, 1 << 3, UInt32(w.windowNumber), (1 << 0) | (1 << 3))?.takeRetainedValue()
+    }
+
+    static func capture(window w: NSWindow, to url: URL) {
+        if let img = windowServerImage(w), img.width > 200 {
+            try? NSBitmapImageRep(cgImage: img).representation(using: .png, properties: [:])?.write(to: url); return
+        }
+        guard let view = w.contentView?.superview ?? w.contentView, let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
+        view.cacheDisplay(in: view.bounds, to: rep)
+        try? rep.representation(using: .png, properties: [:])?.write(to: url)
+    }
+    static func capture(to url: URL) {
+        if let w = NSApp.windows.first(where: { $0.isVisible && $0.canBecomeMain }), let img = windowServerImage(w), img.width > 200 {
+            let rep = NSBitmapImageRep(cgImage: img)
+            try? rep.representation(using: .png, properties: [:])?.write(to: url)
+            return
+        }
+        guard let w = NSApp.windows.first(where: { $0.isVisible && $0.canBecomeMain }),
+              let view = w.contentView?.superview ?? w.contentView,
+              let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
+        view.cacheDisplay(in: view.bounds, to: rep)
+        try? rep.representation(using: .png, properties: [:])?.write(to: url)
+    }
+}
+
+extension Notification.Name {
+    static let sheafShotPickFirst = Notification.Name("sheafShotPickFirst")
+    static let sheafShotOpenFirst = Notification.Name("sheafShotOpenFirst")
+}
+
+extension AppState {
+    func prepareForSnapshot(_ s: Section) async {
+        let site = ProcessInfo.processInfo.environment["SHEAF_SHOT_SITE"] != nil
+        let demo = allFiles.values.filter { $0.status == .indexed }.sorted { $0.id < $1.id }
+        switch s {
+        case .overview:
+            selectedFileID = nil
+            if site { query = "" }
+        case .graph, .canvas:
+            selectedFileID = nil
+            if site { query = "" }
+        case .library, .groups:
+            selectedFileID = demo.first { cluster(of: $0.id) != nil }?.id ?? demo.first?.id
+            if site, s == .groups, let c = clusters.first(where: { $0.label.contains("Rental") }) { focusGroup = c.id }
+            if site {
+                // For the website: an empty search box and a file with a written summary.
+                query = ""
+                if let f = demo.first(where: { $0.name.hasPrefix("Cover letter Northwind") }) {
+                    selectedFileID = f.id
+                    deepen(f.id)
+                    try? await Task.sleep(nanoseconds: 1_000_000_000)
+                    for _ in 0..<120 where deepening.contains(f.id) { try? await Task.sleep(nanoseconds: 1_000_000_000) }
+                    selectedFileID = nil; selectedFileID = f.id
+                } else {
+                    // No row picked: the list stays at the top, with the folders in view.
+                    selectedFileID = nil
+                }
+            }
+        case .search:
+            selectedFileID = nil
+            query = CommandLine.arguments.last.flatMap { $0.hasPrefix("q=") ? String($0.dropFirst(2)) : nil } ?? "when does my flight leave"
+            runSearch()
+            try? await Task.sleep(nanoseconds: 2_500_000_000)
+        case .organise:
+            if site { query = "" }
+            // Clearer names ask the model about every file (minutes); site shots show the plan as it stands.
+            if !site { renameEnabled = true }
+            propose()
+            if site { for _ in 0..<180 where planOps.isEmpty { try? await Task.sleep(nanoseconds: 1_000_000_000) } }
+        case .history, .settings, .ask, .people, .radar:
+            // Only the model list is needed for these screens. A full refresh can start re-reading the
+            // whole library for a changed embedding model, which held the run here until it was killed.
+            let done = SnapshotFlag()
+            Task { await self.refreshAI(reconcile: false); done.set = true }
+            for _ in 0..<60 where !done.set { try? await Task.sleep(nanoseconds: 100_000_000) }
+        }
+    }
+}
+
+@MainActor private final class SnapshotFlag { var set = false }

@@ -1,0 +1,1782 @@
+{
+ "label": "v8 nofolder",
+ "namer": "keywords",
+ "embed": "embeddinggemma-2:270m-q8_0-text",
+ "index_seconds": 7,
+ "rename_seconds": 0,
+ "chat_ram_mb": null,
+ "groups_found": 12,
+ "pair_precision": 0.886,
+ "pair_recall": 0.848,
+ "pair_f1": 0.867,
+ "confidence": {
+  "strong": {
+   "files": 46,
+   "right": 45,
+   "accuracy": 0.978
+  },
+  "weak": {
+   "files": 9,
+   "right": 6,
+   "accuracy": 0.667
+  },
+  "very_weak_hidden": {
+   "files": 4,
+   "right": 0,
+   "accuracy": 0.0
+  }
+ },
+ "loners_grouped": [],
+ "ambiguous_landed": {
+  "🏖️ beach run!!.txt": "(alone)",
+  "Goa photos.zip": "(alone)",
+  "Zoom-6.2.pkg": "(alone)",
+  "Docker.dmg": "(alone)"
+ },
+ "group_names": {
+  "exact": 1,
+  "related": 5,
+  "off": 5,
+  "missing": 0
+ },
+ "names_over_3_words": 0,
+ "file_names": "n/a (no model)",
+ "search": {
+  "all": {
+   "n": 43,
+   "recall@1": 0.884,
+   "mrr": 0.93
+  },
+  "code": {
+   "n": 1,
+   "recall@1": 1.0,
+   "mrr": 1.0
+  },
+  "deep text": {
+   "n": 2,
+   "recall@1": 1.0,
+   "mrr": 1.0
+  },
+  "exact": {
+   "n": 6,
+   "recall@1": 0.833,
+   "mrr": 0.917
+  },
+  "file type": {
+   "n": 6,
+   "recall@1": 0.833,
+   "mrr": 0.917
+  },
+  "image text": {
+   "n": 5,
+   "recall@1": 1.0,
+   "mrr": 1.0
+  },
+  "misleading name": {
+   "n": 1,
+   "recall@1": 1.0,
+   "mrr": 1.0
+  },
+  "not a filter": {
+   "n": 1,
+   "recall@1": 1.0,
+   "mrr": 1.0
+  },
+  "other language": {
+   "n": 2,
+   "recall@1": 1.0,
+   "mrr": 1.0
+  },
+  "page": {
+   "n": 1,
+   "recall@1": 1.0,
+   "mrr": 1.0
+  },
+  "paraphrase": {
+   "n": 10,
+   "recall@1": 0.9,
+   "mrr": 0.95
+  },
+  "photo": {
+   "n": 4,
+   "recall@1": 0.75,
+   "mrr": 0.875
+  },
+  "scanned pdf": {
+   "n": 1,
+   "recall@1": 1.0,
+   "mrr": 1.0
+  },
+  "sideways image": {
+   "n": 1,
+   "recall@1": 0.0,
+   "mrr": 0.0
+  },
+  "type + topic": {
+   "n": 1,
+   "recall@1": 1.0,
+   "mrr": 1.0
+  },
+  "word file": {
+   "n": 1,
+   "recall@1": 1.0,
+   "mrr": 1.0
+  }
+ },
+ "detail": {
+  "groups": [
+   {
+    "label": "Plant Flower",
+    "files": [
+     "IMG_0201.jpg",
+     "IMG_0202.jpg",
+     "IMG_0203.jpg",
+     "IMG_0204.jpg",
+     "IMG_9931.jpg",
+     "race_bib.png"
+    ],
+    "all": [
+     [
+      "IMG_0202.jpg",
+      1
+     ],
+     [
+      "IMG_0203.jpg",
+      1
+     ],
+     [
+      "IMG_0201.jpg",
+      0
+     ],
+     [
+      "IMG_0204.jpg",
+      0
+     ],
+     [
+      "race_bib.png",
+      1
+     ],
+     [
+      "IMG_9931.jpg",
+      0
+     ]
+    ]
+   },
+   {
+    "label": "Goa Dudhsagar",
+    "files": [
+     "Goa/notes.txt",
+     "IMG_4471.png",
+     "expenses (1).csv",
+     "flight_eticket (1).pdf",
+     "flight_eticket.pdf",
+     "packing.md",
+     "plan v2.txt",
+     "receipt_0091.jpg"
+    ],
+    "all": [
+     [
+      "Goa photos.zip",
+      2
+     ],
+     [
+      "flight_eticket.pdf",
+      0
+     ],
+     [
+      "packing.md",
+      0
+     ],
+     [
+      "IMG_4471.png",
+      0
+     ],
+     [
+      "receipt_0091.jpg",
+      0
+     ],
+     [
+      "Goa/notes.txt",
+      0
+     ],
+     [
+      "plan v2.txt",
+      0
+     ],
+     [
+      "expenses (1).csv",
+      0
+     ],
+     [
+      "flight_eticket (1).pdf",
+      0
+     ],
+     [
+      "🏖️ beach run!!.txt",
+      2
+     ]
+    ]
+   },
+   {
+    "label": "Section Form",
+    "files": [
+     "80C proofs.csv",
+     "form16 summary.txt",
+     "itr notes.txt",
+     "moving checklist.txt",
+     "rent receipts.csv"
+    ],
+    "all": [
+     [
+      "itr notes.txt",
+      0
+     ],
+     [
+      "rent receipts.csv",
+      1
+     ],
+     [
+      "80C proofs.csv",
+      0
+     ],
+     [
+      "form16 summary.txt",
+      1
+     ],
+     [
+      "moving checklist.txt",
+      1
+     ]
+    ]
+   },
+   {
+    "label": "Ginger Masala",
+    "files": [
+     "Untitled 3.txt",
+     "groceries.txt",
+     "new doc.txt",
+     "मसाला डोसा.txt"
+    ],
+    "all": [
+     [
+      "मसाला डोसा.txt",
+      0
+     ],
+     [
+      "Untitled 3.txt",
+      0
+     ],
+     [
+      "new doc.txt",
+      0
+     ],
+     [
+      "groceries.txt",
+      0
+     ]
+    ]
+   },
+   {
+    "label": "Sync Kitebase",
+    "files": [
+     "Kitebase/CHANGELOG.md",
+     "Kitebase/notes.txt",
+     "Kitebase/sync_fix.swift",
+     "api.json",
+     "bug 412.txt",
+     "prd.md",
+     "screenshot 2026-01-12.png",
+     "standup notes.txt"
+    ],
+    "all": [
+     [
+      "prd.md",
+      0
+     ],
+     [
+      "standup notes.txt",
+      0
+     ],
+     [
+      "api.json",
+      0
+     ],
+     [
+      "screenshot 2026-01-12.png",
+      0
+     ],
+     [
+      "Kitebase/notes.txt",
+      0
+     ],
+     [
+      "Kitebase/CHANGELOG.md",
+      0
+     ],
+     [
+      "Kitebase/sync_fix.swift",
+      0
+     ],
+     [
+      "bug 412.txt",
+      0
+     ],
+     [
+      "wifi setup.txt",
+      2
+     ]
+    ]
+   },
+   {
+    "label": "Cake Sugar",
+    "files": [
+     "recipe card.jpg",
+     "tax_2026.txt"
+    ],
+    "all": [
+     [
+      "tax_2026.txt",
+      0
+     ],
+     [
+      "recipe card.jpg",
+      0
+     ]
+    ]
+   },
+   {
+    "label": "",
+    "files": [],
+    "all": [
+     [
+      "todo.txt",
+      2
+     ],
+     [
+      "Zoom-6.2.pkg",
+      2
+     ],
+     [
+      "Docker.dmg",
+      2
+     ],
+     [
+      "untitled.txt",
+      2
+     ]
+    ]
+   },
+   {
+    "label": "Brightwave Analytics",
+    "files": [
+     "Archive/2024/old resume.md",
+     "Negotiation points.docx",
+     "cover letter draft.txt",
+     "interview prep.md",
+     "offer.pdf",
+     "resume notes.md"
+    ],
+    "all": [
+     [
+      "Archive/2024/old resume.md",
+      0
+     ],
+     [
+      "offer.pdf",
+      0
+     ],
+     [
+      "resume notes.md",
+      0
+     ],
+     [
+      "cover letter draft.txt",
+      0
+     ],
+     [
+      "interview prep.md",
+      0
+     ],
+     [
+      "Negotiation points.docx",
+      0
+     ]
+    ]
+   },
+   {
+    "label": "Related Files",
+    "files": [
+     "plan.csv",
+     "runs log.csv"
+    ],
+    "all": [
+     [
+      "plan.csv",
+      0
+     ],
+     [
+      "runs log.csv",
+      0
+     ]
+    ]
+   },
+   {
+    "label": "Equipment Sport",
+    "files": [
+     "IMG_0301.jpg",
+     "IMG_0302.jpg",
+     "IMG_0303.jpg"
+    ],
+    "all": [
+     [
+      "IMG_0301.jpg",
+      0
+     ],
+     [
+      "IMG_0302.jpg",
+      0
+     ],
+     [
+      "IMG_0303.jpg",
+      0
+     ]
+    ]
+   },
+   {
+    "label": "Animal Bird",
+    "files": [
+     "IMG_0101 copy.jpg",
+     "IMG_0101.jpg",
+     "IMG_0102.jpg",
+     "IMG_0103.jpg",
+     "IMG_0104.jpg",
+     "WhatsApp Image 2026-02-15.jpeg"
+    ],
+    "all": [
+     [
+      "IMG_0103.jpg",
+      0
+     ],
+     [
+      "IMG_0102.jpg",
+      0
+     ],
+     [
+      "IMG_0101.jpg",
+      0
+     ],
+     [
+      "IMG_0101 copy.jpg",
+      0
+     ],
+     [
+      "IMG_0104.jpg",
+      1
+     ],
+     [
+      "WhatsApp Image 2026-02-15.jpeg",
+      0
+     ]
+    ]
+   },
+   {
+    "label": "Lakeview Residency",
+    "files": [
+     "Re_ geyser.txt",
+     "Scan 14-06-2026.pdf",
+     "agreement_final_FINAL.pdf",
+     "kal ka plan.txt",
+     "scan_2211.png"
+    ],
+    "all": [
+     [
+      "scan_2211.png",
+      0
+     ],
+     [
+      "kal ka plan.txt",
+      0
+     ],
+     [
+      "Scan 14-06-2026.pdf",
+      1
+     ],
+     [
+      "agreement_final_FINAL.pdf",
+      1
+     ],
+     [
+      "Re_ geyser.txt",
+      0
+     ],
+     [
+      "car service.txt",
+      2
+     ]
+    ]
+   }
+  ],
+  "names": [
+   {
+    "theme": "goa trip",
+    "golden": "Goa Trip",
+    "got": "Goa Dudhsagar",
+    "words": 2,
+    "verdict": "related"
+   },
+   {
+    "theme": "flat rental",
+    "golden": "Indiranagar Flat",
+    "got": "Lakeview Residency",
+    "words": 2,
+    "verdict": "exact"
+   },
+   {
+    "theme": "taxes",
+    "golden": "Tax Filing 2026",
+    "got": "Section Form",
+    "words": 2,
+    "verdict": "off"
+   },
+   {
+    "theme": "job search",
+    "golden": "Brightwave Job Application",
+    "got": "Brightwave Analytics",
+    "words": 2,
+    "verdict": "related"
+   },
+   {
+    "theme": "kitebase app",
+    "golden": "Kitebase App",
+    "got": "Sync Kitebase",
+    "words": 2,
+    "verdict": "related"
+   },
+   {
+    "theme": "cooking",
+    "golden": "Recipes",
+    "got": "Ginger Masala",
+    "words": 2,
+    "verdict": "off"
+   },
+   {
+    "theme": "running",
+    "golden": "Marathon Training",
+    "got": "Related Files",
+    "words": 2,
+    "verdict": "off"
+   },
+   {
+    "theme": "bird photos",
+    "golden": "Bird Photos",
+    "got": "Animal Bird",
+    "words": 2,
+    "verdict": "related"
+   },
+   {
+    "theme": "flower photos",
+    "golden": "Flower Photos",
+    "got": "Plant Flower",
+    "words": 2,
+    "verdict": "related"
+   },
+   {
+    "theme": "sports photos",
+    "golden": "Sports Photos",
+    "got": "Equipment Sport",
+    "words": 2,
+    "verdict": "off"
+   },
+   {
+    "theme": "car service",
+    "golden": "Car Service",
+    "got": "Plant Flower",
+    "words": 2,
+    "verdict": "off"
+   }
+  ],
+  "file_names": [
+   {
+    "file": "flight_eticket.pdf",
+    "golden": "Goa Flight E-Ticket",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "IMG_4471.png",
+    "golden": "Casa Azul Hotel Booking",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "packing.md",
+    "golden": "Goa Packing List",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "plan v2.txt",
+    "golden": "Goa Itinerary",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "expenses (1).csv",
+    "golden": "Goa Trip Expenses",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "receipt_0091.jpg",
+    "golden": "Fisherman's Wharf Receipt",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "agreement_final_FINAL.pdf",
+    "golden": "Rental Agreement",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "scan_2211.png",
+    "golden": "BESCOM Bill January 2026",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "Re_ geyser.txt",
+    "golden": "Geyser Repair Email",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "rent receipts.csv",
+    "golden": "Rent Receipts 2026",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "moving checklist.txt",
+    "golden": "Moving Checklist",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "itr notes.txt",
+    "golden": "ITR Notes FY 2025-26",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "80C proofs.csv",
+    "golden": "80C Investment Proofs",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "form16 summary.txt",
+    "golden": "Form 16 Summary",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "resume notes.md",
+    "golden": "Resume Notes",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "cover letter draft.txt",
+    "golden": "Brightwave Cover Letter",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "interview prep.md",
+    "golden": "Brightwave Interview Prep",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "offer.pdf",
+    "golden": "Brightwave Offer Letter",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "prd.md",
+    "golden": "Kitebase PRD",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "bug 412.txt",
+    "golden": "KB-412 Sync Crash Bug",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "standup notes.txt",
+    "golden": "Kitebase Standup Notes",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "api.json",
+    "golden": "Kitebase Sync API",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "screenshot 2026-01-12.png",
+    "golden": "Sync Error Screenshot",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "Untitled 3.txt",
+    "golden": "Paneer Butter Masala Recipe",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "new doc.txt",
+    "golden": "Masala Chai Recipe",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "groceries.txt",
+    "golden": "Grocery List",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "recipe card.jpg",
+    "golden": "Banana Walnut Cake Recipe",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "plan.csv",
+    "golden": "Half Marathon Plan",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "runs log.csv",
+    "golden": "Running Log",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "race_bib.png",
+    "golden": "TCS World 10K Bib",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "IMG_0101.jpg",
+    "golden": "Eagle",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "IMG_0102.jpg",
+    "golden": "Owl",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "IMG_0103.jpg",
+    "golden": "Parrot",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "IMG_0104.jpg",
+    "golden": "Penguin",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "IMG_0201.jpg",
+    "golden": "Lotus",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "IMG_0202.jpg",
+    "golden": "Sunflower",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "IMG_0203.jpg",
+    "golden": "Red Rose",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "IMG_0204.jpg",
+    "golden": "Dahlia",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "IMG_0301.jpg",
+    "golden": "Basketball",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "IMG_0302.jpg",
+    "golden": "Football",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "IMG_0303.jpg",
+    "golden": "Tennis Ball",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "wifi setup.txt",
+    "golden": "Router Setup",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "book notes.txt",
+    "golden": "Overstory Notes",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "car service.txt",
+    "golden": "Car Service Reminder",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "flight_eticket (1).pdf",
+    "golden": "Goa Flight E-Ticket",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "tax_2026.txt",
+    "golden": "Chocolate Mug Cake Recipe",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "मसाला डोसा.txt",
+    "golden": "Masala Dosa Recipe",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "kal ka plan.txt",
+    "golden": "Plumber Geyser Reminder",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "untitled.txt",
+    "golden": "(empty: keep as is)",
+    "got": "",
+    "verdict": "good"
+   },
+   {
+    "file": "todo.txt",
+    "golden": "Call Mom",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "🏖️ beach run!!.txt",
+    "golden": "Candolim Beach Run",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "Scan 14-06-2026.pdf",
+    "golden": "Rent Receipt June 2026",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "IMG_9931.jpg",
+    "golden": "Honda Service Invoice",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "Kitebase/CHANGELOG.md",
+    "golden": "Kitebase Changelog",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "Kitebase/notes.txt",
+    "golden": "Kitebase v2 Ideas",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "Goa/notes.txt",
+    "golden": "Goa Tips",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "Archive/2024/old resume.md",
+    "golden": "Resume 2024",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "Kitebase/sync_fix.swift",
+    "golden": "Sync Conflict Fix",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "Goa photos.zip",
+    "golden": "Goa Photos",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "Negotiation points.docx",
+    "golden": "Brightwave Offer Negotiation",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "IMG_0101 copy.jpg",
+    "golden": "Eagle",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "WhatsApp Image 2026-02-15.jpeg",
+    "golden": "Eagle",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "Zoom-6.2.pkg",
+    "golden": "Zoom Installer",
+    "got": "",
+    "verdict": "unchanged"
+   },
+   {
+    "file": "Docker.dmg",
+    "golden": "Docker Installer",
+    "got": "",
+    "verdict": "unchanged"
+   }
+  ],
+  "queries": [
+   {
+    "q": "when does my flight to Goa leave",
+    "kind": "paraphrase",
+    "want": [
+     "flight_eticket.pdf",
+     "flight_eticket (1).pdf"
+    ],
+    "top": [
+     "flight_eticket.pdf",
+     "flight_eticket (1).pdf",
+     "plan v2.txt",
+     "🏖️ beach run!!.txt",
+     "expenses (1).csv"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "K7XQ2M",
+    "kind": "exact",
+    "want": [
+     "flight_eticket.pdf",
+     "flight_eticket (1).pdf"
+    ],
+    "top": [
+     "flight_eticket.pdf",
+     "flight_eticket (1).pdf",
+     "race_bib.png",
+     "Zoom-6.2.pkg",
+     "notes.txt"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "hotel booking in Calangute",
+    "kind": "image text",
+    "want": [
+     "IMG_4471.png"
+    ],
+    "top": [
+     "IMG_4471.png",
+     "plan v2.txt",
+     "notes.txt",
+     "flight_eticket.pdf",
+     "flight_eticket (1).pdf"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "how much did we spend on the trip",
+    "kind": "paraphrase",
+    "want": [
+     "expenses (1).csv"
+    ],
+    "top": [
+     "expenses (1).csv",
+     "IMG_4471.png",
+     "packing.md",
+     "plan v2.txt",
+     "receipt_0091.jpg"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "dinner bill from Panaji",
+    "kind": "image text",
+    "want": [
+     "receipt_0091.jpg"
+    ],
+    "top": [
+     "receipt_0091.jpg",
+     "expenses (1).csv",
+     "scan_2211.png",
+     "Scan 14-06-2026.pdf",
+     "80C proofs.csv"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "can I keep a dog in the flat",
+    "kind": "page",
+    "want": [
+     "agreement_final_FINAL.pdf"
+    ],
+    "top": [
+     "agreement_final_FINAL.pdf",
+     "moving checklist.txt",
+     "Scan 14-06-2026.pdf",
+     "scan_2211.png",
+     "itr notes.txt"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "electricity bill amount",
+    "kind": "image text",
+    "want": [
+     "scan_2211.png"
+    ],
+    "top": [
+     "scan_2211.png",
+     "rent receipts.csv",
+     "80C proofs.csv",
+     "Scan 14-06-2026.pdf",
+     "expenses (1).csv"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "7823410956",
+    "kind": "exact",
+    "want": [
+     "scan_2211.png"
+    ],
+    "top": [
+     "scan_2211.png",
+     "race_bib.png",
+     "runs log.csv",
+     "IMG_0302.jpg",
+     "untitled.txt"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "hot water not working",
+    "kind": "paraphrase",
+    "want": [
+     "Re_ geyser.txt",
+     "kal ka plan.txt"
+    ],
+    "top": [
+     "Re_ geyser.txt",
+     "kal ka plan.txt",
+     "screenshot 2026-01-12.png",
+     "wifi setup.txt",
+     "new doc.txt"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "28,500",
+    "kind": "exact",
+    "want": [
+     "rent receipts.csv",
+     "agreement_final_FINAL.pdf",
+     "Scan 14-06-2026.pdf"
+    ],
+    "top": [
+     "Scan 14-06-2026.pdf",
+     "agreement_final_FINAL.pdf",
+     "runs log.csv",
+     "rent receipts.csv",
+     "race_bib.png"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "tax saving investments",
+    "kind": "paraphrase",
+    "want": [
+     "80C proofs.csv"
+    ],
+    "top": [
+     "itr notes.txt",
+     "80C proofs.csv",
+     "form16 summary.txt",
+     "notes.txt",
+     "expenses (1).csv"
+    ],
+    "rank": 2
+   },
+   {
+    "q": "HRA exemption",
+    "kind": "exact",
+    "want": [
+     "itr notes.txt"
+    ],
+    "top": [
+     "form16 summary.txt",
+     "itr notes.txt",
+     "race_bib.png",
+     "IMG_0302.jpg",
+     "80C proofs.csv"
+    ],
+    "rank": 2
+   },
+   {
+    "q": "salary offered by Brightwave",
+    "kind": "paraphrase",
+    "want": [
+     "offer.pdf",
+     "Negotiation points.docx"
+    ],
+    "top": [
+     "Negotiation points.docx",
+     "offer.pdf",
+     "interview prep.md",
+     "cover letter draft.txt",
+     "form16 summary.txt"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "Kabir Shah",
+    "kind": "exact",
+    "want": [
+     "interview prep.md",
+     "offer.pdf",
+     "Negotiation points.docx"
+    ],
+    "top": [
+     "Negotiation points.docx",
+     "interview prep.md",
+     "offer.pdf",
+     "race_bib.png",
+     "prd.md"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "why does the app crash when syncing",
+    "kind": "paraphrase",
+    "want": [
+     "bug 412.txt",
+     "screenshot 2026-01-12.png",
+     "Kitebase/sync_fix.swift",
+     "Kitebase/CHANGELOG.md"
+    ],
+    "top": [
+     "bug 412.txt",
+     "screenshot 2026-01-12.png",
+     "sync_fix.swift",
+     "standup notes.txt",
+     "prd.md"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "E_SYNC_409",
+    "kind": "exact",
+    "want": [
+     "bug 412.txt",
+     "screenshot 2026-01-12.png",
+     "api.json",
+     "Kitebase/sync_fix.swift"
+    ],
+    "top": [
+     "sync_fix.swift",
+     "bug 412.txt",
+     "screenshot 2026-01-12.png",
+     "api.json",
+     "race_bib.png"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "something sweet to bake",
+    "kind": "image text",
+    "want": [
+     "recipe card.jpg"
+    ],
+    "top": [
+     "recipe card.jpg",
+     "tax_2026.txt",
+     "groceries.txt",
+     "notes.txt",
+     "new doc.txt"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "tea with spices",
+    "kind": "paraphrase",
+    "want": [
+     "new doc.txt"
+    ],
+    "top": [
+     "new doc.txt",
+     "groceries.txt",
+     "मसाला डोसा.txt",
+     "Untitled 3.txt",
+     "plan v2.txt"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "how long is my weekend run",
+    "kind": "paraphrase",
+    "want": [
+     "plan.csv"
+    ],
+    "top": [
+     "plan.csv",
+     "🏖️ beach run!!.txt",
+     "runs log.csv",
+     "race_bib.png",
+     "IMG_0302.jpg"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "my race number",
+    "kind": "image text",
+    "want": [
+     "race_bib.png"
+    ],
+    "top": [
+     "race_bib.png",
+     "plan.csv",
+     "🏖️ beach run!!.txt",
+     "runs log.csv",
+     "moving checklist.txt"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "photo of a bird",
+    "kind": "photo",
+    "want": [
+     "IMG_0101.jpg",
+     "IMG_0102.jpg",
+     "IMG_0103.jpg",
+     "IMG_0104.jpg",
+     "IMG_0101 copy.jpg",
+     "WhatsApp Image 2026-02-15.jpeg"
+    ],
+    "top": [
+     "IMG_0103.jpg",
+     "IMG_0102.jpg",
+     "IMG_0101.jpg",
+     "IMG_0101 copy.jpg",
+     "WhatsApp Image 2026-02-15.jpeg"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "owl",
+    "kind": "photo",
+    "want": [
+     "IMG_0102.jpg"
+    ],
+    "top": [
+     "IMG_0102.jpg",
+     "IMG_0101.jpg",
+     "IMG_0101 copy.jpg",
+     "WhatsApp Image 2026-02-15.jpeg",
+     "IMG_0103.jpg"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "sunflower",
+    "kind": "photo",
+    "want": [
+     "IMG_0202.jpg"
+    ],
+    "top": [
+     "IMG_0202.jpg",
+     "IMG_0204.jpg",
+     "IMG_0203.jpg",
+     "IMG_0201.jpg",
+     "IMG_0302.jpg"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "basketball",
+    "kind": "photo",
+    "want": [
+     "IMG_0301.jpg"
+    ],
+    "top": [
+     "IMG_0302.jpg",
+     "IMG_0301.jpg",
+     "IMG_0303.jpg",
+     "race_bib.png",
+     "todo.txt"
+    ],
+    "rank": 2
+   },
+   {
+    "q": "router password",
+    "kind": "paraphrase",
+    "want": [
+     "wifi setup.txt"
+    ],
+    "top": [
+     "wifi setup.txt",
+     "screenshot 2026-01-12.png",
+     "moving checklist.txt",
+     "notes.txt",
+     "prd.md"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "when is the car due for service",
+    "kind": "paraphrase",
+    "want": [
+     "car service.txt",
+     "IMG_9931.jpg"
+    ],
+    "top": [
+     "car service.txt",
+     "scan_2211.png",
+     "receipt_0091.jpg",
+     "runs log.csv",
+     "rent receipts.csv"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "KB-977",
+    "kind": "deep text",
+    "want": [
+     "Kitebase/CHANGELOG.md"
+    ],
+    "top": [
+     "CHANGELOG.md",
+     "api.json",
+     "standup notes.txt",
+     "screenshot 2026-01-12.png",
+     "bug 412.txt"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "attachments dropped during sync",
+    "kind": "deep text",
+    "want": [
+     "Kitebase/CHANGELOG.md"
+    ],
+    "top": [
+     "CHANGELOG.md",
+     "sync_fix.swift",
+     "screenshot 2026-01-12.png",
+     "bug 412.txt",
+     "standup notes.txt"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "dosa recipe",
+    "kind": "other language",
+    "want": [
+     "मसाला डोसा.txt"
+    ],
+    "top": [
+     "मसाला डोसा.txt",
+     "recipe card.jpg",
+     "groceries.txt",
+     "Untitled 3.txt",
+     "new doc.txt"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "plumber",
+    "kind": "other language",
+    "want": [
+     "kal ka plan.txt"
+    ],
+    "top": [
+     "kal ka plan.txt",
+     "Re_ geyser.txt",
+     "todo.txt",
+     "Docker.dmg",
+     "untitled.txt"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "rent receipt for June",
+    "kind": "scanned pdf",
+    "want": [
+     "Scan 14-06-2026.pdf"
+    ],
+    "top": [
+     "Scan 14-06-2026.pdf",
+     "rent receipts.csv",
+     "agreement_final_FINAL.pdf",
+     "kal ka plan.txt",
+     "itr notes.txt"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "SV-55102",
+    "kind": "sideways image",
+    "want": [
+     "IMG_9931.jpg"
+    ],
+    "top": [
+     "race_bib.png",
+     "runs log.csv",
+     "IMG_0302.jpg",
+     "screenshot 2026-01-12.png",
+     "Zoom-6.2.pkg"
+    ],
+    "rank": null
+   },
+   {
+    "q": "chocolate cake",
+    "kind": "misleading name",
+    "want": [
+     "tax_2026.txt"
+    ],
+    "top": [
+     "tax_2026.txt",
+     "recipe card.jpg",
+     "groceries.txt",
+     "untitled.txt",
+     "runs log.csv"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "joining bonus",
+    "kind": "word file",
+    "want": [
+     "Negotiation points.docx"
+    ],
+    "top": [
+     "Negotiation points.docx",
+     "offer.pdf",
+     "cover letter draft.txt",
+     "untitled.txt",
+     "80C proofs.csv"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "code that keeps both versions on a conflict",
+    "kind": "code",
+    "want": [
+     "Kitebase/sync_fix.swift"
+    ],
+    "top": [
+     "sync_fix.swift",
+     "api.json",
+     "bug 412.txt",
+     "screenshot 2026-01-12.png",
+     "standup notes.txt"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "pkg files",
+    "kind": "file type",
+    "want": [
+     "Zoom-6.2.pkg"
+    ],
+    "top": [
+     "Docker.dmg",
+     "Zoom-6.2.pkg"
+    ],
+    "rank": 2
+   },
+   {
+    "q": "installers",
+    "kind": "file type",
+    "want": [
+     "Zoom-6.2.pkg",
+     "Docker.dmg"
+    ],
+    "top": [
+     "Docker.dmg",
+     "Zoom-6.2.pkg"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "zip files",
+    "kind": "file type",
+    "want": [
+     "Goa photos.zip"
+    ],
+    "top": [
+     "Goa photos.zip"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "pdfs about rent",
+    "kind": "type + topic",
+    "want": [
+     "agreement_final_FINAL.pdf",
+     "Scan 14-06-2026.pdf"
+    ],
+    "top": [
+     "agreement_final_FINAL.pdf",
+     "Scan 14-06-2026.pdf",
+     "flight_eticket.pdf",
+     "flight_eticket (1).pdf",
+     "offer.pdf"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "screenshots",
+    "kind": "file type",
+    "want": [
+     "screenshot 2026-01-12.png"
+    ],
+    "top": [
+     "screenshot 2026-01-12.png"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "spreadsheets",
+    "kind": "file type",
+    "want": [
+     "expenses (1).csv",
+     "rent receipts.csv",
+     "80C proofs.csv",
+     "plan.csv",
+     "runs log.csv"
+    ],
+    "top": [
+     "runs log.csv",
+     "plan.csv",
+     "80C proofs.csv",
+     "rent receipts.csv",
+     "expenses (1).csv"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "word files",
+    "kind": "file type",
+    "want": [
+     "Negotiation points.docx"
+    ],
+    "top": [
+     "Negotiation points.docx"
+    ],
+    "rank": 1
+   },
+   {
+    "q": "old resume",
+    "kind": "not a filter",
+    "want": [
+     "Archive/2024/old resume.md"
+    ],
+    "top": [
+     "old resume.md",
+     "resume notes.md",
+     "itr notes.txt",
+     "standup notes.txt",
+     "cover letter draft.txt"
+    ],
+    "rank": 1
+   }
+  ],
+  "edges": [
+   {
+    "file": "flight_eticket (1).pdf",
+    "case": "exact duplicate",
+    "landed_in": "Goa Dudhsagar",
+    "name": "",
+    "golden_theme": "goa trip"
+   },
+   {
+    "file": "IMG_0101 copy.jpg",
+    "case": "exact duplicate photo",
+    "landed_in": "Animal Bird",
+    "name": "",
+    "golden_theme": "bird photos"
+   },
+   {
+    "file": "WhatsApp Image 2026-02-15.jpeg",
+    "case": "smaller re-saved copy of a photo",
+    "landed_in": "Animal Bird",
+    "name": "",
+    "golden_theme": "bird photos"
+   },
+   {
+    "file": "tax_2026.txt",
+    "case": "name says tax, content is a recipe",
+    "landed_in": "Cake Sugar",
+    "name": "",
+    "golden_theme": "cooking"
+   },
+   {
+    "file": "मसाला डोसा.txt",
+    "case": "Hindi text and Hindi file name",
+    "landed_in": "Ginger Masala",
+    "name": "",
+    "golden_theme": "cooking"
+   },
+   {
+    "file": "kal ka plan.txt",
+    "case": "Hinglish",
+    "landed_in": "Lakeview Residency",
+    "name": "",
+    "golden_theme": "flat rental"
+   },
+   {
+    "file": "untitled.txt",
+    "case": "empty file",
+    "landed_in": "(alone)",
+    "name": "",
+    "golden_theme": "alone"
+   },
+   {
+    "file": "todo.txt",
+    "case": "two words only",
+    "landed_in": "(alone)",
+    "name": "",
+    "golden_theme": "alone"
+   },
+   {
+    "file": "🏖️ beach run!!.txt",
+    "case": "emoji in name; Goa or running",
+    "landed_in": "(alone)",
+    "name": "",
+    "golden_theme": "either"
+   },
+   {
+    "file": "Scan 14-06-2026.pdf",
+    "case": "scanned PDF with no text layer",
+    "landed_in": "Lakeview Residency",
+    "name": "",
+    "golden_theme": "flat rental"
+   },
+   {
+    "file": "IMG_9931.jpg",
+    "case": "sideways photo of a bill",
+    "landed_in": "Plant Flower",
+    "name": "",
+    "golden_theme": "car service"
+   },
+   {
+    "file": "Kitebase/CHANGELOG.md",
+    "case": "long file, key fact near the end",
+    "landed_in": "Sync Kitebase",
+    "name": "",
+    "golden_theme": "kitebase app"
+   },
+   {
+    "file": "Kitebase/notes.txt",
+    "case": "same file name as Goa/notes.txt",
+    "landed_in": "Sync Kitebase",
+    "name": "",
+    "golden_theme": "kitebase app"
+   },
+   {
+    "file": "Goa/notes.txt",
+    "case": "same file name as Kitebase/notes.txt",
+    "landed_in": "Goa Dudhsagar",
+    "name": "",
+    "golden_theme": "goa trip"
+   },
+   {
+    "file": "Archive/2024/old resume.md",
+    "case": "older version, nested folder",
+    "landed_in": "Brightwave Analytics",
+    "name": "",
+    "golden_theme": "job search"
+   },
+   {
+    "file": "Kitebase/sync_fix.swift",
+    "case": "source code",
+    "landed_in": "Sync Kitebase",
+    "name": "",
+    "golden_theme": "kitebase app"
+   },
+   {
+    "file": "Goa photos.zip",
+    "case": "archive: only the name is readable",
+    "landed_in": "(alone)",
+    "name": "",
+    "golden_theme": "either"
+   },
+   {
+    "file": "Negotiation points.docx",
+    "case": "Word file",
+    "landed_in": "Brightwave Analytics",
+    "name": "",
+    "golden_theme": "job search"
+   },
+   {
+    "file": "Zoom-6.2.pkg",
+    "case": "installer: no readable content",
+    "landed_in": "(alone)",
+    "name": "",
+    "golden_theme": "either"
+   },
+   {
+    "file": "Docker.dmg",
+    "case": "disk image: no readable content",
+    "landed_in": "(alone)",
+    "name": "",
+    "golden_theme": "either"
+   }
+  ]
+ }
+}

@@ -1,0 +1,2 @@
+Home router (TP-Link Archer C6): network name LakeviewHome, admin page 192.168.0.1.
+Reset by holding the button for 10 seconds. The router password is on the sticker underneath.

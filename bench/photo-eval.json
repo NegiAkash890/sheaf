@@ -1,0 +1,120 @@
+{
+ "note": "Photo search eval for the demo Downloads folder (photos renamed IMG_48xx, so names give nothing away). No vision model installed.",
+ "queries": [
+  {
+   "q": "sunset at the beach",
+   "kind": "photo",
+   "want": [
+    "IMG_4824.jpg",
+    "IMG_4880.jpg"
+   ]
+  },
+  {
+   "q": "mountains",
+   "kind": "photo",
+   "want": [
+    "IMG_4845.jpg",
+    "IMG_4901.jpg"
+   ]
+  },
+  {
+   "q": "snow covered peaks",
+   "kind": "photo",
+   "want": [
+    "IMG_4901.jpg",
+    "IMG_4845.jpg"
+   ]
+  },
+  {
+   "q": "dog running on grass",
+   "kind": "photo",
+   "want": [
+    "IMG_4915.jpg",
+    "IMG_4838.jpg",
+    "IMG_4873.jpg"
+   ]
+  },
+  {
+   "q": "pets",
+   "kind": "photo",
+   "want": [
+    "IMG_4838.jpg",
+    "IMG_4873.jpg",
+    "IMG_4915.jpg"
+   ]
+  },
+  {
+   "q": "birthday cake",
+   "kind": "photo",
+   "want": [
+    "IMG_4831.jpg",
+    "IMG_4866.jpg",
+    "IMG_4908.jpg",
+    "IMG_4887.jpg",
+    "IMG_4852.jpg",
+    "IMG_4817.jpg",
+    "IMG_4922.jpg"
+   ]
+  },
+  {
+   "q": "candles",
+   "kind": "photo",
+   "want": [
+    "IMG_4852.jpg",
+    "IMG_4887.jpg",
+    "IMG_4922.jpg",
+    "IMG_4817.jpg",
+    "IMG_4831.jpg",
+    "IMG_4866.jpg",
+    "IMG_4908.jpg"
+   ]
+  },
+  {
+   "q": "celebrating birthday",
+   "kind": "photo",
+   "want": [
+    "IMG_4831.jpg",
+    "IMG_4866.jpg",
+    "IMG_4908.jpg",
+    "IMG_4887.jpg",
+    "IMG_4852.jpg",
+    "IMG_4817.jpg",
+    "IMG_4922.jpg"
+   ]
+  },
+  {
+   "q": "pizza",
+   "kind": "photo",
+   "want": [
+    "IMG_4859.jpg"
+   ]
+  },
+  {
+   "q": "something to eat",
+   "kind": "photo",
+   "want": [
+    "IMG_4859.jpg",
+    "IMG_4922.jpg",
+    "IMG_4831.jpg",
+    "IMG_4866.jpg",
+    "IMG_4908.jpg",
+    "IMG_4887.jpg"
+   ]
+  },
+  {
+   "q": "wrapped present",
+   "kind": "photo",
+   "want": [
+    "IMG_4894.jpg"
+   ]
+  },
+  {
+   "q": "ocean",
+   "kind": "photo",
+   "want": [
+    "IMG_4824.jpg",
+    "IMG_4880.jpg"
+   ]
+  }
+ ]
+}

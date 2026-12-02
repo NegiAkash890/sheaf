@@ -1,0 +1,16 @@
+{
+ "service": "Kitebase sync API",
+ "version": "1.3",
+ "endpoints": [
+  {
+   "path": "/v1/notes",
+   "method": "GET",
+   "doc": "list notes changed since a cursor"
+  },
+  {
+   "path": "/v1/notes/{id}",
+   "method": "PUT",
+   "doc": "update a note; returns 409 E_SYNC_409 on a version conflict"
+  }
+ ]
+}

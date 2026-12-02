@@ -1,0 +1,12 @@
+{
+  "service": "Lumen sync API",
+  "version": "2.0",
+  "base_url": "https://api.lumen.example/v2",
+  "endpoints": [
+    {"method": "POST", "path": "/checkins", "description": "Upload habit check-ins recorded offline", "auth": "bearer"},
+    {"method": "GET", "path": "/habits", "description": "List the user's habits with current streak and freeze balance"},
+    {"method": "POST", "path": "/habits/{id}/freeze", "description": "Spend a streak freeze for a missed day"}
+  ],
+  "conflict_policy": "last-write-wins per check-in, server keeps both when timestamps differ by under 2 seconds",
+  "owner": "Dev Malhotra"
+}

@@ -1,0 +1,1042 @@
+import Foundation
+
+/// Persistence layer. Semantic data (summaries, vectors, relationships, clusters)
+/// lives here and is independent of where files physically sit on disk.
+public final class Store: @unchecked Sendable {
+    public let db: Database
+
+    public init(path: String) throws {
+        db = try Database(path: path)
+        try Schema.migrate(db)
+        correctEntityTypes()
+    }
+
+    public static func defaultPath() -> String {
+        let fm = FileManager.default
+        let base = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        let dir = base.appendingPathComponent("Sheaf", isDirectory: true)
+        // Before 0.1.1 the app used a different folder name. If that library exists and no Sheaf one does,
+        // copy it across once. The old folder is left untouched.
+        let old = base.appendingPathComponent("Nexus", isDirectory: true)
+        if !fm.fileExists(atPath: dir.path), fm.fileExists(atPath: old.path) {
+            try? fm.copyItem(at: old, to: dir)
+            for ext in ["sqlite", "sqlite-wal", "sqlite-shm"] {
+                let from = dir.appendingPathComponent("nexus." + ext)
+                if fm.fileExists(atPath: from.path) {
+                    try? fm.moveItem(at: from, to: dir.appendingPathComponent("sheaf." + ext))
+                }
+            }
+        }
+        try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir.appendingPathComponent("sheaf.sqlite").path
+    }
+
+    static var now: Double { Date().timeIntervalSince1970 }
+
+    // MARK: Settings
+
+    public func setting(_ key: String) -> String? {
+        (try? db.query("SELECT value FROM settings WHERE key=?", [.text(key)]))?.first?["value"].string
+    }
+    public func setSetting(_ key: String, _ value: String) {
+        _ = try? db.run("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                        [.text(key), .text(value)])
+    }
+
+    // MARK: Roots
+
+    @discardableResult
+    public func addRoot(path: String) throws -> Int64 {
+        let p = URL(fileURLWithPath: path).standardizedFileURL.path
+        if let r = try db.query("SELECT id FROM roots WHERE path=?", [.text(p)]).first { return r["id"].int! }
+        return try db.run("INSERT INTO roots(path, added_at) VALUES(?,?)", [.text(p), .double(Store.now)])
+    }
+    public func roots() throws -> [RootFolder] {
+        try db.query("SELECT id, path FROM roots ORDER BY id").map { RootFolder(id: $0["id"].int!, path: $0["path"].string!) }
+    }
+    public func root(_ id: Int64) throws -> RootFolder? { try roots().first { $0.id == id } }
+    public func removeRoot(_ id: Int64) throws {
+        // Files of a folder that sits inside another added folder go back to that folder
+        // instead of being forgotten.
+        let all = try roots()
+        if let gone = all.first(where: { $0.id == id }),
+           let outer = all.filter({ $0.id != id && gone.path.hasPrefix($0.path + "/") }).max(by: { $0.path.count < $1.path.count }) {
+            try db.run("UPDATE files SET root_id=? WHERE root_id=?", [.int(outer.id), .int(id)])
+        }
+        try db.run("DELETE FROM roots WHERE id=?", [.int(id)])
+        try pruneOrphans()
+    }
+
+    // MARK: Files
+
+    public enum ScanChange { case added, changed, unchanged }
+
+    public func upsertScanned(rootID: Int64, path: String, name: String, ext: String, size: Int64,
+                              mtime: Double, ctime: Double, uti: String?) throws -> ScanChange {
+        if let r = try db.query("SELECT id, size, mtime, missing, root_id FROM files WHERE path=?", [.text(path)]).first {
+            // A file belongs to the innermost added folder that contains it. When a folder
+            // inside an already-added folder is added, its files move over to it as they are.
+            if r["root_id"].int != rootID { try db.run("UPDATE files SET root_id=? WHERE id=?", [.int(rootID), r["id"]]) }
+            let same = r["size"].int == size && abs((r["mtime"].double ?? 0) - mtime) < 0.001
+            if same {
+                if (r["missing"].int ?? 0) != 0 { try db.run("UPDATE files SET missing=0 WHERE id=?", [r["id"]]) }
+                return .unchanged
+            }
+            try db.run("UPDATE files SET size=?, mtime=?, ctime=?, uti=?, status='pending', missing=0, error=NULL WHERE id=?",
+                       [.int(size), .double(mtime), .double(ctime), .opt(uti), r["id"]])
+            return .changed
+        }
+        try db.run("INSERT INTO files(root_id,path,name,ext,size,mtime,ctime,uti) VALUES(?,?,?,?,?,?,?,?)",
+                   [.int(rootID), .text(path), .text(name), .text(ext), .int(size), .double(mtime), .double(ctime), .opt(uti)])
+        return .added
+    }
+
+    /// Records where a file was downloaded from; only writes when it differs from what is stored.
+    public func setSource(path: String, source: String?) {
+        try? db.run("UPDATE files SET source=? WHERE path=? AND ifnull(source,'')<>ifnull(?,'')", [.opt(source), .text(path), .opt(source)])
+    }
+
+    /// Marks files under a root that were not seen in the latest scan. Returns count.
+    public func markMissing(rootID: Int64, seen: Set<String>) throws -> Int {
+        var n = 0
+        try db.transaction {
+            for r in try db.query("SELECT id, path FROM files WHERE root_id=? AND missing=0", [.int(rootID)]) {
+                if !seen.contains(r["path"].string!) {
+                    try db.run("UPDATE files SET missing=1 WHERE id=?", [r["id"]])
+                    try db.run("DELETE FROM relationships WHERE a=? OR b=?", [r["id"], r["id"]])
+                    n += 1
+                }
+            }
+        }
+        return n
+    }
+
+    public func files(rootID: Int64? = nil, includeMissing: Bool = false) throws -> [FileRecord] {
+        var sql = "SELECT id, root_id, path, name, ext, size, mtime, ctime, uti, status, summary, doc_type, topics, suggested_name, extract_method, error, analyzed_at, missing, deep, source FROM files WHERE 1=1"   // no vector blob: the list is read on the main thread
+        var p: [DBValue] = []
+        if let r = rootID { sql += " AND root_id=?"; p.append(.int(r)) }
+        if !includeMissing { sql += " AND missing=0" }
+        sql += " ORDER BY path COLLATE NOCASE"
+        return try db.query(sql, p).map(FileRecord.init(row:))
+    }
+    public func file(_ id: Int64) throws -> FileRecord? {
+        try db.query("SELECT * FROM files WHERE id=?", [.int(id)]).first.map(FileRecord.init(row:))
+    }
+    public func pendingFiles() throws -> [FileRecord] {
+        try db.query("SELECT * FROM files WHERE status='pending' AND missing=0 ORDER BY id").map(FileRecord.init(row:))
+    }
+    public func counts() throws -> (total: Int, indexed: Int, pending: Int, failed: Int) {
+        var t = 0, i = 0, p = 0, f = 0
+        for r in try db.query("SELECT status, COUNT(*) c FROM files WHERE missing=0 GROUP BY status") {
+            let c = Int(r["c"].int ?? 0); t += c
+            switch r["status"].string { case "indexed": i = c; case "pending": p = c; case "failed": f = c; default: break }
+        }
+        return (t, i, p, f)
+    }
+
+    public func updatePath(fileID: Int64, newPath: String) throws {
+        let name = (newPath as NSString).lastPathComponent
+        // A stale "missing" record may already hold this path; drop it.
+        try db.run("DELETE FROM files WHERE path=? AND id<>?", [.text(newPath), .int(fileID)])
+        try db.run("UPDATE files SET path=?, name=?, ext=? WHERE id=?",
+                   [.text(newPath), .text(name), .text((name as NSString).pathExtension.lowercased()), .int(fileID)])
+        // A file gathered from another added folder now belongs to the folder it landed in.
+        if let home = try roots().filter({ newPath.hasPrefix($0.path + "/") }).max(by: { $0.path.count < $1.path.count }) {
+            try db.run("UPDATE files SET root_id=? WHERE id=?", [.int(home.id), .int(fileID)])
+        }
+    }
+
+    public func refreshStat(fileID: Int64, mtime: Double, ctime: Double) throws {
+        try db.run("UPDATE files SET mtime=?, ctime=? WHERE id=?", [.double(mtime), .double(ctime), .int(fileID)])
+    }
+
+    public struct Analysis {
+        public var summary: String
+        public var docType: String
+        public var topics: [String]
+        public var suggestedName: String?
+        public var entities: [(name: String, type: String)]
+        public init(summary: String, docType: String, topics: [String], suggestedName: String?, entities: [(name: String, type: String)]) {
+            self.summary = summary; self.docType = docType; self.topics = topics
+            self.suggestedName = suggestedName; self.entities = entities
+        }
+    }
+
+    public func saveIndexed(fileID: Int64, analysis: Analysis, extractMethod: String,
+                            chunks: [(text: String, vector: [Float])], fileVector: [Float], contentHash: String? = nil) throws {
+        try db.transaction {
+            let topics = String(data: try JSONSerialization.data(withJSONObject: analysis.topics), encoding: .utf8) ?? "[]"
+            try db.run("""
+                UPDATE files SET status='indexed', summary=?, doc_type=?, topics=?, suggested_name=?,
+                  extract_method=?, error=NULL, analyzed_at=?, vector=?, content_hash=?, deep=? WHERE id=?
+                """, [.text(analysis.summary), .text(analysis.docType), .text(topics), .opt(analysis.suggestedName),
+                      .text(extractMethod), .double(Store.now), .blob(VectorMath.encode(fileVector)), .opt(contentHash),
+                      .int(analysis.summary.isEmpty ? 0 : 1), .int(fileID)])
+            try db.run("DELETE FROM chunks WHERE file_id=?", [.int(fileID)])
+            try db.run("DELETE FROM cluster_vectors WHERE file_id=?", [.int(fileID)])   // made again for the new content
+            for (i, c) in chunks.enumerated() {
+                try db.run("INSERT INTO chunks(file_id, idx, text, vector) VALUES(?,?,?,?)",
+                           [.int(fileID), .int(Int64(i)), .text(c.text), .blob(VectorMath.encode(c.vector))])
+            }
+            try db.run("DELETE FROM file_entities WHERE file_id=?", [.int(fileID)])
+            for e in analysis.entities {
+                let norm = Store.normalizeEntity(e.name)
+                guard norm.count >= 2 else { continue }
+                let eid: Int64
+                if let r = try db.query("SELECT id FROM entities WHERE norm=?", [.text(norm)]).first { eid = r["id"].int! }
+                else { eid = try db.run("INSERT INTO entities(name, norm, type) VALUES(?,?,?)", [.text(e.name), .text(norm), .text(e.type)]) }
+                try db.run("INSERT OR IGNORE INTO file_entities(file_id, entity_id) VALUES(?,?)", [.int(fileID), .int(eid)])
+            }
+        }
+    }
+
+    /// An already-understood file with identical content, if any.
+    public func indexedTwin(hash: String, excluding id: Int64) throws -> Int64? {
+        try db.query("SELECT id FROM files WHERE content_hash=? AND status='indexed' AND id<>? LIMIT 1", [.text(hash), .int(id)]).first?["id"].int
+    }
+
+    /// Reuses everything known about `source` for `target` (an identical copy), with no model calls.
+    public func copyIndexed(from source: Int64, to target: Int64) throws {
+        try db.transaction {
+            try db.run("""
+                UPDATE files SET (status, summary, doc_type, topics, suggested_name, extract_method, error, analyzed_at, vector, content_hash, deep)
+                  = (SELECT 'indexed', summary, doc_type, topics, suggested_name, extract_method, NULL, ?, vector, content_hash, deep FROM files WHERE id=?)
+                WHERE id=?
+                """, [.double(Store.now), .int(source), .int(target)])
+            try db.run("DELETE FROM chunks WHERE file_id=?", [.int(target)])
+            try db.run("INSERT INTO chunks(file_id, idx, text, vector) SELECT ?, idx, text, vector FROM chunks WHERE file_id=?", [.int(target), .int(source)])
+            if try db.query("SELECT 1 FROM pages WHERE file_id=? LIMIT 1", [.int(source)]).first != nil {
+                try db.run("DELETE FROM pages WHERE file_id=?", [.int(target)])
+                try db.run("INSERT INTO pages(file_id, page, text) SELECT ?, page, text FROM pages WHERE file_id=?", [.int(target), .int(source)])
+                try db.run("UPDATE files SET read_mtime=mtime, read_method=(SELECT read_method FROM files WHERE id=?) WHERE id=?", [.int(source), .int(target)])
+            }
+            try db.run("DELETE FROM file_entities WHERE file_id=?", [.int(target)])
+            try db.run("INSERT OR IGNORE INTO file_entities(file_id, entity_id) SELECT ?, entity_id FROM file_entities WHERE file_id=?", [.int(target), .int(source)])
+        }
+    }
+
+    /// Stores what the reasoning model wrote about a file. Vectors, passages and
+    /// relationships are untouched, so summarising a file never reshuffles groups.
+    public func saveDeep(fileID: Int64, summary: String, docType: String, topics: [String], suggestedName: String?) throws {
+        let t = String(data: try JSONSerialization.data(withJSONObject: topics), encoding: .utf8) ?? "[]"
+        try db.run("UPDATE files SET summary=?, doc_type=?, topics=?, suggested_name=COALESCE(?, suggested_name), deep=1 WHERE id=?",
+                   [.text(summary), .text(docType), .text(t), .opt(suggestedName), .int(fileID)])
+    }
+    /// `source` says how the name was made ("recipe" or "model"), so names from a recipe can be made again
+    /// when the recipe changes.
+    public func saveSuggestedName(fileID: Int64, _ name: String, source: String? = nil, values: String? = nil) throws {
+        try db.run("UPDATE files SET suggested_name=?, name_source=?, name_values=? WHERE id=?", [.text(name), .opt(source), .opt(values), .int(fileID)])
+    }
+    public func nameValues(fileID: Int64) -> String? {
+        (try? db.query("SELECT name_values v FROM files WHERE id=?", [.int(fileID)]))?.first?["v"].string
+    }
+
+    // MARK: What Sheaf learns about naming
+
+    /// Notes that `name` issued a paper of `kind`: "seen" when a recipe name used it, "you" when you typed it.
+    public func recordIssuer(kind: String, name: String, source: String) throws {
+        try db.run("INSERT INTO issuers(kind, name, source) VALUES(?,?,?) ON CONFLICT(kind, name, source) DO UPDATE SET seen=seen+1",
+                   [.text(kind), .text(name), .text(source)])
+    }
+    /// Issuers to trust for a kind: any you typed, and any seen on at least two papers.
+    public func knownIssuers(kind: String, onlyYours: Bool = false) throws -> [String] {
+        let sql = onlyYours ? "SELECT name FROM issuers WHERE kind=? AND source='you'"
+                            : "SELECT name FROM issuers WHERE kind=? GROUP BY lower(name) HAVING MAX(source='you')=1 OR SUM(seen)>=2"
+        return try db.query(sql, [.text(kind)]).compactMap { $0["name"].string }
+    }
+    public func nameStyle(kind: String) -> String? {
+        (try? db.query("SELECT pattern FROM name_styles WHERE kind=?", [.text(kind)]))?.first?["pattern"].string
+    }
+    public func setNameStyle(kind: String, _ pattern: String) throws {
+        try db.run("INSERT OR REPLACE INTO name_styles(kind, pattern) VALUES(?,?)", [.text(kind), .text(pattern)])
+    }
+    /// Your renames of files that have no recipe, newest last. Only the latest few are kept.
+    public func addNameExample(excerpt: String, name: String) throws {
+        try db.run("INSERT INTO name_examples(excerpt, name) VALUES(?,?)", [.text(excerpt), .text(name)])
+        try db.run("DELETE FROM name_examples WHERE id NOT IN (SELECT id FROM name_examples ORDER BY id DESC LIMIT 5)")
+    }
+    public func nameExamples(limit: Int = 3) -> [(excerpt: String, name: String)] {
+        ((try? db.query("SELECT excerpt, name FROM (SELECT * FROM name_examples ORDER BY id DESC LIMIT ?) ORDER BY id", [.int(Int64(limit))])) ?? [])
+            .compactMap { r in r["excerpt"].string.flatMap { e in r["name"].string.map { (e, $0) } } }
+    }
+    /// Files named by a recipe of `kind`, with the values they were built from.
+    public func recipeNamed(kind: String) throws -> [(id: Int64, values: String)] {
+        try db.query("SELECT id, name_values v FROM files WHERE name_source='recipe' AND name_values LIKE ?", [.text("%\"_kind\":\"\(kind)\"%")])
+            .compactMap { r in r["id"].int.flatMap { id in r["v"].string.map { (id, $0) } } }
+    }
+
+    /// Gives one proposed move a new file name (same folder, same extension).
+    public func renamePlanOp(opID: Int64, to raw: String) throws {
+        let stem = PathSafety.sanitizeComponent(raw)
+        guard !stem.isEmpty, !stem.hasPrefix("."), let r = try db.query("SELECT plan_id, dst FROM plan_ops WHERE id=?", [.int(opID)]).first,
+              let planID = r["plan_id"].int, let dst = r["dst"].string else { return }
+        let ext = (dst as NSString).pathExtension
+        let fresh = try freeDestination(planID: planID, folder: (dst as NSString).deletingLastPathComponent,
+                                        name: ext.isEmpty ? stem : stem + "." + ext, ignoringOp: opID)
+        try db.run("UPDATE plan_ops SET dst=? WHERE id=?", [.text(fresh), .int(opID)])
+    }
+    /// Moves of `fileIDs` in a proposed plan that rename their file take the file's current suggested name.
+    /// Moves that keep the old name are left alone (renaming was off for them).
+    @discardableResult
+    public func refreshPlanNames(planID: Int64, fileIDs: Set<Int64>) throws -> Int {
+        var n = 0
+        for r in try db.query("SELECT id, file_id, src, dst FROM plan_ops WHERE plan_id=? AND status='proposed'", [.int(planID)]) {
+            guard let id = r["id"].int, let f = r["file_id"].int, fileIDs.contains(f), let src = r["src"].string, let dst = r["dst"].string,
+                  let name = try file(f)?.suggestedName else { continue }
+            let stem = { (p: String) in ((p as NSString).lastPathComponent as NSString).deletingPathExtension }
+            guard stem(src) != stem(dst), stem(dst).range(of: "^" + NSRegularExpression.escapedPattern(for: name) + "( \\d+)?$", options: .regularExpression) == nil else { continue }
+            try renamePlanOp(opID: id, to: name); n += 1
+        }
+        return n
+    }
+    /// Forgets the suggested names made one way, so they are made again. Returns how many.
+    @discardableResult
+    public func clearSuggestedNames(source: String) throws -> Int {
+        let n = Int(try db.query("SELECT COUNT(*) c FROM files WHERE name_source=?", [.text(source)]).first?["c"].int ?? 0)
+        try db.run("UPDATE files SET suggested_name=NULL, name_source=NULL WHERE name_source=?", [.text(source)])
+        return n
+    }
+    /// The start of a file's stored text, for prompts and previews.
+    public func excerpt(fileID: Int64, maxChars: Int) throws -> String {
+        var out = ""
+        for r in try db.query("SELECT text FROM chunks WHERE file_id=? ORDER BY idx", [.int(fileID)]) {
+            out += (out.isEmpty ? "" : "\n") + (r["text"].string ?? "")
+            if out.count >= maxChars { break }
+        }
+        return String(out.prefix(maxChars))
+    }
+    public func deepCount() throws -> Int {
+        Int(try db.query("SELECT COUNT(*) c FROM files WHERE missing=0 AND deep=1").first?["c"].int ?? 0)
+    }
+
+    public func setSkippedFolders(rootID: Int64, _ paths: [String]) {
+        let data = (try? JSONSerialization.data(withJSONObject: Array(paths.prefix(500)))) ?? Data("[]".utf8)
+        setSetting("skipped.\(rootID)", String(data: data, encoding: .utf8) ?? "[]")
+    }
+    public func skippedFolders(rootID: Int64? = nil) -> [String] {
+        let ids = rootID.map { [$0] } ?? ((try? roots().map { $0.id }) ?? [])
+        return ids.flatMap { id -> [String] in
+            guard let d = setting("skipped.\(id)")?.data(using: .utf8) else { return [] }
+            return (try? JSONSerialization.jsonObject(with: d) as? [String]) ?? []
+        }
+    }
+
+    public func setFailed(fileID: Int64, error: String) throws {
+        try db.run("UPDATE files SET status='failed', error=? WHERE id=?", [.text(error), .int(fileID)])
+    }
+
+    /// Pictures that were read before a vision model was available.
+    public func undescribedImages() throws -> [Int64] {
+        try files().filter { !$0.missing && $0.status == .indexed && $0.extractMethod != "vision" && TextExtractor.isImage(path: $0.path, uti: $0.uti) }
+            .filter { (try? excerpt(fileID: $0.id, maxChars: 400))?.count ?? 0 < 200 || $0.extractMethod == "metadata" }.map { $0.id }
+    }
+
+    /// Queues every file that is still on disk to be read again. Nothing on disk is touched.
+    @discardableResult
+    public func markAllPending() throws -> Int {
+        try db.run("UPDATE files SET status='pending', error=NULL WHERE missing=0")
+        return db.changes
+    }
+
+    /// The description the vision model wrote for a photo, if the file is byte-for-byte the one
+    /// that was described. Lets a re-read reuse it instead of looking at the photo again.
+    public func storedPhotoDescription(fileID: Int64, hash: String) -> String? {
+        let s = (try? db.query("SELECT summary FROM files WHERE id=? AND extract_method='vision' AND doc_type='Photo' AND content_hash=?",
+                               [.int(fileID), .text(hash)]).first?["summary"].string) ?? nil
+        return (s?.isEmpty ?? true) ? nil : s
+    }
+
+    public func requeue(fileID: Int64) throws {
+        try db.run("UPDATE files SET status='pending', error=NULL WHERE id=?", [.int(fileID)])
+    }
+
+    static func normalizeEntity(_ s: String) -> String {
+        s.lowercased().folding(options: .diacriticInsensitive, locale: nil)
+            .components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty }.joined(separator: " ")
+    }
+
+    func pruneOrphans() throws {
+        try db.run("DELETE FROM entities WHERE id NOT IN (SELECT entity_id FROM file_entities)")
+    }
+
+    // MARK: Vectors
+
+    public func fileVectors() throws -> [(id: Int64, vector: [Float])] {
+        try db.query("SELECT id, vector FROM files WHERE status='indexed' AND missing=0 AND vector IS NOT NULL ORDER BY id")
+            .compactMap { r in r["vector"].data.map { (r["id"].int!, VectorMath.decode($0)) } }
+    }
+    /// Grouping vectors made with the given model (and format). Files read since have none yet.
+    public func clusterVectors(tag: String) throws -> [Int64: [Float]] {
+        var m: [Int64: [Float]] = [:]
+        for r in try db.query("""
+            SELECT v.file_id, v.vector FROM cluster_vectors v JOIN files f ON f.id=v.file_id
+            WHERE v.tag=? AND f.status='indexed' AND f.missing=0
+            """, [.text(tag)]) {
+            if let id = r["file_id"].int, let d = r["vector"].data { m[id] = VectorMath.decode(d) }
+        }
+        return m
+    }
+    public func filesWithoutClusterVector(tag: String) throws -> [FileRecord] {
+        let have = Set(try db.query("SELECT file_id FROM cluster_vectors WHERE tag=?", [.text(tag)]).compactMap { $0["file_id"].int })
+        return try files().filter { $0.status == .indexed && !$0.missing && !have.contains($0.id) }
+    }
+    public func saveClusterVector(fileID: Int64, tag: String, vector: [Float]) throws {
+        try db.run("INSERT OR REPLACE INTO cluster_vectors(file_id, tag, vector) VALUES(?,?,?)",
+                   [.int(fileID), .text(tag), .blob(VectorMath.encode(vector))])
+    }
+    public func chunkVectors() throws -> [(chunkID: Int64, fileID: Int64, vector: [Float])] {
+        try db.query("""
+            SELECT c.id, c.file_id, c.vector FROM chunks c JOIN files f ON f.id=c.file_id
+            WHERE f.missing=0 AND f.status='indexed' ORDER BY c.id
+            """).compactMap { r in r["vector"].data.map { (r["id"].int!, r["file_id"].int!, VectorMath.decode($0)) } }
+    }
+    public func chunks() throws -> [(chunkID: Int64, fileID: Int64, text: String, vector: [Float])] {
+        try db.query("""
+            SELECT c.id, c.file_id, c.text, c.vector FROM chunks c JOIN files f ON f.id=c.file_id
+            WHERE f.missing=0 AND f.status='indexed' ORDER BY c.id
+            """).compactMap { r in r["vector"].data.map { (r["id"].int!, r["file_id"].int!, r["text"].string ?? "", VectorMath.decode($0)) } }
+    }
+    /// Changes whenever the set of searchable passages changes, so an in-memory copy knows when to reload.
+    public func passageKey() -> String {
+        let r = try? db.query("""
+            SELECT (SELECT count(*) FROM chunks) n, (SELECT ifnull(max(id), 0) FROM chunks) m,
+                   (SELECT count(*) FROM files WHERE status='indexed' AND missing=0) f
+            """).first
+        return "\(r?["n"].int ?? 0)-\(r?["m"].int ?? 0)-\(r?["f"].int ?? 0)"
+    }
+    /// Passages of indexed files with their vectors as stored, for building the in-memory search index.
+    public func passageRows() throws -> [(chunkID: Int64, fileID: Int64, text: String, vector: Data)] {
+        try db.query("""
+            SELECT c.id, c.file_id, c.text, c.vector FROM chunks c JOIN files f ON f.id=c.file_id
+            WHERE f.missing=0 AND f.status='indexed' ORDER BY c.id
+            """).compactMap { r in r["vector"].data.map { (r["id"].int!, r["file_id"].int!, r["text"].string ?? "", $0) } }
+    }
+    /// Passages that contain a word or phrase, from the full-text index. Matching is by whole words
+    /// with English stemming ("invoices" finds "invoice"), not by substring.
+    public func chunkIDs(containing term: String) -> Set<Int64> {
+        let phrase = "\"" + term.replacingOccurrences(of: "\"", with: "") + "\""
+        let rows = (try? db.query("SELECT rowid FROM chunks_fts WHERE chunks_fts MATCH ?", [.text(phrase)])) ?? []
+        return Set(rows.compactMap { $0["rowid"].int })
+    }
+    // MARK: Full text (for exact words and pages)
+
+    /// Saves the whole readable text of a file, page by page, as read now. Needs no model, so it can
+    /// happen while models download; indexing later reuses it instead of reading (or OCR-ing) again.
+    public func savePages(fileID: Int64, pages: [String], method: String, mtime: Double) throws {
+        let numbered = method == "pdf" || pages.count > 1
+        try db.transaction {
+            try db.run("DELETE FROM pages WHERE file_id=?", [.int(fileID)])
+            for (i, t) in pages.enumerated() where !t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                try db.run("INSERT INTO pages(file_id, page, text) VALUES(?,?,?)", [.int(fileID), .int(numbered ? Int64(i + 1) : 0), .text(t)])
+            }
+            try db.run("UPDATE files SET read_mtime=?, read_method=? WHERE id=?", [.double(mtime), .text(method), .int(fileID)])
+        }
+    }
+
+    /// Each file's content fingerprint, for spotting exact copies.
+    public func contentHashes(fileIDs: [Int64]) -> [Int64: String] {
+        guard !fileIDs.isEmpty else { return [:] }
+        let list = fileIDs.map(String.init).joined(separator: ",")
+        let rows = (try? db.query("SELECT id, content_hash FROM files WHERE id IN (\(list))")) ?? []
+        var out: [Int64: String] = [:]
+        for r in rows { if let id = r["id"].int, let h = r["content_hash"].string { out[id] = h } }
+        return out
+    }
+    /// A file's saved text, page by page (page 0 when the file has no pages), whatever its age.
+    public func pageTexts(fileID: Int64) -> [(page: Int, text: String)] {
+        ((try? db.query("SELECT page, text FROM pages WHERE file_id=? ORDER BY page", [.int(fileID)])) ?? [])
+            .map { (Int($0["page"].int ?? 0), $0["text"].string ?? "") }
+    }
+    /// Passages of the given files with their vectors.
+    public func chunks(fileIDs: [Int64]) throws -> [(chunkID: Int64, fileID: Int64, text: String, vector: [Float])] {
+        guard !fileIDs.isEmpty else { return [] }
+        let list = fileIDs.map(String.init).joined(separator: ",")
+        return try db.query("SELECT id, file_id, text, vector FROM chunks WHERE file_id IN (\(list)) ORDER BY id")
+            .compactMap { r in r["vector"].data.map { (r["id"].int!, r["file_id"].int!, r["text"].string ?? "", VectorMath.decode($0)) } }
+    }
+
+    /// The saved text of a file, if it was read since it last changed.
+    public func readText(fileID: Int64, mtime: Double) -> ExtractedText? {
+        guard let r = try? db.query("SELECT read_mtime, read_method FROM files WHERE id=?", [.int(fileID)]).first,
+              let m = r["read_mtime"].double, m == mtime, let method = r["read_method"].string else { return nil }
+        if method == "metadata" { return ExtractedText(text: "", method: method) }
+        let rows = (try? db.query("SELECT page, text FROM pages WHERE file_id=? ORDER BY page", [.int(fileID)])) ?? []
+        guard !rows.isEmpty else { return nil }
+        var pages: [String]
+        if rows.allSatisfy({ ($0["page"].int ?? 0) == 0 }) {
+            pages = rows.compactMap { $0["text"].string }
+        } else {
+            let last = Int(rows.compactMap { $0["page"].int }.max() ?? 1)
+            pages = Array(repeating: "", count: max(last, 1))
+            for r in rows { if let n = r["page"].int, n >= 1 { pages[Int(n) - 1] = r["text"].string ?? "" } }
+        }
+        let text = pages.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+        return ExtractedText(text: String(text.prefix(TextExtractor.maxChars)), method: method, pages: pages)
+    }
+
+    /// Files whose text has not been read since they last changed, files still waiting to be indexed first.
+    public func unreadFiles() throws -> [FileRecord] {
+        try db.query("""
+            SELECT * FROM files WHERE missing=0 AND (read_mtime IS NULL OR read_mtime<>mtime)
+              AND (status<>'indexed' OR extract_method IN ('pdf', 'document', 'text'))
+            ORDER BY status='indexed', id
+            """).map(FileRecord.init(row:))
+    }
+
+    static func ftsPhrase(_ term: String) -> String { "\"" + term.replacingOccurrences(of: "\"", with: "") + "\"" }
+
+    /// Files whose text contains a word or phrase (whole words, English stemming; "INV-2043" also finds "INV 2043").
+    /// Covers saved full text and the passages of photos (their descriptions and labels).
+    public func fileIDs(textContaining term: String) -> Set<Int64> {
+        let q = Store.ftsPhrase(term)
+        let a = (try? db.query("""
+            SELECT DISTINCT p.file_id f FROM pages_fts JOIN pages p ON p.id=pages_fts.rowid
+            JOIN files x ON x.id=p.file_id WHERE pages_fts MATCH ? AND x.missing=0
+            """, [.text(q)])) ?? []
+        let b = (try? db.query("""
+            SELECT DISTINCT c.file_id f FROM chunks_fts JOIN chunks c ON c.id=chunks_fts.rowid
+            JOIN files x ON x.id=c.file_id WHERE chunks_fts MATCH ? AND x.missing=0
+            """, [.text(q)])) ?? []
+        return Set((a + b).compactMap { $0["f"].int })
+    }
+
+    /// For each file matching any of the terms: its best-matching page (0 when the file has no pages)
+    /// and a short excerpt around the words.
+    public func bestPages(any terms: [String], limit: Int = 400) -> [Int64: (page: Int, snippet: String)] {
+        guard !terms.isEmpty else { return [:] }
+        let q = terms.map(Store.ftsPhrase).joined(separator: " OR ")
+        let rows = (try? db.query("""
+            SELECT p.file_id f, p.page pg, snippet(pages_fts, 0, '', '', '…', 20) s
+            FROM pages_fts JOIN pages p ON p.id=pages_fts.rowid JOIN files x ON x.id=p.file_id
+            WHERE pages_fts MATCH ? AND x.missing=0 ORDER BY bm25(pages_fts) LIMIT ?
+            """, [.text(q), .int(Int64(limit))])) ?? []
+        var out: [Int64: (page: Int, snippet: String)] = [:]
+        for r in rows {
+            guard let f = r["f"].int, out[f] == nil else { continue }
+            out[f] = (Int(r["pg"].int ?? 0), (r["s"].string ?? "").replacingOccurrences(of: "\n", with: " "))
+        }
+        return out
+    }
+
+    /// Files whose name contains a term, ignoring case and treating _ - . as spaces.
+    public func fileIDs(nameContaining term: String) -> Set<Int64> {
+        let norm = term.lowercased().replacingOccurrences(of: "[_\\-.]+", with: " ", options: .regularExpression)
+            .replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "%", with: "\\%")
+        guard norm.trimmingCharacters(in: .whitespaces).count >= 2 else { return [] }
+        let rows = (try? db.query("""
+            SELECT id FROM files WHERE missing=0
+              AND replace(replace(replace(lower(name), '_', ' '), '-', ' '), '.', ' ') LIKE ? ESCAPE '\\'
+            """, [.text("%" + norm + "%")])) ?? []
+        return Set(rows.compactMap { $0["id"].int })
+    }
+
+    /// The page of a file whose text contains a passage, so a match found by meaning can open at its page.
+    public func page(fileID: Int64, containing passage: String) -> Int? {
+        let line = passage.split(separator: "\n").first.map(String.init) ?? passage
+        let probe = String(line.trimmingCharacters(in: .whitespaces).prefix(40))
+        guard probe.count >= 12 else { return nil }
+        return (try? db.query("SELECT page FROM pages WHERE file_id=? AND page>0 AND instr(text, ?)>0 ORDER BY page LIMIT 1",
+                              [.int(fileID), .text(probe)]).first?["page"].int).map { Int($0) }
+    }
+
+    /// How many files have searchable text, to weigh how rare a word is.
+    public func searchableFileCount() -> Int {
+        Int((try? db.query("SELECT count(DISTINCT file_id) n FROM pages").first?["n"].int ?? 0) ?? 0)
+    }
+
+    public func chunkText(_ id: Int64) throws -> String {
+        try db.query("SELECT text FROM chunks WHERE id=?", [.int(id)]).first?["text"].string ?? ""
+    }
+
+    // MARK: Entities
+
+    public func entities(fileID: Int64) throws -> [Entity] {
+        try db.query("""
+            SELECT e.id, e.name, e.type FROM entities e JOIN file_entities fe ON fe.entity_id=e.id
+            WHERE fe.file_id=? ORDER BY e.name COLLATE NOCASE
+            """, [.int(fileID)]).map { Entity(id: $0["id"].int!, name: $0["name"].string!, type: $0["type"].string ?? "") }
+    }
+    /// entity id -> ids of live files mentioning it.
+    public func entityIndex() throws -> [Int64: [Int64]] {
+        var m: [Int64: [Int64]] = [:]
+        for r in try db.query("""
+            SELECT fe.entity_id e, fe.file_id f FROM file_entities fe JOIN files x ON x.id=fe.file_id
+            WHERE x.missing=0 AND x.status='indexed'
+            """) { m[r["e"].int!, default: []].append(r["f"].int!) }
+        return m
+    }
+    /// "fileID|label" for files Sheaf graded as not fitting a collection (kept on record, not shown), so the
+    /// Graph does not suggest moving them straight back in.
+    public func leftOutOfCollections() -> Set<String> {
+        let rows = (try? db.query("SELECT cm.file_id f, c.label l FROM cluster_members cm JOIN clusters c ON c.id=cm.cluster_id WHERE cm.tier=2")) ?? []
+        return Set(rows.compactMap { r in r["f"].int.map { "\($0)|\(r["l"].string ?? "")" } })
+    }
+
+    /// How much text Sheaf read from each file (all passages together), in characters.
+    public func textLengths() throws -> [Int64: Int] {
+        var m: [Int64: Int] = [:]
+        for r in try db.query("SELECT file_id f, sum(length(text)) n FROM chunks GROUP BY file_id") { m[r["f"].int!] = Int(r["n"].int ?? 0) }
+        return m
+    }
+    public func entityTypes() throws -> [Int64: String] {
+        var m: [Int64: String] = [:]
+        for r in try db.query("SELECT id, type FROM entities") { m[r["id"].int!] = r["type"].string ?? "" }
+        return m
+    }
+    public func entityNames() throws -> [Int64: String] {
+        var m: [Int64: String] = [:]
+        for r in try db.query("SELECT id, name FROM entities") { m[r["id"].int!] = r["name"].string! }
+        return m
+    }
+    /// Names whose text contains one of the given words, with how many live files mention each.
+    public func entities(matching words: [String], limit: Int = 12) throws -> [(entity: Entity, fileCount: Int)] {
+        let ws = words.map(Store.normalizeEntity).filter { $0.count >= 3 }
+        guard !ws.isEmpty else { return [] }
+        let clause = ws.map { _ in "e.norm LIKE ?" }.joined(separator: " OR ")
+        return try db.query("""
+            SELECT e.id, e.name, e.type, COUNT(*) c FROM entities e JOIN file_entities fe ON fe.entity_id=e.id
+            JOIN files f ON f.id=fe.file_id WHERE f.missing=0 AND e.type IN ('person','place','organisation')
+            AND (\(clause)) GROUP BY e.id ORDER BY c DESC, e.name LIMIT ?
+            """, ws.map { .text("%\($0)%") } + [.int(Int64(limit))]).map {
+            (Entity(id: $0["id"].int!, name: $0["name"].string!, type: $0["type"].string ?? ""), Int($0["c"].int!))
+        }
+    }
+    public func fileIDs(entityID: Int64) throws -> [Int64] {
+        try db.query("""
+            SELECT fe.file_id f FROM file_entities fe JOIN files x ON x.id=fe.file_id
+            WHERE fe.entity_id=? AND x.missing=0 ORDER BY x.name COLLATE NOCASE
+            """, [.int(entityID)]).map { $0["f"].int! }
+    }
+    public func entity(_ id: Int64) throws -> Entity? {
+        try db.query("SELECT id, name, type FROM entities WHERE id=?", [.int(id)]).first.map {
+            Entity(id: $0["id"].int!, name: $0["name"].string!, type: $0["type"].string ?? "")
+        }
+    }
+    public func topEntities(limit: Int = 50) throws -> [(entity: Entity, fileCount: Int)] {
+        try db.query("""
+            SELECT e.id, e.name, e.type, COUNT(*) c FROM entities e JOIN file_entities fe ON fe.entity_id=e.id
+            JOIN files f ON f.id=fe.file_id WHERE f.missing=0 GROUP BY e.id ORDER BY c DESC, e.name LIMIT ?
+            """, [.int(Int64(limit))]).map {
+            (Entity(id: $0["id"].int!, name: $0["name"].string!, type: $0["type"].string ?? ""), Int($0["c"].int!))
+        }
+    }
+
+    // MARK: Relationships
+
+    public func deleteRelationships(fileID: Int64) throws {
+        try db.run("DELETE FROM relationships WHERE a=? OR b=?", [.int(fileID), .int(fileID)])
+    }
+    public func upsertRelationship(_ x: Int64, _ y: Int64, kind: String, weight: Double, explanation: String) throws {
+        let (a, b) = x < y ? (x, y) : (y, x)
+        try db.run("""
+            INSERT INTO relationships(a,b,kind,weight,explanation) VALUES(?,?,?,?,?)
+            ON CONFLICT(a,b,kind) DO UPDATE SET weight=excluded.weight, explanation=excluded.explanation
+            """, [.int(a), .int(b), .text(kind), .double(weight), .text(explanation)])
+    }
+    private func rel(_ r: Row) -> Relationship {
+        Relationship(id: r["id"].int!, a: r["a"].int!, b: r["b"].int!, kind: r["kind"].string ?? "",
+                     weight: r["weight"].double ?? 0, explanation: r["explanation"].string ?? "")
+    }
+    public func relationships(fileID: Int64) throws -> [Relationship] {
+        try db.query("SELECT * FROM relationships WHERE a=? OR b=? ORDER BY weight DESC", [.int(fileID), .int(fileID)]).map(rel)
+    }
+    public func allRelationships() throws -> [Relationship] {
+        try db.query("SELECT * FROM relationships ORDER BY id").map(rel)
+    }
+    public func setExplanation(relationshipID: Int64, _ text: String) throws {
+        try db.run("UPDATE relationships SET explanation=? WHERE id=?", [.text(text), .int(relationshipID)])
+    }
+
+    // MARK: Clusters
+
+    public func clusters() throws -> [Cluster] {
+        var members: [Int64: [Int64]] = [:], weak: [Int64: Set<Int64>] = [:]
+        // Very weak members (tier 2) are kept on record but not shown.
+        for r in try db.query("""
+            SELECT cm.cluster_id c, cm.file_id f, cm.tier t FROM cluster_members cm JOIN files x ON x.id=cm.file_id
+            WHERE x.missing=0 AND cm.tier < 2 ORDER BY cm.tier, cm.score DESC
+            """) {
+            members[r["c"].int!, default: []].append(r["f"].int!)
+            if r["t"].int == 1 { weak[r["c"].int!, default: []].insert(r["f"].int!) }
+        }
+        return try db.query("SELECT * FROM clusters ORDER BY label COLLATE NOCASE").map {
+            var c = Cluster(id: $0["id"].int!, label: $0["label"].string ?? "", description: $0["description"].string ?? "",
+                            rationale: $0["rationale"].string ?? "", memberIDs: members[$0["id"].int!] ?? [])
+            c.weakIDs = weak[c.id] ?? []
+            return c
+        }.filter { !$0.memberIDs.isEmpty }
+    }
+    public func replaceClusters(_ items: [(label: String, description: String, rationale: String, members: [(Int64, Double)])],
+                                tiers: [Int64: Int] = [:]) throws {
+        try db.transaction {
+            try db.run("DELETE FROM clusters")
+            for c in items {
+                let id = try db.run("INSERT INTO clusters(label, description, rationale, created_at) VALUES(?,?,?,?)",
+                                    [.text(c.label), .text(c.description), .text(c.rationale), .double(Store.now)])
+                for (f, s) in c.members {
+                    try db.run("INSERT OR REPLACE INTO cluster_members(cluster_id, file_id, score, tier) VALUES(?,?,?,?)",
+                               [.int(id), .int(f), .double(s), .int(Int64(tiers[f] ?? 0))])
+                }
+            }
+        }
+    }
+    // MARK: Manual grouping
+    //
+    // When the user moves a file, the choice is recorded as a "pin" (file -> group name,
+    // or an empty name for "keep on its own"). Pins outlive regrouping: automatic grouping
+    // never moves a pinned file.
+
+    public func pins() throws -> [Int64: String] {
+        var m: [Int64: String] = [:]
+        for r in try db.query("SELECT file_id, label FROM pins") { m[r["file_id"].int!] = r["label"].string ?? "" }
+        return m
+    }
+    private func dropEmptyClusters() throws {
+        try db.run("DELETE FROM clusters WHERE id NOT IN (SELECT cluster_id FROM cluster_members)")
+    }
+    static let groupTables = ["clusters", "cluster_members", "pins"]
+
+    /// Saves the groups as they are now, so a change to them can be undone. Keeps the last 20.
+    public func takeGroupSnapshot() throws -> Int64 {
+        for t in Store.groupTables {
+            try db.exec("CREATE TABLE IF NOT EXISTS snap_\(t) AS SELECT 0 AS snap, * FROM \(t) WHERE 0")
+            // A table that gained columns since the snapshot table was made: start it again.
+            let live = try db.query("PRAGMA table_info(\(t))").count
+            let saved = try db.query("PRAGMA table_info(snap_\(t))").count
+            if saved != live + 1 {
+                try db.exec("DROP TABLE snap_\(t)")
+                try db.exec("CREATE TABLE snap_\(t) AS SELECT 0 AS snap, * FROM \(t) WHERE 0")
+            }
+        }
+        let n = (try db.query("SELECT ifnull(max(snap), 0) + 1 n FROM snap_clusters").first?["n"].int) ?? 1
+        try db.transaction {
+            for t in Store.groupTables {
+                try db.run("INSERT INTO snap_\(t) SELECT ?, * FROM \(t)", [.int(n)])
+                try db.run("DELETE FROM snap_\(t) WHERE snap <= ?", [.int(n - 20)])
+            }
+        }
+        return n
+    }
+
+    /// Puts the groups back exactly as they were in a snapshot. Files on disk are not touched.
+    public func restoreGroupSnapshot(_ n: Int64) throws {
+        try db.transaction {
+            try db.run("DELETE FROM cluster_members")
+            try db.run("DELETE FROM clusters")
+            try db.run("DELETE FROM pins")
+            for t in Store.groupTables {
+                let cols = try db.query("PRAGMA table_info(\(t))").compactMap { $0["name"].string }.joined(separator: ", ")
+                try db.run("INSERT INTO \(t)(\(cols)) SELECT \(cols) FROM snap_\(t) WHERE snap=?", [.int(n)])
+            }
+        }
+    }
+
+    /// Every file in a group, including any that are missing for now (in the Trash, on an unplugged drive).
+    public func allMemberIDs(cluster id: Int64) throws -> [Int64] {
+        try db.query("SELECT file_id FROM cluster_members WHERE cluster_id=?", [.int(id)]).compactMap { $0["file_id"].int }
+    }
+
+    /// Moves every file of one group into another, which can be renamed at the same time.
+    /// The emptied group goes away; the files stay where they are on disk.
+    public func mergeCluster(_ source: Int64, into target: Int64, name: String? = nil) throws {
+        guard source != target else { return }
+        try move(fileIDs: try allMemberIDs(cluster: source), toCluster: target)
+        if let name, !name.trimmingCharacters(in: .whitespaces).isEmpty { try renameCluster(target, to: name) }
+    }
+
+    public func move(fileIDs: [Int64], toCluster id: Int64) throws {
+        try db.transaction {
+            guard let label = try db.query("SELECT label FROM clusters WHERE id=?", [.int(id)]).first?["label"].string else { return }
+            for f in fileIDs {
+                try db.run("DELETE FROM cluster_members WHERE file_id=?", [.int(f)])
+                try db.run("INSERT INTO cluster_members(cluster_id, file_id, score) VALUES(?,?,0)", [.int(id), .int(f)])
+                try db.run("INSERT INTO pins(file_id, label) VALUES(?,?) ON CONFLICT(file_id) DO UPDATE SET label=excluded.label", [.int(f), .text(label)])
+            }
+            try dropEmptyClusters()
+        }
+    }
+    public func removeFromGroups(fileIDs: [Int64]) throws {
+        try db.transaction {
+            for f in fileIDs {
+                try db.run("DELETE FROM cluster_members WHERE file_id=?", [.int(f)])
+                try db.run("INSERT INTO pins(file_id, label) VALUES(?, '') ON CONFLICT(file_id) DO UPDATE SET label=''", [.int(f)])
+            }
+            try dropEmptyClusters()
+        }
+    }
+    @discardableResult
+    public func createGroup(label raw: String, fileIDs: [Int64]) throws -> Int64 {
+        let base = PathSafety.sanitizeComponent(raw).isEmpty ? "New group" : PathSafety.sanitizeComponent(raw)
+        let taken = Set(try db.query("SELECT label FROM clusters").compactMap { $0["label"].string?.lowercased() })
+        var label = base, n = 2
+        while taken.contains(label.lowercased()) { label = "\(base) \(n)"; n += 1 }
+        let id = try db.run("INSERT INTO clusters(label, description, rationale, created_at) VALUES(?, '', 'You created this group.', ?)",
+                            [.text(label), .double(Store.now)])
+        try move(fileIDs: fileIDs, toCluster: id)
+        return id
+    }
+    /// Replaces a group's one-line description and its reason, e.g. after the user merges groups.
+    public func setClusterNote(_ id: Int64, description: String, rationale: String) throws {
+        try db.run("UPDATE clusters SET description=?, rationale=? WHERE id=?", [.text(description), .text(rationale), .int(id)])
+    }
+    /// Remembered so regrouping never replaces a name the user chose.
+    func rememberUserLabel(_ label: String) {
+        var mine = Set((setting("userLabels") ?? "").split(separator: "\n").map(String.init))
+        mine.insert(label.lowercased())
+        setSetting("userLabels", mine.sorted().joined(separator: "\n"))
+    }
+
+    public func renameCluster(_ id: Int64, to raw: String) throws {
+        let label = PathSafety.sanitizeComponent(raw)
+        guard !label.isEmpty, let old = try db.query("SELECT label FROM clusters WHERE id=?", [.int(id)]).first?["label"].string else { return }
+        try db.transaction {
+            try db.run("UPDATE clusters SET label=? WHERE id=?", [.text(label), .int(id)])
+            try db.run("UPDATE pins SET label=? WHERE label=?", [.text(label), .text(old)])
+        }
+        rememberUserLabel(label)
+    }
+    /// Hands files back to automatic grouping.
+    public func unpin(fileIDs: [Int64]) throws {
+        for f in fileIDs { try db.run("DELETE FROM pins WHERE file_id=?", [.int(f)]) }
+    }
+
+    public func nameCluster(_ id: Int64, label: String, description: String, rationale: String) throws {
+        try db.run("UPDATE clusters SET label=?, description=?, rationale=? WHERE id=?",
+                   [.text(label), .text(description), .text(rationale), .int(id)])
+    }
+    public func cluster(forFile id: Int64) throws -> Cluster? {
+        try clusters().first { $0.memberIDs.contains(id) }
+    }
+
+    // MARK: Plans
+
+    /// Saves the short on-row reason for each file of a plan, by file id.
+    public func setBriefs(planID: Int64, _ briefs: [Int64: String]) throws {
+        try db.transaction {
+            for (file, text) in briefs where !text.isEmpty {
+                try db.run("UPDATE plan_ops SET brief=? WHERE plan_id=? AND file_id=?", [.text(text), .int(planID), .int(file)])
+            }
+        }
+    }
+
+    public func createPlan(rootID: Int64, ops: [(fileID: Int64, src: String, dst: String, reason: String)]) throws -> Int64 {
+        try db.transaction {
+            try db.run("UPDATE plans SET status='discarded' WHERE root_id=? AND status='proposed'", [.int(rootID)])
+            let pid = try db.run("INSERT INTO plans(root_id, created_at, status) VALUES(?,?, 'proposed')", [.int(rootID), .double(Store.now)])
+            for o in ops {
+                try db.run("INSERT INTO plan_ops(plan_id, file_id, src, dst, reason) VALUES(?,?,?,?,?)",
+                           [.int(pid), .int(o.fileID), .text(o.src), .text(o.dst), .text(o.reason)])
+            }
+            return pid
+        }
+    }
+    public func setPlanFolders(_ planID: Int64, _ folders: [PlanFolder]) throws {
+        try db.run("DELETE FROM plan_folders WHERE plan_id=?", [.int(planID)])
+        for f in folders {
+            try db.run("INSERT OR REPLACE INTO plan_folders(plan_id, folder, note, existing, group_label) VALUES(?,?,?,?,?)",
+                       [.int(planID), .text(f.folder), .text(f.note), .int(f.existing ? 1 : 0), .text(f.groupLabel)])
+        }
+    }
+    public func planFolders(_ planID: Int64) throws -> [PlanFolder] {
+        try db.query("SELECT * FROM plan_folders WHERE plan_id=? ORDER BY folder COLLATE NOCASE", [.int(planID)]).map {
+            PlanFolder(folder: $0["folder"].string ?? "", note: $0["note"].string ?? "", existing: ($0["existing"].int ?? 0) != 0,
+                       groupLabel: $0["group_label"].string ?? "")
+        }
+    }
+
+    /// A free destination path in `folder` for a file called `name`, given what the plan already claims.
+    func freeDestination(planID: Int64, folder: String, name: String, ignoringOp: Int64) throws -> String {
+        let taken = Set(try db.query("SELECT dst FROM plan_ops WHERE plan_id=? AND id<>?", [.int(planID), .int(ignoringOp)])
+            .compactMap { $0["dst"].string?.lowercased() })
+        let stem = (name as NSString).deletingPathExtension, ext = (name as NSString).pathExtension
+        var n = 1
+        while true {
+            let file = (n == 1 ? stem : "\(stem) \(n)") + (ext.isEmpty ? "" : "." + ext)
+            let path = folder + "/" + file
+            if !taken.contains(path.lowercased()) && !FileManager.default.fileExists(atPath: path) { return path }
+            n += 1
+        }
+    }
+
+    /// Renames a destination folder of a proposed plan. If the folder stands for a group,
+    /// the group takes the new name too, so plan and groups stay in step.
+    public func renamePlanFolder(planID: Int64, folder: String, to raw: String) throws {
+        let name = PathSafety.sanitizeComponent(raw)
+        guard !name.isEmpty, !name.hasPrefix(".") else { return }
+        let newFolder = (folder as NSString).deletingLastPathComponent + "/" + name
+        guard newFolder != folder else { return }
+        var renamedLabel: String?
+        try db.transaction {
+            for r in try db.query("SELECT id, dst FROM plan_ops WHERE plan_id=? AND status='proposed'", [.int(planID)]) {
+                guard let dst = r["dst"].string, (dst as NSString).deletingLastPathComponent == folder else { continue }
+                let fresh = try freeDestination(planID: planID, folder: newFolder, name: (dst as NSString).lastPathComponent, ignoringOp: r["id"].int!)
+                try db.run("UPDATE plan_ops SET dst=? WHERE id=?", [.text(fresh), r["id"]])
+            }
+            let old = try planFolders(planID).first { $0.folder == folder }
+            try db.run("DELETE FROM plan_folders WHERE plan_id=? AND folder=?", [.int(planID), .text(folder)])
+            var isDir: ObjCBool = false
+            let exists = FileManager.default.fileExists(atPath: newFolder, isDirectory: &isDir) && isDir.boolValue
+            var label = old?.groupLabel ?? ""
+            if !label.isEmpty, let cid = try db.query("SELECT id FROM clusters WHERE label=?", [.text(label)]).first?["id"].int {
+                try db.run("UPDATE clusters SET label=? WHERE id=?", [.text(name), .int(cid)])
+                try db.run("UPDATE pins SET label=? WHERE label=?", [.text(name), .text(label)])
+                label = name
+                renamedLabel = name
+            }
+            try db.run("INSERT OR REPLACE INTO plan_folders(plan_id, folder, note, existing, group_label) VALUES(?,?,?,?,?)",
+                       [.int(planID), .text(newFolder), .text(old?.note ?? ""), .int(exists ? 1 : 0), .text(label)])
+        }
+        if let n = renamedLabel { rememberUserLabel(n) }
+    }
+
+    /// Sends one proposed move to a different destination folder of the same plan. The file
+    /// also joins that folder's group, and the choice is remembered like any manual move.
+    public func retarget(opID: Int64, toFolder folder: String) throws {
+        guard let r = try db.query("SELECT plan_id, file_id, dst FROM plan_ops WHERE id=?", [.int(opID)]).first,
+              let planID = r["plan_id"].int, let dst = r["dst"].string, (dst as NSString).deletingLastPathComponent != folder else { return }
+        let fresh = try freeDestination(planID: planID, folder: folder, name: (dst as NSString).lastPathComponent, ignoringOp: opID)
+        try db.run("UPDATE plan_ops SET dst=? WHERE id=?", [.text(fresh), .int(opID)])
+        if let label = try planFolders(planID).first(where: { $0.folder == folder })?.groupLabel, !label.isEmpty,
+           let cid = try db.query("SELECT id FROM clusters WHERE label=?", [.text(label)]).first?["id"].int, let file = r["file_id"].int {
+            try move(fileIDs: [file], toCluster: cid)
+        }
+    }
+
+    // MARK: Learning from manual moves
+
+    /// Byte-for-byte identical copies among files on disk: how many sets, how many extra copies,
+    /// and the space the extra copies take.
+    public func duplicates(rootID: Int64?) -> (sets: Int, extraCopies: Int, bytes: Int64) {
+        var sql = "SELECT count(*) n, max(size) s FROM files WHERE missing=0 AND content_hash IS NOT NULL"
+        var p: [DBValue] = []
+        if let r = rootID { sql += " AND root_id=?"; p.append(.int(r)) }
+        sql += " GROUP BY content_hash HAVING count(*) > 1"
+        var sets = 0, extra = 0, bytes: Int64 = 0
+        for r in (try? db.query(sql, p)) ?? [] {
+            let n = Int(r["n"].int ?? 0)
+            sets += 1; extra += n - 1; bytes += Int64(n - 1) * (r["s"].int ?? 0)
+        }
+        return (sets, extra, bytes)
+    }
+
+    /// Names mentioned in the most files (people, places, organisations), with their file counts.
+    /// Names found in more than half of the files say nothing in particular and are left out.
+    public func topNames(rootID: Int64?, limit: Int = 8) -> [(entity: Entity, files: Int)] {
+        var scope = "f.missing=0 AND f.status='indexed'"
+        var p: [DBValue] = []
+        if let r = rootID { scope += " AND f.root_id=?"; p.append(.int(r)) }
+        let total = Int((try? db.query("SELECT count(*) n FROM files f WHERE \(scope)", p).first?["n"].int) ?? 0)
+        let rows = (try? db.query("""
+            SELECT fe.entity_id id, count(*) n FROM file_entities fe JOIN files f ON f.id=fe.file_id
+            WHERE \(scope) GROUP BY fe.entity_id HAVING n >= 2 ORDER BY n DESC LIMIT \(limit * 3)
+            """, p)) ?? []
+        var out: [(Entity, Int)] = []
+        for r in rows {
+            let n = Int(r["n"].int ?? 0)
+            guard total < 6 || n * 2 <= total, let id = r["id"].int, let e = try? entity(id) else { continue }
+            out.append((e, n))
+            if out.count == limit { break }
+        }
+        return out.map { (entity: $0.0, files: $0.1) }
+    }
+
+    /// "fileID|group label" for every suggestion the user said no to.
+    public func dismissedSuggestions() -> Set<String> {
+        Set(((try? db.query("SELECT file_id, label FROM dismissed_suggestions")) ?? []).map { "\($0["file_id"].int ?? 0)|\($0["label"].string ?? "")" })
+    }
+
+    public func dismissSuggestion(fileID: Int64, label: String) throws {
+        try db.run("INSERT OR IGNORE INTO dismissed_suggestions(file_id, label) VALUES(?,?)", [.int(fileID), .text(label)])
+    }
+
+    /// Files that resemble what the user has put into a group by hand. The files the user
+    /// placed define what the group is about; anything close to them, and not already
+    /// placed by the user, is offered. Nothing is moved without the user accepting.
+    public func suggestions(limitPerGroup: Int = 5) throws -> [GroupSuggestion] {
+        let pinned = try pins()
+        guard !pinned.isEmpty else { return [] }
+        let vectors = Dictionary(uniqueKeysWithValues: try fileVectors().map { ($0.id, $0.vector) })
+        let groups = try clusters()
+        let dismissed = Set(try db.query("SELECT file_id, label FROM dismissed_suggestions").map { "\($0["file_id"].int!)|\($0["label"].string ?? "")" })
+        let bar = Double(setting("similarityThreshold").flatMap(Float.init) ?? 0.75) + 0.02
+        var out: [GroupSuggestion] = []
+        for g in groups where !g.label.isEmpty {
+            let examples = g.memberIDs.filter { pinned[$0] == g.label }.compactMap { vectors[$0] }
+            guard !examples.isEmpty else { continue }
+            let centre = VectorMath.mean(examples)
+            let members = Set(g.memberIDs)
+            let found = vectors.compactMap { (id, v) -> GroupSuggestion? in
+                guard !members.contains(id), pinned[id] == nil, !dismissed.contains("\(id)|\(g.label)") else { return nil }
+                let s = Double(VectorMath.dot(centre, v))
+                return s >= bar ? GroupSuggestion(fileID: id, clusterID: g.id, label: g.label, similarity: s) : nil
+            }
+            out += found.sorted { ($0.similarity, $1.fileID) > ($1.similarity, $0.fileID) }.prefix(limitPerGroup)
+        }
+        return out
+    }
+
+    public func plan(_ id: Int64) throws -> Plan? {
+        try db.query("SELECT * FROM plans WHERE id=?", [.int(id)]).first.map {
+            Plan(id: $0["id"].int!, rootID: $0["root_id"].int ?? 0, createdAt: $0["created_at"].double ?? 0, status: $0["status"].string ?? "")
+        }
+    }
+    public func latestProposedPlan(rootID: Int64) throws -> Plan? {
+        try db.query("SELECT id FROM plans WHERE root_id=? AND status='proposed' ORDER BY id DESC LIMIT 1", [.int(rootID)])
+            .first.flatMap { try plan($0["id"].int!) }
+    }
+    public func planOps(_ planID: Int64) throws -> [PlanOp] {
+        try db.query("SELECT * FROM plan_ops WHERE plan_id=? ORDER BY dst COLLATE NOCASE", [.int(planID)]).map {
+            PlanOp(id: $0["id"].int!, planID: planID, fileID: $0["file_id"].int ?? 0, src: $0["src"].string ?? "",
+                   dst: $0["dst"].string ?? "", reason: $0["reason"].string ?? "", brief: $0["brief"].string ?? "", approved: ($0["approved"].int ?? 0) != 0,
+                   status: $0["status"].string ?? "", note: $0["note"].string)
+        }
+    }
+    public func setApproved(opID: Int64, _ on: Bool) throws {
+        try db.run("UPDATE plan_ops SET approved=? WHERE id=?", [.int(on ? 1 : 0), .int(opID)])
+    }
+    public func setOpStatus(opID: Int64, status: String, note: String? = nil) throws {
+        try db.run("UPDATE plan_ops SET status=?, note=? WHERE id=?", [.text(status), .opt(note), .int(opID)])
+    }
+    public func setPlanStatus(_ id: Int64, _ s: String) throws {
+        try db.run("UPDATE plans SET status=? WHERE id=?", [.text(s), .int(id)])
+    }
+
+    // MARK: Transactions & journal
+
+    public func beginTransaction(planID: Int64) throws -> Int64 {
+        try db.run("INSERT INTO transactions(plan_id, created_at, state) VALUES(?,?, 'applying')", [.int(planID), .double(Store.now)])
+    }
+    public func setTransactionState(_ id: Int64, _ s: String) throws {
+        try db.run("UPDATE transactions SET state=? WHERE id=?", [.text(s), .int(id)])
+    }
+    public func transactions() throws -> [FileTransaction] {
+        try db.query("""
+            SELECT t.*, (SELECT COUNT(*) FROM journal j WHERE j.tx_id=t.id AND j.op='move' AND j.state<>'pending') n,
+                   (SELECT COUNT(*) FROM journal j WHERE j.tx_id=t.id AND j.op='trash' AND j.state IN ('done','undone')) tn
+            FROM transactions t ORDER BY t.id DESC
+            """).map {
+            FileTransaction(id: $0["id"].int!, planID: $0["plan_id"].int ?? 0, createdAt: $0["created_at"].double ?? 0,
+                            state: $0["state"].string ?? "", moveCount: Int($0["n"].int ?? 0), trashCount: Int($0["tn"].int ?? 0))
+        }
+    }
+    public func transaction(_ id: Int64) throws -> FileTransaction? { try transactions().first { $0.id == id } }
+    public func appendJournal(txID: Int64, seq: Int, op: String, fileID: Int64?, src: String, dst: String) throws -> Int64 {
+        try db.run("INSERT INTO journal(tx_id, seq, op, file_id, src, dst, state, ts) VALUES(?,?,?,?,?,?, 'pending', ?)",
+                   [.int(txID), .int(Int64(seq)), .text(op), .opt(fileID), .text(src), .text(dst), .double(Store.now)])
+    }
+    /// A file Sheaf moved to the Trash is kept, marked as missing, so it can come back with its groups.
+    public func setTrashed(fileID: Int64, _ on: Bool) throws {
+        try db.run("UPDATE files SET missing=? WHERE id=?", [.int(on ? 1 : 0), .int(fileID)])
+        if on { try db.run("DELETE FROM relationships WHERE a=? OR b=?", [.int(fileID), .int(fileID)]) }
+    }
+    public func setJournalState(_ id: Int64, _ s: String) throws {
+        try db.run("UPDATE journal SET state=?, ts=? WHERE id=?", [.text(s), .double(Store.now), .int(id)])
+    }
+    public func journal(txID: Int64) throws -> [JournalEntry] {
+        try db.query("SELECT * FROM journal WHERE tx_id=? ORDER BY seq", [.int(txID)]).map {
+            JournalEntry(id: $0["id"].int!, txID: txID, seq: Int($0["seq"].int ?? 0), op: $0["op"].string ?? "",
+                         fileID: $0["file_id"].int, src: $0["src"].string ?? "", dst: $0["dst"].string ?? "",
+                         state: $0["state"].string ?? "")
+        }
+    }
+}

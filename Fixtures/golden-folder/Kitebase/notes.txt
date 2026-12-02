@@ -1,0 +1,1 @@
+Ideas for Kitebase v2: shared notebooks, a web clipper, and a calmer sync status icon.
