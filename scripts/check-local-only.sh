@@ -6,7 +6,7 @@
 cd "$(dirname "$0")/.."
 fail=0
 
-NET_FILES="Sources/SheafCore/OllamaClient.swift Sources/SheafApp/OllamaInstaller.swift"
+NET_FILES="Sources/SheafCore/AI/OllamaClient.swift Sources/SheafApp/Setup/OllamaInstaller.swift"
 found=$(grep -rlE 'URLSession|NWConnection|URLRequest|CFNetwork|WebSocket' Sources | sort)
 for f in $found; do
   case " $NET_FILES " in *" $f "*) ;; *) echo "::error file=$f::networking API used outside the allowed files"; fail=1;; esac

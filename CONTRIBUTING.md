@@ -8,6 +8,9 @@ Thanks for helping. A few things keep Sheaf trustworthy; please hold to them.
 - **The model never touches the filesystem.** Models produce structured data. Only `FileOperator` changes files, and only from an approved plan, after validation, with a journal entry.
 - **No mock AI in shipped paths.** Unit tests cover deterministic logic with synthetic vectors; anything that claims to exercise understanding must call a real local model (see `IntegrationTests`).
 
+## Where things are
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): the engine is in `Sources/SheafCore` (grouped by stage), the app in `Sources/SheafApp`.
+
 ## Getting started
 ```
 swift build

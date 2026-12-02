@@ -72,6 +72,8 @@ Bugs, wrong groupings and ideas are very welcome: [open an issue](../../issues/n
 
 ## Build from source
 
+How the code is laid out: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
 ```
 swift build
 ./scripts/test.sh

@@ -1,2 +1,19 @@
-post-images/
+# macOS
 .DS_Store
+
+# SwiftPM / Xcode
+.build/
+.swiftpm/
+DerivedData/
+xcuserdata/
+*.xcodeproj/
+*.xcworkspace/
+
+# Build output
+dist/
+*.dmg
+
+# Local, never committed
+.env*
+.agent/
+post-images/
