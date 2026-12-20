@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.6 (2026-12-20)
+
+- Collections with just one file are no longer shown.
+- Sheaf no longer suggests a file name the file's content doesn't support.
+
 ## 0.1.5 (2026-11-28)
 
 - Compare side by side: when two files would end up with the same name, open both next to each other and keep the one you want.

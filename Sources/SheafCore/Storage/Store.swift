@@ -659,12 +659,14 @@ public final class Store: @unchecked Sendable {
             members[r["c"].int!, default: []].append(r["f"].int!)
             if r["t"].int == 1 { weak[r["c"].int!, default: []].insert(r["f"].int!) }
         }
+        // A collection of one file is not a collection: it stays a loose file, unless the person made it by hand.
+        var made = Set(((try? pins()) ?? [:]).values.map { $0.lowercased() }); made.remove("")
         return try db.query("SELECT * FROM clusters ORDER BY label COLLATE NOCASE").map {
             var c = Cluster(id: $0["id"].int!, label: $0["label"].string ?? "", description: $0["description"].string ?? "",
                             rationale: $0["rationale"].string ?? "", memberIDs: members[$0["id"].int!] ?? [])
             c.weakIDs = weak[c.id] ?? []
             return c
-        }.filter { !$0.memberIDs.isEmpty }
+        }.filter { !$0.memberIDs.isEmpty && ($0.memberIDs.count >= 2 || made.contains($0.label.lowercased())) }
     }
     public func replaceClusters(_ items: [(label: String, description: String, rationale: String, members: [(Int64, Double)])],
                                 tiers: [Int64: Int] = [:]) throws {

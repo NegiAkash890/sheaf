@@ -179,6 +179,11 @@ public final class Indexer: @unchecked Sendable {
             return true
         }
         guard let name = try await freeFormName(text: text) else { return false }
+        // A name the file does not support is dropped: the file keeps the name it has.
+        guard NameGrounding.supported(name: name, page: page, fileName: f.name) else {
+            FileHandle.standardError.write(Data("[grounding] dropped '\(name)' for \(f.name)\n".utf8))
+            return false
+        }
         try store.saveSuggestedName(fileID: fileID, name, source: "model")
         return true
     }
