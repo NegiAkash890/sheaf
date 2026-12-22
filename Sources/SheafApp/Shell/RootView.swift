@@ -97,9 +97,9 @@ struct RootView: View {
                         if [Section.library, .search, .groups, .people, .organise].contains(state.section) {
                             KeyHint(key: "Space", label: "Preview")
                         }
-                        KeyHint(key: "⌘F", label: "Search")
-                        KeyHint(key: "?", label: "Search tips")
-                        if state.quickPanelShortcut && !state.shortcutTaken {
+                        // The sidebar lists these when it is open.
+                        if compactSidebar { KeyHint(key: "⌘F", label: "Search") }
+                        if compactSidebar && state.quickPanelShortcut && !state.shortcutTaken {
                             KeyHint(key: state.quickShortcutLabel, label: "Quick panel")
                         }
                     }
@@ -145,7 +145,7 @@ struct RootView: View {
         }
     }
 
-    /// The screens, as soft rounded rows on the sage sidebar. Which folder they show is chosen
+    /// The screens, on the ink sidebar. Which folder they show is chosen
     /// from the folder menu in the toolbar, so the sidebar only ever has one thing selected.
     var sidebar: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -153,12 +153,12 @@ struct RootView: View {
             Button { state.section = .overview } label: {
                 HStack(spacing: 10) {
                     Image(nsImage: Theme.menuBarIcon).resizable().interpolation(.high).frame(width: 26, height: 26)
-                    if !compactSidebar { Text("Sheaf").font(.system(size: 18, weight: .semibold)).foregroundStyle(state.section == .overview ? Color.white : Theme.ink) }
+                    if !compactSidebar { Text("Sheaf").font(.system(size: 18, weight: .semibold)).foregroundStyle(state.section == .overview ? Theme.markText : Color.white) }
                 }
                 .padding(.horizontal, 8).padding(.vertical, 6)
                 .frame(maxWidth: compactSidebar ? nil : .infinity, alignment: .leading)
                 .background(RoundedRectangle(cornerRadius: 5)
-                    .fill(state.section == .overview ? Theme.deep : .clear))
+                    .fill(state.section == .overview ? Theme.cream : .clear))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -176,14 +176,72 @@ struct RootView: View {
                 }
             }
             .padding(.horizontal, 10)
-            Spacer(minLength: 0)
+            Spacer(minLength: Gap.small)
+            if !compactSidebar {
+                // As much of the shelf as the window has room for. The shortcuts are always there.
+                ViewThatFits(in: .vertical) {
+                    VStack(spacing: Gap.inside) { shelf(5); shortcuts }
+                    VStack(spacing: Gap.inside) { shelf(3); shortcuts }
+                    shortcuts
+                    Color.clear.frame(height: 0)
+                }
+                .padding(.horizontal, 10)
+            }
             sidebarFooter
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(WindowHandle())
-        .background(Theme.sidebar)
+        .background(Theme.deep)           // one dark frame with the strip along the top; the page lies inside it like paper in a cover
+        .environment(\.colorScheme, .dark)
         .animation(Motion.spring, value: state.section)
     }
+
+    func sidebarHeading(_ t: String) -> some View {
+        Text(t).font(.noteStrong).foregroundStyle(Theme.onInk.opacity(0.75)).frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 12).padding(.bottom, Gap.hair).accessibilityAddTraits(.isHeader)
+    }
+
+    /// The largest collections, one click away.
+    @ViewBuilder func shelf(_ n: Int) -> some View {
+        let books = state.clusters.filter { !$0.label.isEmpty }.sorted { $0.memberIDs.count > $1.memberIDs.count }.prefix(n)
+        if !books.isEmpty {
+            VStack(spacing: 0) {
+                sidebarHeading("Your shelf")
+                ForEach(books) { c in
+                    SidebarLine(help: "Open \(c.label)") { state.showGroup(c.id) } content: {
+                        SmallBook(cloth: state.cloth(c.id), size: 19).frame(width: 20)
+                        Text(c.label).lineLimit(1).truncationMode(.tail)
+                        Spacer(minLength: Gap.hair)
+                        Text("\(c.memberIDs.count)").font(.caption).monospacedDigit().opacity(0.7)
+                    }
+                }
+            }
+        }
+    }
+
+    /// The quickest ways to get about. Each line also does what it says when clicked.
+    var shortcuts: some View {
+        VStack(spacing: 0) {
+            sidebarHeading("Shortcuts")
+            shortcut("Search", "⌘F") { state.searchTick &+= 1 }
+            if state.quickPanelShortcut && !state.shortcutTaken {
+                shortcut("Quick panel", state.quickShortcutLabel) { QuickPanel.shared.toggle(state: state) }
+            }
+            shortcut("In a collection", "@") { startSearch("@") }
+            shortcut("Jump to", ">") { startSearch(">") }
+            shortcut("Search tips", "?") { startSearch("?") }
+        }
+    }
+    func shortcut(_ name: String, _ key: String, _ action: @escaping () -> Void) -> some View {
+        SidebarLine(help: name, action: action) {
+            Text(name)
+            Spacer(minLength: Gap.hair)
+            Text(key).font(.system(size: 11, weight: .medium)).foregroundStyle(Color.white)
+                .padding(.horizontal, 6).frame(minWidth: 20).frame(height: 18)
+                .background(RoundedRectangle(cornerRadius: 3).fill(Color.white.opacity(0.14)))
+        }
+    }
+    func startSearch(_ sign: String) { state.query = sign; state.searchTick &+= 1 }
 
     var sidebarFooter: some View {
         let layout = compactSidebar ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 6))
@@ -193,7 +251,7 @@ struct RootView: View {
                 SIcon(compactSidebar ? "sidebar.right" : "sidebar.left")
                     .padding(5).contentShape(Rectangle())
             }
-            .buttonStyle(.plain).foregroundStyle(.secondary)
+            .buttonStyle(.plain).foregroundStyle(Theme.onInk)
             .help(compactSidebar ? "Show names in the sidebar" : "Shrink the sidebar to icons")
             .keyboardShortcut("s", modifiers: [.command, .control])
         }
@@ -511,7 +569,25 @@ struct FloatingCard: ViewModifier {
 }
 
 
-/// One screen in the sidebar: an icon and a name on a soft rounded row, with a green wash when selected.
+/// A small clickable line low in the sidebar: a book on the shelf or a shortcut.
+struct SidebarLine<Content: View>: View {
+    let help: String
+    let action: () -> Void
+    @ViewBuilder let content: Content
+    @State private var hover = false
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 10) { content }
+                .font(.system(size: 13)).foregroundStyle(Color.white.opacity(0.85))
+                .padding(.horizontal, 12).frame(height: 28).frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 3).fill(hover ? Color.white.opacity(0.1) : .clear))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).focusEffectDisabled().onHover { hover = $0 }.help(help)
+    }
+}
+
+/// One screen in the sidebar: an icon and a name. The open one stands on a cream label, like the names on the books.
 struct SidebarRow: View {
     let section: Section
     let selected: Bool
@@ -531,11 +607,11 @@ struct SidebarRow: View {
                     Spacer(minLength: 0)
                     if badge > 0 {
                         Text("\(badge)").font(.caption.weight(.medium)).monospacedDigit()
-                            .foregroundStyle(selected ? Color.white : .secondary)
+                            .foregroundStyle(selected ? Theme.markText : Theme.onInk)
                     }
                 }
             }
-            .foregroundStyle(selected ? Color.white : Color.primary.opacity(0.8))
+            .foregroundStyle(selected ? Theme.markText : Color.white.opacity(0.88))
             .padding(.horizontal, compact ? 0 : 12).padding(.vertical, compact ? 0 : 8)
             .frame(width: compact ? 44 : nil, height: compact ? 40 : nil)
             .frame(maxWidth: .infinity, alignment: compact ? .center : .leading)
@@ -543,9 +619,9 @@ struct SidebarRow: View {
                 // The highlight slides from row to row instead of jumping.
                 ZStack {
                     if selected {
-                        RoundedRectangle(cornerRadius: 5).fill(Theme.deep).matchedGeometryEffect(id: "sidebarPill", in: pill)
+                        RoundedRectangle(cornerRadius: 3).fill(Theme.cream).matchedGeometryEffect(id: "sidebarPill", in: pill)
                     } else if hover {
-                        RoundedRectangle(cornerRadius: 5).fill(Theme.sage.opacity(0.7))
+                        RoundedRectangle(cornerRadius: 3).fill(Color.white.opacity(0.1))
                     }
                 }
                 .frame(width: compact ? 44 : nil, height: compact ? 40 : nil)
@@ -656,7 +732,16 @@ struct TopSearch: View {
         }
         .onChange(of: state.query) { _, _ in chosen = 0 }
         .task(id: focused && state.query.hasPrefix(">")) { if focused, state.query.hasPrefix(">") { await state.prepareOffers() } }
-        .onChange(of: state.searchTick) { _, _ in focused = false; DispatchQueue.main.async { focused = true } }
+        .onChange(of: state.searchTick) { _, _ in
+            focused = false
+            DispatchQueue.main.async { focused = true }
+            // Taking the cursor selects what is there. After a lone "@", ">" or "?" the next letter must follow it, not replace it.
+            if state.query.count == 1 {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                    if let t = NSApp.keyWindow?.firstResponder as? NSTextView { t.setSelectedRange(NSRange(location: (t.string as NSString).length, length: 0)) }
+                }
+            }
+        }
         .onAppear {
             // The window gives the field the cursor when it opens; take it back so Space still previews.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
