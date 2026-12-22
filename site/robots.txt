@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://sheaf-site-nine-rouge.vercel.app/sitemap.xml

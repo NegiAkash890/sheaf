@@ -9,9 +9,9 @@
       ]
     },
     {
-      "source": "/(img|fonts)/(.*)",
+      "source": "/(img|fonts|look|pic)/(.*)",
       "headers": [
-        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+        { "key": "Cache-Control", "value": "public, max-age=604800, stale-while-revalidate=2592000" }
       ]
     }
   ]

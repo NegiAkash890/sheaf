@@ -29,12 +29,14 @@ You only do this once per version. Check the download against the published SHA-
 ## 4. Set up the local AI
 Sheaf uses [Ollama](https://ollama.com), a free model runner, to run the models on your Mac. Sheaf can install it for you:
 
-1. In Sheaf's setup, choose **Install Ollama**. Sheaf downloads it once (about 185 MB) from Ollama's official release page on GitHub, checks it against the checksum published there and against Ollama's developer signature, and keeps it in its own folder. This is the only time Sheaf uses the internet, apart from the model downloads Ollama does itself. If you would rather do it yourself, install Ollama from [ollama.com/download](https://ollama.com/download) or with `brew install ollama`; Sheaf finds either one. Do this before the models step: the download needs Ollama running.
-2. Open Sheaf. The first-launch setup finds Ollama on its own. If Ollama is installed but not running, choose **Start It**.
-3. Pick the size of the writing AI: **Bigger (Recommended)** gives more specific collection names (about 2.4 GB in all, once); **Light (Quicker)** is smaller and faster (about 1.6 GB in all). Then choose **Set Up**. Sheaf downloads what it needs and shows progress. It then works offline. You can switch size any time in Settings.
+1. Open Sheaf and pick a folder. It shows what is in it straight away, before any AI.
+2. Choose **Get the AI**. Sheaf downloads about 2.4 GB, once, and starts reading by itself when it is done. **Use a lighter AI, 1.6 GB** is quicker to get and gives more general collection names. You can switch size any time in Settings.
+3. If Ollama is not on your Mac yet, the same button gets it first (about 185 MB) from Ollama's official release page on GitHub, checks it against the checksum published there and against Ollama's developer signature, and keeps it in Sheaf's own folder. If you would rather do it yourself, install Ollama from [ollama.com/download](https://ollama.com/download) or with `brew install ollama` first; Sheaf finds either one.
+
+Choose **Not now** to skip the AI. You can still search by word and clear out exact copies.
 
 ## 5. Use it
-Choose **Add Folder…** and let Sheaf read it. Look through **Collections** and **Graph**, then open **Organise** to see a proposed plan. Nothing moves until you choose **Move Files**, and **History > Undo** puts everything back.
+Look through **Collections** and **Graph**, then open **Organise** to see a proposed plan. Nothing moves until you choose **Move Files**, and **History > Undo** puts everything back.
 
 macOS will ask for permission the first time Sheaf reads Desktop, Documents or Downloads.
 
@@ -42,4 +44,4 @@ macOS will ask for permission the first time Sheaf reads Desktop, Documents or D
 Download the new DMG and replace the app. If a release enables in-app updates, **Sheaf > Check for Updates…** offers them; updates are never installed without your say-so.
 
 ## Uninstalling
-Delete `Sheaf.app` and `~/Library/Application Support/Sheaf` (this also removes the copy of Ollama that Install Ollama set up). Your files are untouched. The downloaded AI lives in `~/.ollama`: delete that folder to remove it.
+Delete `Sheaf.app` and `~/Library/Application Support/Sheaf` (this also removes the copy of Ollama that Sheaf downloaded, if it did). Your files are untouched. The downloaded AI lives in `~/.ollama`: delete that folder to remove it.
