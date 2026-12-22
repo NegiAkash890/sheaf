@@ -48,11 +48,12 @@ import Testing
     let s = try Store(path: ":memory:")
     let root = try s.addRoot(path: "/virtual")
     var ids: [Int64] = []
-    for n in ["a.pdf", "b.pdf"] {
+    for n in ["a.pdf", "b.pdf", "c.pdf"] {
         _ = try s.upsertScanned(rootID: root, path: "/virtual/\(n)", name: n, ext: "pdf", size: 1, mtime: 1, ctime: 1, uti: nil)
         ids.append(try s.files().first { $0.name == n }!.id)
     }
-    try s.replaceClusters([(label: "Suggested", description: "", rationale: "Sheaf's idea", members: [(ids[1], 1.0)])], tiers: [:])
+    try s.replaceClusters([(label: "Suggested", description: "", rationale: "Sheaf's idea", members: [(ids[1], 1.0), (ids[2], 1.0)])], tiers: [:])
+    // Two files: a suggested collection of one is not shown at all.
     try s.createGroup(label: "Mine", fileIDs: [ids[0]])
     #expect(try s.madeByHand(s.clusters()).map(\.label) == ["Mine"])
     let c = try s.clusters().first { $0.label == "Suggested" }!
