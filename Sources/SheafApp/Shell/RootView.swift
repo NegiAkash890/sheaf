@@ -233,12 +233,7 @@ struct RootView: View {
         let layout = compactSidebar ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 6))
         return layout {
             SidebarRow(section: .settings, selected: state.section == .settings, compact: compactSidebar, badge: 0, pill: sidebarPill) { state.section = .settings }
-            Button { withAnimation(.easeInOut(duration: 0.2)) { compactSidebar.toggle() } } label: {
-                SIcon(compactSidebar ? "sidebar.right" : "sidebar.left")
-                    .padding(5).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain).foregroundStyle(.secondary)
-            .help(compactSidebar ? "Show names in the sidebar" : "Shrink the sidebar to icons")
+            CollapseButton(compact: compactSidebar) { withAnimation(.easeInOut(duration: 0.2)) { compactSidebar.toggle() } }
             .keyboardShortcut("s", modifiers: [.command, .control])
         }
         .font(.callout)
@@ -582,6 +577,25 @@ struct SidebarLine<Content: View>: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain).focusEffectDisabled().onHover { hover = $0 }.help(help)
+    }
+}
+
+/// Folds the sidebar down to its icons and back. The same size and weight as the icons above it; the arrow shows which way it goes.
+struct CollapseButton: View {
+    let compact: Bool
+    let action: () -> Void
+    @State private var hover = false
+    var body: some View {
+        Button(action: action) {
+            SheafIcons.sized(compact ? "sidebar.right" : "sidebar.left", compact ? 20 : 19)
+                .foregroundStyle(Color.primary.opacity(hover ? 1 : 0.8))
+                .frame(width: compact ? 44 : 36, height: compact ? 40 : 36)
+                .background(RoundedRectangle(cornerRadius: 3).fill(Theme.ink.opacity(hover ? 0.08 : 0)))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).focusEffectDisabled().onHover { hover = $0 }
+        .help(compact ? "Show names in the sidebar (⌃⌘S)" : "Shrink the sidebar to icons (⌃⌘S)")
+        .accessibilityLabel(compact ? "Show names in the sidebar" : "Shrink the sidebar to icons")
     }
 }
 
