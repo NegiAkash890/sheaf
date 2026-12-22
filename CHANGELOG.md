@@ -5,7 +5,7 @@
 - Type @ and a name to search inside one collection, for example "@goa hotel". Works in the quick panel, the menu bar and the main window.
 - Type > to jump somewhere, with a name if you like: "> people akash", "> graph goa", "> open rent", "> due passport". Type ? to see everything you can type.
 - Sheaf learns from you. Put two payslips in a collection and the next one goes there too. Open the same file for the same search twice and it comes first. Settings shows every lesson, with a button to forget it. All of it stays on this Mac.
-- The sidebar is ink green, one frame with the top of the window. Your largest collections and the shortcuts are at the bottom of it.
+- The sidebar is sage linen with a stitched edge, and the open screen is a paper tab. The collections you made or named, and the shortcuts, are at the bottom of it.
 - Cmd 2 to Cmd 9 open the screens in the sidebar.
 - The quick panel and the menu bar panel no longer show a white strip above or below.
 

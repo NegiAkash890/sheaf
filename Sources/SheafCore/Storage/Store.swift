@@ -781,6 +781,12 @@ public final class Store: @unchecked Sendable {
     public func setClusterNote(_ id: Int64, description: String, rationale: String) throws {
         try db.run("UPDATE clusters SET description=?, rationale=? WHERE id=?", [.text(description), .text(rationale), .int(id)])
     }
+    /// Collections the person made or named themselves, not ones Sheaf only suggested.
+    public func madeByHand(_ clusters: [Cluster]) -> [Cluster] {
+        let mine = Set((setting("userLabels") ?? "").split(separator: "\n").map(String.init))
+        return clusters.filter { !$0.label.isEmpty && ($0.rationale == "You created this group." || mine.contains($0.label.lowercased())) }
+    }
+
     /// Remembered so regrouping never replaces a name the user chose.
     func rememberUserLabel(_ label: String) {
         var mine = Set((setting("userLabels") ?? "").split(separator: "\n").map(String.init))

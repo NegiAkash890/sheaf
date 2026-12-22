@@ -14,6 +14,8 @@ struct RootView: View {
     @AppStorage("onboarded") private var onboarded = false
 
     @Namespace private var sidebarPill
+    /// The collections you made or named, for the shelf in the sidebar.
+    @State private var mine: [Cluster] = []
     @Environment(\.colorScheme) private var look
 
     var body: some View {
@@ -153,12 +155,11 @@ struct RootView: View {
             Button { state.section = .overview } label: {
                 HStack(spacing: 10) {
                     Image(nsImage: Theme.menuBarIcon).resizable().interpolation(.high).frame(width: 26, height: 26)
-                    if !compactSidebar { Text("Sheaf").font(.system(size: 18, weight: .semibold)).foregroundStyle(state.section == .overview ? Theme.markText : Color.white) }
+                    if !compactSidebar { Text("Sheaf").font(.system(size: 18, weight: .semibold)).foregroundStyle(state.section == .overview ? Theme.markText : Theme.ink) }
                 }
                 .padding(.horizontal, 8).padding(.vertical, 6)
                 .frame(maxWidth: compactSidebar ? nil : .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 5)
-                    .fill(state.section == .overview ? Theme.cream : .clear))
+                .background { if state.section == .overview { PaperTab(toEdge: !compactSidebar) } }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -166,16 +167,16 @@ struct RootView: View {
             .help("Overview (⌘1)")
             .accessibilityLabel("Overview")
             .frame(maxWidth: .infinity, alignment: compactSidebar ? .center : .leading)
-            .padding(.horizontal, compactSidebar ? 0 : 10).padding(.top, TopBar.height).padding(.bottom, 12)
+            .padding(.leading, compactSidebar ? 0 : 10).padding(.top, TopBar.height).padding(.bottom, 12)
             VStack(spacing: 3) {
                 let screens = Section.allCases.filter { $0 != .settings && $0 != .search && $0 != .overview && $0 != .ask }
                 ForEach(Array(screens.enumerated()), id: \.element) { i, s in
                     // ⌘1 is the Overview, so these go from ⌘2 to ⌘9 in the order they stand.
-                    SidebarRow(section: s, selected: state.section == s, compact: compactSidebar, badge: badge(s), pill: sidebarPill, key: i + 2) { state.section = s }
+                    SidebarRow(section: s, selected: state.section == s, compact: compactSidebar, badge: badge(s), pill: sidebarPill, key: i + 2, toEdge: true) { state.section = s }
                         .keyboardShortcut(KeyEquivalent(Character("\(min(i + 2, 9))")), modifiers: .command)
                 }
             }
-            .padding(.horizontal, 10)
+            .padding(.leading, 10).padding(.trailing, compactSidebar ? 10 : 0)
             Spacer(minLength: Gap.small)
             if !compactSidebar {
                 // As much of the shelf as the window has room for. The shortcuts are always there.
@@ -185,28 +186,38 @@ struct RootView: View {
                     shortcuts
                     Color.clear.frame(height: 0)
                 }
-                .padding(.horizontal, 10)
+                .padding(.leading, 10).padding(.trailing, 14)
             }
             sidebarFooter
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(WindowHandle())
-        .background(Theme.deep)           // one dark frame with the strip along the top; the page lies inside it like paper in a cover
-        .environment(\.colorScheme, .dark)
+        // Sage linen, sewn down its right side. The open screen is a paper tab that runs over the stitches into the page.
+        .background(alignment: .trailing) {
+            Path { p in p.move(to: CGPoint(x: 1, y: 0)); p.addLine(to: CGPoint(x: 1, y: 4000)) }
+                .stroke(Theme.cream.opacity(look == .dark ? 0.35 : 0.95), style: StrokeStyle(lineWidth: 1.6, dash: [6, 5]))
+                .frame(width: 2).padding(.trailing, 7).allowsHitTesting(false)
+        }
+        .background { ZStack { ClothFill(index: 0); Theme.sidebar.opacity(look == .dark ? 0.9 : 0.72) }.allowsHitTesting(false) }
+        .clipped()
+        .task(id: state.clustersRevision) { mine = state.store.madeByHand(state.clusters).sorted { $0.memberIDs.count > $1.memberIDs.count } }
         .animation(Motion.spring, value: state.section)
     }
 
     func sidebarHeading(_ t: String) -> some View {
-        Text(t).font(.noteStrong).foregroundStyle(Theme.onInk.opacity(0.75)).frame(maxWidth: .infinity, alignment: .leading)
+        Text(t).font(.noteStrong).foregroundStyle(Theme.ink.opacity(0.65)).frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 12).padding(.bottom, Gap.hair).accessibilityAddTraits(.isHeader)
     }
 
-    /// The largest collections, one click away.
+    /// The collections you made or named yourself, one click away. Ones Sheaf only suggested stay in Collections.
     @ViewBuilder func shelf(_ n: Int) -> some View {
-        let books = state.clusters.filter { !$0.label.isEmpty }.sorted { $0.memberIDs.count > $1.memberIDs.count }.prefix(n)
-        if !books.isEmpty {
-            VStack(spacing: 0) {
-                sidebarHeading("Your shelf")
+        let books = mine.prefix(n)
+        VStack(alignment: .leading, spacing: 0) {
+            sidebarHeading("Your shelf")
+            if books.isEmpty {
+                Text("Collections you make or rename stand here.").font(.note).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 12).padding(.trailing, 12)
+            } else {
                 ForEach(books) { c in
                     SidebarLine(help: "Open \(c.label)") { state.showGroup(c.id) } content: {
                         SmallBook(cloth: state.cloth(c.id), size: 19).frame(width: 20)
@@ -236,9 +247,9 @@ struct RootView: View {
         SidebarLine(help: name, action: action) {
             Text(name)
             Spacer(minLength: Gap.hair)
-            Text(key).font(.system(size: 11, weight: .medium)).foregroundStyle(Color.white)
+            Text(key).font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.ink)
                 .padding(.horizontal, 6).frame(minWidth: 20).frame(height: 18)
-                .background(RoundedRectangle(cornerRadius: 3).fill(Color.white.opacity(0.14)))
+                .background(RoundedRectangle(cornerRadius: 3).fill(Theme.ink.opacity(0.1)))
         }
     }
     func startSearch(_ sign: String) { state.query = sign; state.searchTick &+= 1 }
@@ -251,7 +262,7 @@ struct RootView: View {
                 SIcon(compactSidebar ? "sidebar.right" : "sidebar.left")
                     .padding(5).contentShape(Rectangle())
             }
-            .buttonStyle(.plain).foregroundStyle(Theme.onInk)
+            .buttonStyle(.plain).foregroundStyle(.secondary)
             .help(compactSidebar ? "Show names in the sidebar" : "Shrink the sidebar to icons")
             .keyboardShortcut("s", modifiers: [.command, .control])
         }
@@ -569,6 +580,18 @@ struct FloatingCard: ViewModifier {
 }
 
 
+/// The paper the open screen's name is on, with a green edge. In the open sidebar it runs into the page beside it.
+struct PaperTab: View {
+    var toEdge = true
+    var body: some View {
+        let shape = UnevenRoundedRectangle(topLeadingRadius: 3, bottomLeadingRadius: 3, bottomTrailingRadius: toEdge ? 0 : 3, topTrailingRadius: toEdge ? 0 : 3)
+        shape.fill(Theme.cream)
+            .overlay(alignment: .leading) { Rectangle().fill(Theme.accent).frame(width: 4) }
+            .clipShape(shape)
+            .shadow(color: Theme.deep.opacity(0.2), radius: 2.5, y: 1.5)
+    }
+}
+
 /// A small clickable line low in the sidebar: a book on the shelf or a shortcut.
 struct SidebarLine<Content: View>: View {
     let help: String
@@ -578,9 +601,9 @@ struct SidebarLine<Content: View>: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 10) { content }
-                .font(.system(size: 13)).foregroundStyle(Color.white.opacity(0.85))
+                .font(.system(size: 13)).foregroundStyle(Color.primary.opacity(0.8))
                 .padding(.horizontal, 12).frame(height: 28).frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 3).fill(hover ? Color.white.opacity(0.1) : .clear))
+                .background(RoundedRectangle(cornerRadius: 3).fill(hover ? Theme.ink.opacity(0.08) : .clear))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain).focusEffectDisabled().onHover { hover = $0 }.help(help)
@@ -595,6 +618,7 @@ struct SidebarRow: View {
     let badge: Int
     let pill: Namespace.ID
     var key: Int? = nil
+    var toEdge = false
     let action: () -> Void
     @State private var hover = false
     var body: some View {
@@ -607,21 +631,21 @@ struct SidebarRow: View {
                     Spacer(minLength: 0)
                     if badge > 0 {
                         Text("\(badge)").font(.caption.weight(.medium)).monospacedDigit()
-                            .foregroundStyle(selected ? Theme.markText : Theme.onInk)
+                            .foregroundStyle(selected ? Theme.markText : Color.secondary)
                     }
                 }
             }
-            .foregroundStyle(selected ? Theme.markText : Color.white.opacity(0.88))
-            .padding(.horizontal, compact ? 0 : 12).padding(.vertical, compact ? 0 : 8)
+            .foregroundStyle(selected ? Theme.markText : Color.primary.opacity(0.8))
+            .padding(.leading, compact ? 0 : 12).padding(.trailing, compact ? 0 : (toEdge ? 22 : 12)).padding(.vertical, compact ? 0 : 8)
             .frame(width: compact ? 44 : nil, height: compact ? 40 : nil)
             .frame(maxWidth: .infinity, alignment: compact ? .center : .leading)
             .background {
                 // The highlight slides from row to row instead of jumping.
                 ZStack {
                     if selected {
-                        RoundedRectangle(cornerRadius: 3).fill(Theme.cream).matchedGeometryEffect(id: "sidebarPill", in: pill)
+                        PaperTab(toEdge: toEdge && !compact).matchedGeometryEffect(id: "sidebarPill", in: pill)
                     } else if hover {
-                        RoundedRectangle(cornerRadius: 3).fill(Color.white.opacity(0.1))
+                        RoundedRectangle(cornerRadius: 3).fill(Theme.ink.opacity(0.08)).padding(.trailing, toEdge && !compact ? 12 : 0)
                     }
                 }
                 .frame(width: compact ? 44 : nil, height: compact ? 40 : nil)

@@ -43,3 +43,19 @@ import Testing
     #expect(c.recent == 3 && c.before == 0)
     #expect(s.corrections(now: Store.now + 40 * 86_400).before == 3)
 }
+
+@Test func theShelfHoldsOnlyCollectionsYouMadeOrNamed() throws {
+    let s = try Store(path: ":memory:")
+    let root = try s.addRoot(path: "/virtual")
+    var ids: [Int64] = []
+    for n in ["a.pdf", "b.pdf"] {
+        _ = try s.upsertScanned(rootID: root, path: "/virtual/\(n)", name: n, ext: "pdf", size: 1, mtime: 1, ctime: 1, uti: nil)
+        ids.append(try s.files().first { $0.name == n }!.id)
+    }
+    try s.replaceClusters([(label: "Suggested", description: "", rationale: "Sheaf's idea", members: [(ids[1], 1.0)])], tiers: [:])
+    try s.createGroup(label: "Mine", fileIDs: [ids[0]])
+    #expect(try s.madeByHand(s.clusters()).map(\.label) == ["Mine"])
+    let c = try s.clusters().first { $0.label == "Suggested" }!
+    try s.renameCluster(c.id, to: "Now mine")
+    #expect(Set(try s.madeByHand(s.clusters()).map(\.label)) == ["Mine", "Now mine"])
+}
