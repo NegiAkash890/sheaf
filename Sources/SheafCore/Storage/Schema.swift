@@ -137,6 +137,13 @@ enum Schema {
             seen INTEGER NOT NULL DEFAULT 1, at REAL NOT NULL, PRIMARY KEY(words, file_id));
         CREATE TABLE corrections(at REAL NOT NULL, files INTEGER NOT NULL);
         """,
+        // When a file went missing, so the text of one that is gone for good can be forgotten; those missing already count
+        // from now. And files put by hand into a collection that has no name yet, which cannot be pinned by name until it has.
+        """
+        ALTER TABLE files ADD COLUMN missing_at REAL;
+        UPDATE files SET missing_at=strftime('%s','now') WHERE missing=1;
+        CREATE TABLE pins_waiting(file_id INTEGER PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE, cluster_id INTEGER NOT NULL);
+        """,
     ]
 
     static func migrate(_ db: Database) throws {

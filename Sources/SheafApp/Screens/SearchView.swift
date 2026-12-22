@@ -11,7 +11,15 @@ struct SearchView: View {
           HSplitView {
             VStack(spacing: 0) {
                 let mention = CollectionMention.parse(state.hitsQuery, in: state.clusters)
-                let understood = QueryFilters.parse(mention?.rest ?? state.hitsQuery).filters
+                let kinds = QueryFilters.parse(mention?.rest ?? state.hitsQuery).filters
+                // Set aside when nothing of that kind fitted; the line below says so.
+                let beyond = state.hits.first?.beyondKind == true && state.scope == nil
+                let understood = beyond ? [] : kinds
+                if beyond {
+                    Text("No \(kinds.map { $0.label }.joined(separator: " or ")) match, so these are from every kind of file.")
+                        .font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, Gap.page).padding(.top, Gap.item)
+                }
                 if (!understood.isEmpty || mention != nil) && state.scope == nil {
                     // What Sheaf took as a filter rather than as words to find; ✕ takes it back out.
                     HStack(spacing: 6) {

@@ -26,7 +26,7 @@ struct RootView: View {
                 topBar.zIndex(1)      // the list under the search field lies over the page
                 if let tx = state.interrupted.first {
                     Banner(icon: "exclamationmark.triangle.fill", tint: Theme.rustText,
-                           text: "Sheaf closed while organising files last time. Some files were moved and some were not.",
+                           text: "Organising stopped partway. Some files were moved and some were not.",
                            action: "Put everything back") { state.rollback(tx) }
                 }
                 if state.crashToReport != nil && !state.isSample {

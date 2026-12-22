@@ -27,6 +27,8 @@ public struct QueryFilters: Equatable {
     /// The query with the filter words taken out.
     public var rest: String = ""
     public var isEmpty: Bool { filters.isEmpty }
+    /// Kinds of file are the only thing asked for besides the words to look for ("movie notes", not "photos from november").
+    var onlyKinds: Bool { !filters.isEmpty && filters.allSatisfy { if case .kind = $0.kind { return true } else { return false } } }
 
     static let kinds: [(names: [String], label: String, exts: Set<String>)] = [
         (["installer", "installers", "pkg", "pkgs", "mpkg", "dmg", "dmgs", "setup files"], "Installers", ["pkg", "mpkg", "dmg"]),
@@ -46,6 +48,23 @@ public struct QueryFilters: Equatable {
         (["font", "fonts"], "Fonts", ["ttf", "otf", "woff", "woff2"]),
         (["ebook", "ebooks", "epub"], "Ebooks", ["epub", "mobi", "azw3"]),
     ]
+    /// Words for a kind of file that are just as often about something else: "movie ticket", "excel certificate", "font licence".
+    /// Right in front of another word they describe it, so they are looked for like any word. Alone, at the end ("goa trip
+    /// video") or before "files", "from" or "of" they still mean the kind.
+    static let everyday: Set<String> = [
+        "installer", "archive", "archives", "image", "photo", "picture", "pic", "video", "movie", "movies", "audio", "song", "songs", "music", "podcast",
+        "voice memo", "spreadsheet", "excel", "presentation", "font", "ebook", "markdown",
+    ]
+    /// Everyday words that mean the kind only when nothing else is asked for: "scripts for the play" is not about code.
+    static let onlyAlone: Set<String> = ["scripts", "archive", "archives"]
+    /// What can follow a kind without being the thing it describes.
+    static let afterKind = "(?=\\s*$|[?.,!](?:\\s|$)|\\s+(?:files?|sheets?|documents?|from|in|of|on|by|with|about|for|to|at|since|during|before|after|via|called|named|and|or|not|without|except|"
+        + "larger|bigger|smaller|over|under|above|below|more|less|older|modified|created|downloaded|sent|received|i|that|which|"
+        + "today|yesterday|this|last|past|previous|recent|[0-9]+|[?.,!-])(?:\\s|$|[?.,!]))"
+
+    static let datesAndPlaces = "today|yesterday|week|month|year|january|february|march|april|may|june|july|august|september|october|november|december|"
+        + "(?:19|20)[0-9][0-9]|downloads|desktop|documents"
+
     static let fillers: Set<String> = ["file", "files", "all", "my", "the", "show", "find", "me", "of", "any", "some", "every"]
 
     /// "I want to search for the rent agreement" asks for "rent agreement": the asking is not something to look for.
@@ -92,8 +111,14 @@ public struct QueryFilters: Equatable {
         }
         // Kinds, by word or by extension (".docx", "docx files").
         for k in kinds {
-            let alts = k.names.map(NSRegularExpression.escapedPattern(for:)).joined(separator: "|")
-            take("(?<![\\w.])(\(alts))(?![\\w])") { g in Filter(kind: .kind(name: k.label, exts: k.exts), words: g[0].trimmed, label: k.label) }
+            let kind: ([String]) -> Filter? = { g in Filter(kind: .kind(name: k.label, exts: k.exts), words: g[0].trimmed, label: k.label) }
+            func alts(_ names: [String]) -> String { names.map(NSRegularExpression.escapedPattern(for:)).joined(separator: "|") }
+            let sure = k.names.filter { !everyday.contains($0) && !onlyAlone.contains($0) }
+            if !sure.isEmpty { take("(?<![\\w.])(\(alts(sure)))(?![\\w])", kind) }
+            let usual = k.names.filter { everyday.contains($0) && !onlyAlone.contains($0) }
+            if !usual.isEmpty { take("(?<![\\w.])(\(alts(usual)))(?![\\w])" + afterKind, kind) }
+            let bare = k.names.filter(onlyAlone.contains)
+            if !bare.isEmpty { take("(?<![\\w.])(\(alts(bare)))(?=\\s+files?\\b|\\s*$|\\s+(?:from|in|since) (?:(?:the|this|last|past|my) )*(?:\(datesAndPlaces)))", kind) }
         }
         take("(?<![\\w])\\.([a-z0-9]{2,5})\\b") { g in Filter(kind: .kind(name: "." + g[1], exts: ext(g[1])), words: g[0].trimmed, label: "." + g[1]) }
         // Dates.

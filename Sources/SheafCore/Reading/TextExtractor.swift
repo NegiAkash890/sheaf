@@ -70,17 +70,28 @@ public enum TextExtractor {
             out.append(s); total += s.count
             if total > maxFullChars { break }
         }
-        if out.joined().trimmingCharacters(in: .whitespacesAndNewlines).count >= 40 { return out }
-        // No text layer: a scan or a photo saved as PDF. Render the first pages and read them.
+        // Little or no text layer: a scan or a photo saved as PDF, perhaps with a stamp or a page number typed on it.
+        // Render the first pages and read them.
+        guard mostlyScanned(out) else { return out }
         var scanned: [String] = []
         for i in 0..<min(doc.pageCount, 4) {
-            guard let page = doc.page(at: i) else { scanned.append(""); continue }
+            let typed = i < out.count ? out[i] : ""
+            guard typed.count < 150, let page = doc.page(at: i) else { scanned.append(typed); continue }
             let box = page.bounds(for: .mediaBox)
             let scale = 1700 / max(box.width, box.height, 1)
             let image = page.thumbnail(of: CGSize(width: box.width * scale, height: box.height * scale), for: .mediaBox)
-            if let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil), let t = recognise(cg) { scanned.append(t) } else { scanned.append("") }
+            if let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil), let t = recognise(cg), t.count > typed.count { scanned.append(t) } else { scanned.append(typed) }
         }
-        return scanned.joined().isEmpty ? out : scanned
+        return scanned.joined().isEmpty ? out : scanned + out.dropFirst(scanned.count)
+    }
+
+    /// Whether a PDF's text layer is too thin to be the document itself: under 40 characters in all, or no page among the
+    /// first four with more than a line or two while the whole averages less than that.
+    static func mostlyScanned(_ pages: [String]) -> Bool {
+        let counts = pages.map { $0.trimmingCharacters(in: .whitespacesAndNewlines).count }
+        let total = counts.reduce(0, +)
+        if total < 40 { return true }
+        return total < 80 * counts.count && (counts.prefix(4).max() ?? 0) < 150
     }
 
     static func plain(_ url: URL, strictUTF8: Bool = false, limit: Int = maxChars * 4) -> String? {

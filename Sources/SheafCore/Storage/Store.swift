@@ -79,10 +79,10 @@ public final class Store: @unchecked Sendable {
             if r["root_id"].int != rootID { try db.run("UPDATE files SET root_id=? WHERE id=?", [.int(rootID), r["id"]]) }
             let same = r["size"].int == size && abs((r["mtime"].double ?? 0) - mtime) < 0.001
             if same {
-                if (r["missing"].int ?? 0) != 0 { try db.run("UPDATE files SET missing=0 WHERE id=?", [r["id"]]) }
+                if (r["missing"].int ?? 0) != 0 { try db.run("UPDATE files SET missing=0, missing_at=NULL WHERE id=?", [r["id"]]) }
                 return .unchanged
             }
-            try db.run("UPDATE files SET size=?, mtime=?, ctime=?, uti=?, status='pending', missing=0, error=NULL WHERE id=?",
+            try db.run("UPDATE files SET size=?, mtime=?, ctime=?, uti=?, status='pending', missing=0, missing_at=NULL, error=NULL WHERE id=?",
                        [.int(size), .double(mtime), .double(ctime), .opt(uti), r["id"]])
             return .changed
         }
@@ -104,7 +104,7 @@ public final class Store: @unchecked Sendable {
             for r in try db.query("SELECT id, path FROM files WHERE root_id=? AND missing=0", [.int(rootID)]) {
                 let path = r["path"].string!
                 if !seen.contains(path), !keeping.contains(where: { path == $0 || path.hasPrefix($0 + "/") }) {
-                    try db.run("UPDATE files SET missing=1 WHERE id=?", [r["id"]])
+                    try db.run("UPDATE files SET missing=1, missing_at=? WHERE id=?", [.double(Store.now), r["id"]])
                     try db.run("DELETE FROM relationships WHERE a=? OR b=?", [r["id"], r["id"]])
                     n += 1
                 }
@@ -113,8 +113,87 @@ public final class Store: @unchecked Sendable {
         return n
     }
 
+    /// What the library already holds, by path, so a scan only writes what changed.
+    struct Known { let rootID: Int64, size: Int64, mtime: Double, missing: Bool, source: String? }
+    func knownFiles() throws -> [String: Known] {
+        var out: [String: Known] = [:]
+        for r in try db.query("SELECT root_id, path, size, mtime, missing, source FROM files") {
+            guard let path = r["path"].string else { continue }
+            out[path] = Known(rootID: r["root_id"].int ?? 0, size: r["size"].int ?? -1, mtime: r["mtime"].double ?? 0,
+                              missing: (r["missing"].int ?? 0) != 0, source: r["source"].string)
+        }
+        return out
+    }
+
+    /// Files that were moved or renamed outside Sheaf: one that is new here and one that is gone, of the same size, date and
+    /// kind, with the same bytes. The old record follows the file, so its collection, name and reading are kept.
+    /// Returns what was followed, and whether each had already been marked as gone.
+    func followMoves(newPaths: [String]) throws -> [(id: Int64, wasMissing: Bool)] {
+        guard !newPaths.isEmpty else { return [] }
+        let read = try db.query("SELECT id, path, size, mtime, ext, missing, content_hash FROM files WHERE analyzed_at IS NOT NULL")
+        guard !read.isEmpty else { return [] }
+        let bySize = Dictionary(grouping: read, by: { $0["size"].int ?? -1 })
+        let folders = try roots()
+        var followed: [(id: Int64, wasMissing: Bool)] = [], taken = Set<Int64>()
+        for path in newPaths {
+            guard let new = try db.query("SELECT size, mtime, ext FROM files WHERE path=? AND analyzed_at IS NULL", [.text(path)]).first,
+                  let size = new["size"].int, let mtime = new["mtime"].double, let alike = bySize[size] else { continue }
+            let old = alike.filter { r in
+                guard let id = r["id"].int, let was = r["path"].string, !taken.contains(id), abs((r["mtime"].double ?? 0) - mtime) < 0.001,
+                      (r["ext"].string ?? "") == (new["ext"].string ?? "") else { return false }
+                // Only the letter case changed: the old name still opens the same file.
+                return was.lowercased() == path.lowercased() || !FileManager.default.fileExists(atPath: was)
+            }
+            // Two that fit equally well say nothing about which one this is.
+            guard old.count == 1, let id = old[0]["id"].int, let was = old[0]["path"].string else { continue }
+            // A drive that is not connected has not lost its files.
+            guard let home = folders.filter({ was.hasPrefix($0.path + "/") }).max(by: { $0.path.count < $1.path.count }),
+                  FileManager.default.isReadableFile(atPath: home.path) else { continue }
+            if let hash = old[0]["content_hash"].string {
+                guard Indexer.contentHash(path: path, size: size) == hash else { continue }
+            } else if (was as NSString).lastPathComponent != (path as NSString).lastPathComponent { continue }
+            try db.transaction {
+                try updatePath(fileID: id, newPath: path)
+                try db.run("UPDATE files SET missing=0, missing_at=NULL WHERE id=?", [.int(id)])
+            }
+            taken.insert(id)
+            followed.append((id, (old[0]["missing"].int ?? 0) != 0))
+        }
+        return followed
+    }
+
+    /// How long the text of a file that is gone is kept, in case it comes back.
+    static let keepTextOfMissing: Double = 30 * 86_400
+
+    /// Forgets what files said once they have been gone for 30 days: their text, summary, names found and search data. The
+    /// record itself stays, so a file that does come back finds its collection again and is simply read afresh.
+    @discardableResult
+    public func forgetTextOfMissing(now: Double = Date().timeIntervalSince1970) throws -> Int {
+        let gone = "SELECT id FROM files WHERE missing=1 AND ifnull(missing_at, 0) < ? AND (analyzed_at IS NOT NULL OR read_mtime IS NOT NULL)"
+        let before = DBValue.double(now - Store.keepTextOfMissing)
+        let n = try db.query(gone, [before]).count
+        guard n > 0 else { return 0 }
+        // Overwrites what is deleted instead of leaving it in the file until the space is used again.
+        try db.exec("PRAGMA secure_delete=ON")
+        defer { try? db.exec("PRAGMA secure_delete=OFF") }
+        try db.transaction {
+            for t in ["pages", "chunks", "file_entities", "cluster_vectors"] { try db.run("DELETE FROM \(t) WHERE file_id IN (\(gone))", [before]) }
+            try db.run("""
+                UPDATE files SET status='pending', summary=NULL, doc_type=NULL, topics=NULL, suggested_name=NULL, name_source=NULL,
+                  name_values=NULL, extract_method=NULL, error=NULL, vector=NULL, content_hash=NULL, deep=0, read_mtime=NULL,
+                  read_method=NULL, analyzed_at=NULL
+                WHERE id IN (\(gone))
+                """, [before])
+            try db.run("DELETE FROM entities WHERE id NOT IN (SELECT entity_id FROM file_entities)")
+        }
+        return n
+    }
+
+    /// Every column of a file but its vector, which is large and only used by grouping and search.
+    private static let fileColumns = "id, root_id, path, name, ext, size, mtime, ctime, uti, status, summary, doc_type, topics, suggested_name, extract_method, error, analyzed_at, missing, deep, source"
+
     public func files(rootID: Int64? = nil, includeMissing: Bool = false) throws -> [FileRecord] {
-        var sql = "SELECT id, root_id, path, name, ext, size, mtime, ctime, uti, status, summary, doc_type, topics, suggested_name, extract_method, error, analyzed_at, missing, deep, source FROM files WHERE 1=1"   // no vector blob: the list is read on the main thread
+        var sql = "SELECT \(Store.fileColumns) FROM files WHERE 1=1"
         var p: [DBValue] = []
         if let r = rootID { sql += " AND root_id=?"; p.append(.int(r)) }
         if !includeMissing { sql += " AND missing=0" }
@@ -122,10 +201,10 @@ public final class Store: @unchecked Sendable {
         return try db.query(sql, p).map(FileRecord.init(row:))
     }
     public func file(_ id: Int64) throws -> FileRecord? {
-        try db.query("SELECT * FROM files WHERE id=?", [.int(id)]).first.map(FileRecord.init(row:))
+        try db.query("SELECT \(Store.fileColumns) FROM files WHERE id=?", [.int(id)]).first.map(FileRecord.init(row:))
     }
     public func pendingFiles() throws -> [FileRecord] {
-        try db.query("SELECT * FROM files WHERE status='pending' AND missing=0 ORDER BY id").map(FileRecord.init(row:))
+        try db.query("SELECT \(Store.fileColumns) FROM files WHERE status='pending' AND missing=0 ORDER BY id").map(FileRecord.init(row:))
     }
     /// Added folders that cannot be read now, such as one on a drive that is not connected.
     public func offlineRoots() -> Set<Int64> {
@@ -138,19 +217,28 @@ public final class Store: @unchecked Sendable {
         guard !files.isEmpty else { return [] }
         let offline = offlineRoots()
         return files.filter { f in
-            if offline.contains(f.rootID) { return false }
+            if offline.contains(f.rootID) || Scanner.isOnlyInCloud(f.path) { return false }
             return f.analyzedAt == nil || FileManager.default.isReadableFile(atPath: f.path)
         }
     }
 
     /// Files in a collection that wait to be read again: those that can be read now, and those that are away with their folder.
+    /// A file that could not be read this time (the AI ran out of memory, say) counts as away: it keeps its place.
     public func waitingInCollections() throws -> (ready: Set<Int64>, away: Set<Int64>) {
         let pending = try pendingFiles()
-        guard !pending.isEmpty else { return ([], []) }
+        let failed = try db.query("SELECT id FROM files WHERE status='failed' AND missing=0").compactMap { $0["id"].int }
+        guard !pending.isEmpty || !failed.isEmpty else { return ([], []) }
         let placed = Set(try clusters().flatMap(\.memberIDs))
         let waiting = pending.filter { placed.contains($0.id) }
         let ready = Set(readable(waiting).map(\.id))
-        return (ready, Set(waiting.map(\.id)).subtracting(ready))
+        return (ready, Set(waiting.map(\.id)).subtracting(ready).union(failed.filter(placed.contains)))
+    }
+
+    /// Queues the files that could not be read before, to be tried once more. Returns how many.
+    @discardableResult
+    public func requeueFailed() throws -> Int {
+        try db.run("UPDATE files SET status='pending', error=NULL WHERE status='failed' AND missing=0")
+        return db.changes
     }
 
     public func counts() throws -> (total: Int, indexed: Int, pending: Int, failed: Int) {
@@ -717,6 +805,7 @@ public final class Store: @unchecked Sendable {
                                 tiers: [Int64: Int] = [:]) throws {
         try db.transaction {
             try db.run("DELETE FROM clusters")
+            try db.run("DELETE FROM pins_waiting")        // the numbers they point at are about to be given out again
             for c in items {
                 let id = try db.run("INSERT INTO clusters(label, description, rationale, created_at) VALUES(?,?,?,?)",
                                     [.text(c.label), .text(c.description), .text(c.rationale), .double(Store.now)])
@@ -771,9 +860,12 @@ public final class Store: @unchecked Sendable {
             try db.run("DELETE FROM cluster_members")
             try db.run("DELETE FROM clusters")
             try db.run("DELETE FROM pins")
+            try db.run("DELETE FROM pins_waiting")
             for t in Store.groupTables {
                 let cols = try db.query("PRAGMA table_info(\(t))").compactMap { $0["name"].string }.joined(separator: ", ")
-                try db.run("INSERT INTO \(t)(\(cols)) SELECT \(cols) FROM snap_\(t) WHERE snap=?", [.int(n)])
+                // A file whose record has gone since then cannot be put back, and must not stop the others.
+                let still = t == "clusters" ? "" : " AND file_id IN (SELECT id FROM files)"
+                try db.run("INSERT INTO \(t)(\(cols)) SELECT \(cols) FROM snap_\(t) WHERE snap=?\(still)", [.int(n)])
             }
         }
     }
@@ -797,14 +889,28 @@ public final class Store: @unchecked Sendable {
             for f in fileIDs {
                 try db.run("DELETE FROM cluster_members WHERE file_id=?", [.int(f)])
                 try db.run("INSERT INTO cluster_members(cluster_id, file_id, score) VALUES(?,?,0)", [.int(id), .int(f)])
-                try db.run("INSERT INTO pins(file_id, label) VALUES(?,?) ON CONFLICT(file_id) DO UPDATE SET label=excluded.label", [.int(f), .text(label)])
+                try db.run("DELETE FROM pins_waiting WHERE file_id=?", [.int(f)])
+                if label.isEmpty {
+                    // Still being named. An empty name would mean "keep on its own", so the choice waits for the name.
+                    try db.run("DELETE FROM pins WHERE file_id=?", [.int(f)])
+                    try db.run("INSERT INTO pins_waiting(file_id, cluster_id) VALUES(?,?)", [.int(f), .int(id)])
+                } else {
+                    try db.run("INSERT INTO pins(file_id, label) VALUES(?,?) ON CONFLICT(file_id) DO UPDATE SET label=excluded.label", [.int(f), .text(label)])
+                }
             }
             try dropEmptyClusters()
         }
     }
+    /// The collection has its name now: files put into it by hand before that are kept in it by that name.
+    private func settlePins(cluster id: Int64, label: String) throws {
+        guard !label.isEmpty else { return }
+        try db.run("INSERT OR REPLACE INTO pins(file_id, label) SELECT file_id, ? FROM pins_waiting WHERE cluster_id=?", [.text(label), .int(id)])
+        try db.run("DELETE FROM pins_waiting WHERE cluster_id=?", [.int(id)])
+    }
     public func removeFromGroups(fileIDs: [Int64]) throws {
         try db.transaction {
             for f in fileIDs {
+                try db.run("DELETE FROM pins_waiting WHERE file_id=?", [.int(f)])
                 try db.run("DELETE FROM cluster_members WHERE file_id=?", [.int(f)])
                 try db.run("INSERT INTO pins(file_id, label) VALUES(?, '') ON CONFLICT(file_id) DO UPDATE SET label=''", [.int(f)])
             }
@@ -844,7 +950,9 @@ public final class Store: @unchecked Sendable {
         guard !label.isEmpty, let old = try db.query("SELECT label FROM clusters WHERE id=?", [.int(id)]).first?["label"].string else { return }
         try db.transaction {
             try db.run("UPDATE clusters SET label=? WHERE id=?", [.text(label), .int(id)])
-            try db.run("UPDATE pins SET label=? WHERE label=?", [.text(label), .text(old)])
+            // An empty name in pins means "keep on its own": naming a new collection must not gather those files.
+            if !old.isEmpty { try db.run("UPDATE pins SET label=? WHERE label=?", [.text(label), .text(old)]) }
+            try settlePins(cluster: id, label: label)
         }
         carryLook(from: old, to: label)
         rememberUserLabel(label)
@@ -911,6 +1019,7 @@ public final class Store: @unchecked Sendable {
     public func nameCluster(_ id: Int64, label: String, description: String, rationale: String) throws {
         try db.run("UPDATE clusters SET label=?, description=?, rationale=? WHERE id=?",
                    [.text(label), .text(description), .text(rationale), .int(id)])
+        try settlePins(cluster: id, label: label)
     }
     public func cluster(forFile id: Int64) throws -> Cluster? {
         try clusters().first { $0.memberIDs.contains(id) }
@@ -1104,6 +1213,10 @@ public final class Store: @unchecked Sendable {
     public func setApproved(opID: Int64, _ on: Bool) throws {
         try db.run("UPDATE plan_ops SET approved=? WHERE id=?", [.int(on ? 1 : 0), .int(opID)])
     }
+    /// Many at once, as one write.
+    public func setApproved(opIDs: [Int64], _ on: Bool) throws {
+        try db.transaction { for id in opIDs { try setApproved(opID: id, on) } }
+    }
     public func setOpStatus(opID: Int64, status: String, note: String? = nil) throws {
         try db.run("UPDATE plan_ops SET status=?, note=? WHERE id=?", [.text(status), .opt(note), .int(opID)])
     }
@@ -1136,7 +1249,7 @@ public final class Store: @unchecked Sendable {
     }
     /// A file Sheaf moved to the Trash is kept, marked as missing, so it can come back with its groups.
     public func setTrashed(fileID: Int64, _ on: Bool) throws {
-        try db.run("UPDATE files SET missing=? WHERE id=?", [.int(on ? 1 : 0), .int(fileID)])
+        try db.run("UPDATE files SET missing=?, missing_at=? WHERE id=?", [.int(on ? 1 : 0), on ? .double(Store.now) : .null, .int(fileID)])
         if on { try db.run("DELETE FROM relationships WHERE a=? OR b=?", [.int(fileID), .int(fileID)]) }
     }
     public func setJournalState(_ id: Int64, _ s: String) throws {

@@ -22,6 +22,16 @@
 - Names have to be true: a collection is called Tickets only when it holds tickets. No more "Screenshots 11": screenshots are named after the app they show, or kept together.
 - Cmd 2 to Cmd 9 open the screens in the sidebar.
 - The quick panel and the menu bar panel no longer show a white strip above or below.
+- A file you move or rename in Finder keeps its collection and its name in Sheaf, and is not read again.
+- If the AI stumbles while files are being read, those files stay in their collections and are tried again the next time you check for changes.
+- Organise no longer offers an app, a photo library or a software project as a folder for your files, and moves files with very long or unusual names too.
+- If moving files fails partway and something cannot be put back, Sheaf says exactly what, and Undo stays available.
+- Search looks for "movie ticket" or "excel certificate" in every file, not only in videos or spreadsheets.
+- What Sheaf read from a file is erased 30 days after the file is gone.
+- Files that are only in iCloud are not downloaded just to be read, and half-finished downloads are left alone.
+- Scans with a stamp or "Scanned by" line on them are read properly.
+- Canvas no longer closes the app on a rent agreement that starts in the future.
+- Quicker and smoother on large libraries: scanning, linking, Organise and undo no longer hold up the window.
 
 ## 0.1.7 (2026-12-22)
 

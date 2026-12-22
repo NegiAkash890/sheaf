@@ -12,6 +12,18 @@ public enum PathSafety {
         return s
     }
 
+    /// Whether a moved file keeps the name it already has, or that name with a number ("report.pdf", "report 2.pdf"). Such a
+    /// name is on disk already, however long or odd it is, so the rules for names Sheaf makes up do not apply to it.
+    static func keepsName(_ name: String, of original: String) -> Bool {
+        if name == original { return true }
+        let stem = (original as NSString).deletingPathExtension, ext = (original as NSString).pathExtension
+        guard (name as NSString).pathExtension == ext else { return false }
+        let new = (name as NSString).deletingPathExtension
+        guard new.hasPrefix(stem + " ") else { return false }
+        let number = new.dropFirst(stem.count + 1)
+        return !number.isEmpty && number.count <= 4 && number.allSatisfy { ("0"..."9").contains($0) }
+    }
+
     /// "KyotoTripNotes" or "kyoto_trip_notes" -> "Kyoto Trip Notes". Names that already contain spaces are left alone.
     /// Puts back spaces a model glued out: "Riya_Kapoor_Resume2024" -> "Riya Kapoor Resume 2024",
     /// "DessertRecipes" -> "Dessert Recipes", "V2Ideas" -> "V2 Ideas". Short brand-style words

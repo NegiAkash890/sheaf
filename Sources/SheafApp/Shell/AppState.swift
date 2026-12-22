@@ -291,7 +291,7 @@ final class AppState: ObservableObject {
         let shotSample = ProcessInfo.processInfo.environment["SHEAF_SHOT_SAMPLE"] != nil
         isSample = sample || shotSample
         let path = sample ? SampleLibrary.prepare() : (ProcessInfo.processInfo.environment["SHEAF_DB"] ?? Store.defaultPath())
-        store = try! Store(path: path)
+        store = AppState.openStore(path)
         renameEnabled = store.setting("renameEnabled") == "1"
         interrupted = (sample || shotSample) ? [] : ((try? FileOperator(store: store).recoverInterrupted()) ?? [])
         if !isSample {
@@ -318,6 +318,27 @@ final class AppState: ObservableObject {
             }
         }
         Task { await refreshAI(); if !isSample { resumeNaming() } }
+    }
+
+    /// Opens the library. When it cannot be opened, says so and offers what can be done, instead of closing without a word.
+    private static func openStore(_ path: String) -> Store {
+        while true {
+            let problem: String
+            do { return try Store(path: path) } catch { problem = "\(error)" }
+            let a = NSAlert()
+            a.messageText = "Sheaf could not open its library"
+            a.informativeText = "Your files are fine. Another copy of Sheaf may be open, or the library may be damaged. Starting fresh keeps the old library beside the new one and reads your folders again.\n\n\(problem)"
+            a.addButton(withTitle: "Try Again")
+            a.addButton(withTitle: "Quit")
+            a.addButton(withTitle: "Start Fresh")
+            switch a.runModal() {
+            case .alertFirstButtonReturn: continue
+            case .alertThirdButtonReturn:
+                let stamp = Int(Date().timeIntervalSince1970)
+                for ext in ["", "-wal", "-shm"] { try? FileManager.default.moveItem(atPath: path + ext, toPath: "\(path).old-\(stamp)\(ext)") }
+            default: exit(0)
+            }
+        }
     }
 
     // MARK: Watching folders
@@ -348,7 +369,7 @@ final class AppState: ObservableObject {
         pendingRescan?.cancel()
         let work = DispatchWorkItem { [weak self] in
             guard let self, self.watchFolders else { return }
-            guard !self.busy else { self.foldersChanged(); return }      // try again after the current run
+            guard !self.busy, !self.changingFiles else { self.foldersChanged(); return }      // try again after the current run
             self.scan {
                 // Counted in the library itself: the lists on screen are refreshed a moment later.
                 let ready = self.store.readable((try? self.store.pendingFiles()) ?? []).count
@@ -781,7 +802,13 @@ final class AppState: ObservableObject {
         let store = self.store
         Task {
             let c = await Task.detached { (try? store.clusters()) ?? [] }.value
-            self.clusters = c
+            guard let root = self.selectedRoot else { self.clusters = c; return }
+            // With one folder chosen, only its collections are shown, also while they are being named.
+            self.clusters = c.compactMap { c in
+                var c = c
+                c.memberIDs = c.memberIDs.filter { self.allFiles[$0]?.rootID == root }
+                return c.memberIDs.isEmpty ? nil : c
+            }
         }
     }
 
@@ -792,6 +819,7 @@ final class AppState: ObservableObject {
         if offline.count == 1 { parts.append("“\(offline[0].name)” is not connected") }
         if offline.count > 1 { parts.append("\(offline.count) folders are not connected") }
         if closedFolders > 0 { parts.append("\(closedFolders) \(closedFolders == 1 ? "folder" : "folders") could not be opened") }
+        if onlyInCloud > 0 { parts.append("\(onlyInCloud) \(onlyInCloud == 1 ? "file is" : "files are") only in the cloud") }
         if c.pending > 0 { parts.append("\(c.pending) waiting to be read") }
         if c.pending > 0, let w = try? store.waitingInCollections(), !w.ready.isEmpty { parts.append("Collections will update when reading finishes") }
         if c.failed > 0 { parts.append("\(c.failed) could not be read") }
@@ -991,12 +1019,20 @@ final class AppState: ObservableObject {
     @Published var offlineRoots: Set<Int64> = []
     /// Folders inside the added ones that the last scan could not open.
     private var closedFolders = 0
+    /// Files the last scan met whose content is only in iCloud or a similar service. Reading them would download them.
+    private var onlyInCloud = 0
     /// Added folders the last scan could not read. macOS can refuse a folder that looks readable.
     private var refusedRoots: Set<Int64> = []
 
     func scan(reread: Bool = false, then: (() -> Void)? = nil) {
         guard !busy else { return }
+        // Files are on the move just now: look a moment later, or one could be caught halfway.
+        guard !changingFiles else {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.scan(reread: reread, then: then) }
+            return
+        }
         busy = true
+        scanning = true
         status = "Scanning"
         let store = self.store
         Task.detached {
@@ -1005,7 +1041,9 @@ final class AppState: ObservableObject {
             if reread { _ = try? store.markReadablePending() }
             await MainActor.run {
                 self.busy = false
+                self.scanning = false
                 self.closedFolders = total.unreadableFolders
+                self.onlyInCloud = total.onlyInCloud
                 self.refusedRoots = Set(total.offlineRoots)
                 self.reload()
                 if total.added + total.changed + total.removed > 0 {
@@ -1282,8 +1320,10 @@ final class AppState: ObservableObject {
     }
 
     /// Scan, then understand every new or changed file, then refresh relationships and groups.
+    /// Files that could not be read before get another try, as this was asked for by hand.
     func understand() {
-        guard !busy else { return }
+        guard !busy, !changingFiles else { return }
+        _ = try? store.requeueFailed()
         scan { [weak self] in self?.runIndex() }
     }
 
@@ -1345,7 +1385,7 @@ final class AppState: ObservableObject {
             reload()
             finishedReading()
             // Collections made before the writing model arrived get their names now.
-            if OllamaClient.has(chatModel, in: installedModels) && clustersNeedingNames(store) > 0 { resumeNaming() } else { checkNames() }
+            if OllamaClient.has(chatModel, in: installedModels) && clustersNeedingNames(store) > 0, !cancelFlag { resumeNaming() } else { checkNames() }
             if let e = err ?? (summary.failed > 0 ? summary.firstError : nil) {
                 alert = summary.failed > 0 ? "\(summary.failed) file(s) could not be understood. \(e)" : e
             }
@@ -1360,6 +1400,8 @@ final class AppState: ObservableObject {
         let engine = ClusterEngine(store: store, ai: ai)
         let tidied = (try? engine.tidyNames()) ?? 0
         guard clustersNeedingNames(store) > 0 else { if tidied > 0 { reload() }; checkNames(); return }
+        // Stop was for the run it was pressed in, not for every one after it.
+        _cancel.value = false
         busy = true; progress = 0; status = "Naming collections"
         Task {
             _ = try? await engine.nameUnnamed(progress: { done, total in
@@ -1432,6 +1474,7 @@ final class AppState: ObservableObject {
                     confirm: "Read Now", art: .wheat) { [weak self] in self?.understand() }
             return
         }
+        _cancel.value = false
         busy = true; progress = 0; status = "Sorting into collections"
         let store = self.store, ai = self.ai
         Task {
@@ -1557,18 +1600,33 @@ final class AppState: ObservableObject {
 
     var organiseRoot: RootFolder? { roots.first { $0.id == selectedRoot } ?? roots.first }
 
+    /// Files are being moved, put back or trashed. Nothing else that reads or moves files starts meanwhile.
+    @Published private(set) var changingFiles = false
+    private var scanning = false
+    private var proposing = false
+
+    /// Changes files off the main thread, so the window stays responsive, and hands the outcome back. A scan that is under way
+    /// is let finish first: it would take a file caught halfway for a new one.
+    private func changeFiles<T>(_ doing: String, _ work: @escaping @Sendable () throws -> T, then: @escaping @MainActor (T) -> Void) {
+        guard !changingFiles else { return }
+        changingFiles = true
+        if !busy { status = doing }
+        Task { @MainActor in
+            while scanning { try? await Task.sleep(nanoseconds: 100_000_000) }
+            let outcome = await Task.detached(priority: .userInitiated) { Result { try work() } }.value
+            changingFiles = false
+            switch outcome {
+            case .success(let value): then(value)
+            case .failure(let error): alert = "\(error)"; reload()
+            }
+        }
+    }
+
     func propose() {
-        guard let root = organiseRoot, !busy else { return }
+        guard let root = organiseRoot, !busy, !changingFiles else { return }
         store.setSetting("renameEnabled", renameEnabled ? "1" : "0")
         let rename = renameEnabled, store = self.store, ai = self.ai
-        let finish = {
-            do {
-                self.planID = try Organizer(store: store).propose(rootID: root.id, rename: rename)
-                self.lastApplied = nil
-                self.reload()
-            } catch { self.alert = "\(error)" }
-        }
-        guard rename else { finish(); return }
+        guard rename else { makePlan(root: root.id, rename: false); return }
         // Clearer names need the reasoning model, but only for grouped files that have none yet.
         busy = true; progress = 0; status = "Thinking of clearer names"
         Task {
@@ -1580,22 +1638,45 @@ final class AppState: ObservableObject {
                     }
                 }
             }.value
+            // The plan is on its way before the run counts as over, or the screen would start one of its own.
+            makePlan(root: root.id, rename: rename)
             busy = false; progress = nil
-            finish()
+        }
+    }
+
+    /// Works a plan out in the background. `quiet` keeps a failure to itself, for a plan nobody asked for.
+    private func makePlan(root: Int64, rename: Bool, quiet: Bool = false) {
+        guard !proposing else { return }
+        proposing = true
+        let store = self.store
+        Task {
+            let outcome = await Task.detached(priority: .userInitiated) { Result { try Organizer(store: store).propose(rootID: root, rename: rename) } }.value
+            proposing = false
+            switch outcome {
+            case .success(let id): planID = id; if !quiet { lastApplied = nil }; reload()
+            case .failure(let error): if !quiet { alert = "\(error)" }
+            }
         }
     }
 
     /// Opening Organise with collections but no plan builds one straight away from what is already known:
     /// folders from the collections, and any clearer names already worked out. No model is called, so it is
-    /// instant. "Propose Again" with clearer names on is still what asks the model for new names.
+    /// quick. "Propose Again" with clearer names on is still what asks the model for new names.
     func proposeIfMissing() {
-        guard planID == nil, !busy, !clusters.isEmpty, let root = organiseRoot else { return }
-        do { planID = try Organizer(store: store).propose(rootID: root.id, rename: renameEnabled); reload() } catch {}
+        guard planID == nil, !busy, !changingFiles, !clusters.isEmpty, let root = organiseRoot else { return }
+        makePlan(root: root.id, rename: renameEnabled, quiet: true)
     }
 
-    func setApproved(_ op: PlanOp, _ on: Bool) { try? store.setApproved(opID: op.id, on); reload() }
-    func setApproved(_ ops: [PlanOp], _ on: Bool) { for o in ops { try? store.setApproved(opID: o.id, on) }; reload() }
-    func setAllApproved(_ on: Bool) { for o in planOps { try? store.setApproved(opID: o.id, on) }; reload() }
+    // A tick only changes its own row, so nothing else is read again.
+    func setApproved(_ op: PlanOp, _ on: Bool) { setApproved([op], on) }
+    func setAllApproved(_ on: Bool) { setApproved(planOps, on) }
+    func setApproved(_ ops: [PlanOp], _ on: Bool) {
+        let ids = Set(ops.map(\.id))
+        do { try store.setApproved(opIDs: Array(ids), on) } catch { alert = "\(error)"; reload(); return }
+        var changed = planOps
+        for i in changed.indices where ids.contains(changed[i].id) { changed[i].approved = on }
+        planOps = changed
+    }
 
     func discardPlan() {
         if let p = planID { try? store.setPlanStatus(p, "discarded") }
@@ -1604,21 +1685,26 @@ final class AppState: ObservableObject {
 
     func applyPlan() {
         guard let pid = planID, !busy else { return }
-        do {
-            let r = try FileOperator(store: store).apply(planID: pid)
+        let store = self.store
+        changeFiles("Moving files", { try FileOperator(store: store).apply(planID: pid) }) { [weak self] r in
+            guard let self else { return }
             if r.rolledBack {
                 alert = "Something went wrong, so every change was undone. Nothing was moved. (\(r.error ?? ""))"
+            } else if !r.stuck.isEmpty {
+                // Undo stays on offer: the change is left open in History.
+                if !interrupted.contains(r.txID) { interrupted.append(r.txID) }
+                alert = "Something went wrong partway, and not everything could be put back. Undo is still in History.\n" + r.stuck.prefix(6).map { "• " + $0 }.joined(separator: "\n")
             } else {
                 lastApplied = r.txID
                 status = (r.moved == 1 ? "Moved 1 file" : "Moved \(r.moved) files") + (r.skipped.isEmpty ? "" : ", skipped \(r.skipped.count)")
             }
             reload()
-            if !r.skipped.isEmpty {
+            if r.stuck.isEmpty, !r.rolledBack, !r.skipped.isEmpty {
                 alert = "\(r.skipped.count) file(s) were left where they are:\n" + r.skipped.prefix(6).map {
                     "• \(($0.op.src as NSString).lastPathComponent): \($0.reason)"
                 }.joined(separator: "\n")
             }
-        } catch { alert = "\(error)" }
+        }
     }
 
     /// The last files moved to the Trash, for the "Put Back" bar.
@@ -1718,20 +1804,21 @@ final class AppState: ObservableObject {
     }
 
     private func trashConfirmed(_ list: [FileRecord]) {
-        do {
-            let r = try FileOperator(store: store).trash(fileIDs: list.map(\.id))
-            if let s = selectedFileID, list.contains(where: { $0.id == s }) { selectedFileID = nil }
+        let store = self.store, ids = list.map(\.id), first = list[0].name
+        changeFiles("Moving files to the Trash", { try FileOperator(store: store).trash(fileIDs: ids) }) { [weak self] r in
+            guard let self else { return }
+            if let s = selectedFileID, ids.contains(s) { selectedFileID = nil }
             graphRevision += 1
             reload()
             if r.trashed > 0 {
                 let tx = r.txID
-                offerUndo(r.trashed == 1 ? "Moved “\(list[0].name)” to the Trash" : "Moved \(r.trashed) files to the Trash", action: "Put Back") { [weak self] in
+                offerUndo(r.trashed == 1 ? "Moved “\(first)” to the Trash" : "Moved \(r.trashed) files to the Trash", action: "Put Back") { [weak self] in
                     self?.rollback(tx)
                 }
                 status = r.trashed == 1 ? "Moved 1 file to the Trash" : "Moved \(r.trashed) files to the Trash"
             }
             if !r.problems.isEmpty { alert = r.problems.joined(separator: "\n") }
-        } catch { alert = "\(error)" }
+        }
     }
 
     func undoTrash() {
@@ -1741,19 +1828,25 @@ final class AppState: ObservableObject {
     }
 
     func rollback(_ tx: Int64) {
-        // Files coming back from the Trash need their relationships worked out again.
-        let returning = ((try? store.journal(txID: tx)) ?? []).filter { $0.op == "trash" && $0.state == "done" }.compactMap(\.fileID)
         if lastTrash?.tx == tx { lastTrash = nil }
-        do {
+        let store = self.store
+        changeFiles("Putting files back", { () -> (FileOperator.RollbackResult, Bool) in
+            // Files coming back from the Trash need their relationships worked out again.
+            let returning = ((try? store.journal(txID: tx)) ?? []).filter { $0.op == "trash" && $0.state == "done" }.compactMap(\.fileID)
             let r = try FileOperator(store: store).rollback(txID: tx)
-            if !returning.isEmpty { try? RelationshipEngine(store: store).update(fileIDs: returning); graphRevision += 1 }
+            if !returning.isEmpty { try? RelationshipEngine(store: store).update(fileIDs: returning) }
+            return (r, !returning.isEmpty)
+        }) { [weak self] outcome in
+            guard let self else { return }
+            let (r, ties) = outcome
+            if ties { graphRevision += 1 }
             if lastApplied == tx { lastApplied = nil }
             interrupted.removeAll { $0 == tx }
             planID = nil; planOps = []
             reload()
             status = r.restored == 1 ? "Put 1 file back where it was" : "Put \(r.restored) files back where they were"
             if !r.problems.isEmpty { alert = r.problems.joined(separator: "\n") }
-        } catch { alert = "\(error)" }
+        }
     }
 
     /// Bumped when something is put back, so the logbook refreshes.
@@ -1761,15 +1854,26 @@ final class AppState: ObservableObject {
 
     /// Puts the given logged files back, skipping any that are gone. Never raises an error for those.
     func putBack(tx: Int64, entries: [JournalEntry]) {
-        let op = FileOperator(store: store)
-        var back = 0, trashed: [Int64] = []
-        for e in entries { if (try? op.putBack(txID: tx, entryID: e.id)) == true { back += 1; if e.op == "trash", let f = e.fileID { trashed.append(f) } } }
         if lastTrash?.tx == tx { lastTrash = nil }
-        if !trashed.isEmpty { try? RelationshipEngine(store: store).update(fileIDs: trashed); graphRevision += 1 }
-        planID = nil; planOps = []
-        reload()
-        historyRevision &+= 1
-        if back > 0 { status = back == 1 ? "Put 1 file back" : "Put \(back) files back" }
+        let store = self.store
+        changeFiles("Putting files back", { () -> (Int, Bool) in
+            let op = FileOperator(store: store)
+            var back = 0, trashed: [Int64] = []
+            for e in entries where (try? op.putBack(txID: tx, entryID: e.id)) == true {
+                back += 1
+                if e.op == "trash", let f = e.fileID { trashed.append(f) }
+            }
+            if !trashed.isEmpty { try? RelationshipEngine(store: store).update(fileIDs: trashed) }
+            return (back, !trashed.isEmpty)
+        }) { [weak self] outcome in
+            guard let self else { return }
+            let (back, ties) = outcome
+            if ties { graphRevision += 1 }
+            planID = nil; planOps = []
+            reload()
+            historyRevision &+= 1
+            if back > 0 { status = back == 1 ? "Put 1 file back" : "Put \(back) files back" }
+        }
     }
 
     func canPutBack(_ e: JournalEntry) -> Bool { FileOperator(store: store).canPutBack(e) }

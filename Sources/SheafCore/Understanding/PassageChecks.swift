@@ -73,11 +73,14 @@ public enum PassageChecks {
         PassageLinker.find(name: word, in: text).map { $0.location }
     }
 
+    static let vocabularyWords: [(re: NSRegularExpression, label: String)] = vocabulary.map { w, l in
+        (try! NSRegularExpression(pattern: "(?<![\\p{L}])" + NSRegularExpression.escapedPattern(for: w) + "(?![\\p{L}])", options: [.caseInsensitive]), l)
+    }
+
     /// The label nearest before the amount, within the same clause.
     static func label(prefix: String, docLabel: String?) -> String? {
         var best: (Int, String)?
-        for (w, l) in vocabulary {
-            let re = try! NSRegularExpression(pattern: "(?<![\\p{L}])" + NSRegularExpression.escapedPattern(for: w) + "(?![\\p{L}])", options: [.caseInsensitive])
+        for (re, l) in vocabularyWords {
             if let m = re.matches(in: prefix, range: NSRange(location: 0, length: (prefix as NSString).length)).last,
                best == nil || m.range.location > best!.0 { best = (m.range.location, l) }
         }
@@ -140,7 +143,8 @@ public enum PassageChecks {
 
     /// Indian grouping for rupees (₹3,42,000), plain grouping for other sums.
     public static func rupees(_ v: Double) -> String {
-        let n = Int(v.rounded())
+        // A long reference number read as a sum would not fit a whole number.
+        guard let n = Int(exactly: v.rounded()) else { return "₹" + String(format: "%.0f", v) }
         var s = String(n)
         guard s.count > 3 else { return "₹" + s }
         let last3 = String(s.suffix(3)); s = String(s.dropLast(3))
@@ -247,7 +251,7 @@ public enum PassageChecks {
                 doc.fy = (y * 12 + 3, "FY \(y)-\(String(format: "%02d", (y + 1) % 100))")
             }
             if let m = term.firstMatch(in: l.text, range: NSRange(location: 0, length: ns.length)),
-               let n = Int(ns.substring(with: m.range(at: 1))), let start = month(in: ns.substring(with: m.range(at: 2))) {
+               let n = Int(ns.substring(with: m.range(at: 1))), n >= 1, let start = month(in: ns.substring(with: m.range(at: 2))) {
                 let startText = PassageLinker.dates(in: ns.substring(with: m.range(at: 2))).first?.label ?? monthName(start.index)
                 doc.terms.append(Term(label: "", start: start.index, months: n, startText: startText,
                                       passage: Passage(fileID: f.id, page: l.page, line: l.text, start: m.range.location, length: m.range.length)))
@@ -317,7 +321,8 @@ public enum PassageChecks {
             guard let first = found.min(), let last = found.max() else { continue }
             var expected = Set(first...last)
             let t = terms.first { $0.label == label }
-            if let t { expected.formUnion(t.start...min(t.start + t.months - 1, now)) }
+            // An agreement that starts after today has no months to account for yet.
+            if let t, t.start <= now { expected.formUnion(t.start...min(t.start + t.months - 1, now)) }
             guard found.count >= 2 || t != nil else { continue }
             let missing = expected.subtracting(found).filter { $0 <= now }.sorted()
             let latest = records.max { ($0.month ?? 0) < ($1.month ?? 0) }!

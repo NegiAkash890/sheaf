@@ -129,7 +129,7 @@ public struct FileTransaction: Identifiable, Hashable {
     public var id: Int64
     public var planID: Int64
     public var createdAt: Double
-    public var state: String     // applying | applied | interrupted | rolled_back | failed_rolled_back
+    public var state: String     // applying | applied | interrupted | rolled_back | rolled_back_partial | failed_rolled_back
     public var moveCount: Int
     /// Files this change moved to the Trash.
     public var trashCount: Int = 0
@@ -154,6 +154,10 @@ public struct ScanSummary: Equatable {
     public var unreadableFolders = 0
     /// Added folders that could not be read at all, such as one on a drive that is not connected.
     public var offlineRoots: [Int64] = []
+    /// Files moved or renamed outside Sheaf that kept their record.
+    public var followed = 0
+    /// Files whose content is only in the cloud, so they were not read.
+    public var onlyInCloud = 0
     public init(added: Int = 0, changed: Int = 0, unchanged: Int = 0, removed: Int = 0) {
         self.added = added; self.changed = changed; self.unchanged = unchanged; self.removed = removed
     }

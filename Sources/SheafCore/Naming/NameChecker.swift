@@ -110,7 +110,9 @@ public enum NameChecker {
             let hp = plain(head.name)
             people.removeAll { other in
                 let op = plain(other.name)
-                guard hp.count >= 8, op.count >= 8, hp == op || distance(hp, op) <= 1 else { return false }
+                // A letter dropped or doubled is a reading error. A letter swapped for another is usually a different
+                // person: "Karan Shah" and "Kiran Shah".
+                guard hp.count >= 8, op.count >= 8, hp == op || (hp.count != op.count && distance(hp, op) <= 1) else { return false }
                 head = Candidate(id: head.id, name: head.name, type: head.type, files: Array(Set(head.files + other.files)))
                 return true
             }

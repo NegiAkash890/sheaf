@@ -514,9 +514,26 @@ public final class ClusterEngine: @unchecked Sendable {
 
     func memberKinds(_ members: [FileRecord]) -> [Int64: String] {
         var k: [Int64: String] = [:]
-        for f in members { if let g = DocKind.guess(name: f.name, text: (try? store.excerpt(fileID: f.id, maxChars: 1500)) ?? "") { k[f.id] = DocKind.shelf(g) } }
+        for f in members { if let g = kind(of: f) { k[f.id] = g } }
         return k
     }
+
+    /// The kind of each file, worked out once for a run: naming asks for the same files' kinds many times over.
+    /// An empty text stands for a file of no known kind. Emptied when the collections are made again.
+    private var kindsSeen: [Int64: String] = [:]
+    private let kindsLock = NSLock()
+    private func kind(of f: FileRecord) -> String? {
+        kindsLock.lock()
+        let seen = kindsSeen[f.id]
+        kindsLock.unlock()
+        if let seen { return seen.isEmpty ? nil : seen }
+        let k = DocKind.guess(name: f.name, text: (try? store.excerpt(fileID: f.id, maxChars: 1500)) ?? "").map(DocKind.shelf)
+        kindsLock.lock()
+        kindsSeen[f.id] = k ?? ""
+        kindsLock.unlock()
+        return k
+    }
+    private func forgetKinds() { kindsLock.lock(); kindsSeen = [:]; kindsLock.unlock() }
 
     /// A plain name from the kind of papers most of the group is ("ID Documents"), for when the model's
     /// name was only a person's name.
@@ -808,7 +825,8 @@ public final class ClusterEngine: @unchecked Sendable {
         if !waiting.ready.isEmpty || (files.isEmpty && available.contains(where: { $0.status == .pending })) {
             return try store.clusters()
         }
-        // Files on a drive that is not connected cannot be read now. They keep their place (see below).
+        forgetKinds()
+        // Files on a drive that is not connected cannot be read now, and some could not be read this time. They keep their place (see below).
         let away = waiting.away
         let before = away.isEmpty ? [] : try store.clusters()
         let rels = try store.allRelationships().filter { files[$0.a] != nil && files[$0.b] != nil }

@@ -159,10 +159,15 @@ public enum PassageLinker {
     }
 
     /// Whole-word, case-insensitive places a name appears in a line.
-    public static func find(name: String, in text: String) -> NSRange? {
+    public static func find(name: String, in text: String) -> NSRange? { wholeWord(name).flatMap { find($0, in: text) } }
+
+    /// The pattern that finds a name. Made once when many lines are looked through for the same name.
+    static func wholeWord(_ name: String) -> NSRegularExpression? {
         let pattern = "(?<![\\p{L}\\p{N}])" + NSRegularExpression.escapedPattern(for: name) + "(?![\\p{L}\\p{N}])"
-        guard let re = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return nil }
-        return re.firstMatch(in: text, range: NSRange(location: 0, length: (text as NSString).length))?.range
+        return try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive])
+    }
+    static func find(_ re: NSRegularExpression, in text: String) -> NSRange? {
+        re.firstMatch(in: text, range: NSRange(location: 0, length: (text as NSString).length))?.range
     }
 
     // MARK: Lines
@@ -215,6 +220,8 @@ public enum PassageLinker {
         let n = files.count
         let limit = max(3, Int((Double(n) * 0.5).rounded(.up)))
         var found: [LinkKind: [String: [(fileID: Int64, passage: Passage, mention: Mention)]]] = [:]
+        // A short one-word name ("Rao") is usually part of a longer one and joins files weakly.
+        let longNames = Set(files.flatMap(\.names).map { $0.lowercased() }).filter { $0.contains(" ") }
 
         for f in files {
             let ls = lines(pages: f.pages)
@@ -230,18 +237,13 @@ public enum PassageLinker {
                 for m in amounts(in: line.text) { record(.amount, line, m) }
                 for m in dates(in: line.text) { record(.date, line, m) }
             }
-            // A short one-word name ("Rao") is usually part of a longer one and joins files weakly.
-            let allNames = Set(files.flatMap(\.names).map { $0.lowercased() })
             for name in Set(f.names.map { $0.trimmingCharacters(in: .whitespaces) }) where name.count >= 3 {
-                if !name.contains(" ") {
-                    if name.count < 5 { continue }
-                    let lower = name.lowercased()
-                    if allNames.contains(where: { $0 != lower && $0.contains(" ") && find(name: lower, in: $0) != nil }) { continue }
-                }
+                if !name.contains(" "), name.count < 5 { continue }
                 let key = name.lowercased()
-                guard !seen.contains("name|\(key)") else { continue }
+                guard !seen.contains("name|\(key)"), let re = wholeWord(name) else { continue }
+                if !name.contains(" "), longNames.contains(where: { find(re, in: $0) != nil }) { continue }
                 for line in ls {
-                    if let r = find(name: name, in: line.text) {
+                    if let r = find(re, in: line.text) {
                         record(.name, line, Mention(key: key, exactKey: key, label: (line.text as NSString).substring(with: r), range: r))
                         break
                     }

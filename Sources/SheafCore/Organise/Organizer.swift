@@ -41,7 +41,9 @@ public final class Organizer: @unchecked Sendable {
     /// 1. If most of the group already sits together in one subfolder, that folder is its
     ///    home: the rest joins it and nothing new is created.
     /// 2. Otherwise, if a folder directly inside `root` already carries the group's name
-    ///    (ignoring case and plurals), that folder is used.
+    ///    (ignoring case and plurals), that folder is used. A name that is only part of the other
+    ///    counts when they share two words or more: "Goa Trip" and "Goa Trip Photos", but not "Photos".
+    ///    Apps, photo libraries, software projects and generated folders are never used.
     /// 3. Otherwise a new folder named after the group is proposed.
     func home(for members: [FileRecord], root: RootFolder, label: String) -> (folder: String, existing: Bool, why: String) {
         let fm = FileManager.default
@@ -59,16 +61,26 @@ public final class Organizer: @unchecked Sendable {
                 .map { $0.hasSuffix("s") ? String($0.dropLast()) : $0 })
         }
         let want = words(label)
-        for name in ((try? fm.contentsOfDirectory(atPath: root.path)) ?? []).sorted() where !name.hasPrefix(".") {
-            var isDir: ObjCBool = false
-            let path = root.path + "/" + name
-            guard fm.fileExists(atPath: path, isDirectory: &isDir), isDir.boolValue else { continue }
-            let have = words(name)
-            if !have.isEmpty, !want.isEmpty, have.isSubset(of: want) || want.isSubset(of: have) {
-                return (path, true, "A folder called “\(name)” already exists here, so these files go into it instead of a new folder.")
+        // A folder with the same name comes before one that only shares words.
+        var same: [String] = [], alike: [String] = []
+        if !want.isEmpty {
+            for name in ((try? fm.contentsOfDirectory(atPath: root.path)) ?? []).sorted() where !name.hasPrefix(".") {
+                let have = words(name)
+                if have == want { same.append(name) }
+                else if have.count >= 2, want.count >= 2, have.isSubset(of: want) || want.isSubset(of: have) { alike.append(name) }
             }
         }
-        return (root.path + "/" + PathSafety.sanitizeComponent(label), false, "")
+        for name in same + alike {
+            var isDir: ObjCBool = false
+            let path = root.path + "/" + name, url = URL(fileURLWithPath: path)
+            guard fm.fileExists(atPath: path, isDirectory: &isDir), isDir.boolValue, !ScanPolicy.isPackage(url),
+                  !ScanPolicy.dependencyFolders.contains(name), !ScanPolicy.isProject(url) else { continue }
+            return (path, true, "A folder called “\(name)” already exists here, so these files go into it instead of a new folder.")
+        }
+        // A project of exactly this name is not a place for papers either, so the new folder gets a name beside it.
+        let fresh = root.path + "/" + PathSafety.sanitizeComponent(label), there = URL(fileURLWithPath: fresh)
+        let taken = fm.fileExists(atPath: fresh) && (ScanPolicy.isPackage(there) || ScanPolicy.isProject(there) || ScanPolicy.dependencyFolders.contains(there.lastPathComponent))
+        return (taken ? fresh + " Files" : fresh, false, "")
     }
 
     /// Builds a proposal for one folder. With `onlyGroup`, the proposal covers just that
@@ -93,8 +105,9 @@ public final class Organizer: @unchecked Sendable {
             for f in members {
                 var base = (f.name as NSString).deletingPathExtension
                 var renamed = false
-                if rename, let s = spelled[f.id] ?? f.suggestedName, !s.isEmpty, s.caseInsensitiveCompare(base) != .orderedSame {
-                    base = s; renamed = true
+                if rename, let s = spelled[f.id] ?? f.suggestedName, !s.isEmpty, s.caseInsensitiveCompare(base) != .orderedSame,
+                   case let clean = PathSafety.sanitizeComponent(s), !clean.isEmpty {
+                    base = clean; renamed = true
                 }
                 let ext = (f.name as NSString).pathExtension
                 func candidate(_ n: Int) -> String {

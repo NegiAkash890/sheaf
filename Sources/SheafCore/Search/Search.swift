@@ -21,6 +21,8 @@ public struct SearchHit: Identifiable, Hashable {
     public var z: Double? = nil
     /// Every word typed is in the file's name.
     public var nameMatch = false
+    /// Nothing of the kind asked for ("videos") fitted the other words, so every kind of file was searched.
+    public var beyondKind = false
 }
 
 /// What a query asks for literally, besides its meaning.
@@ -201,13 +203,25 @@ public final class SemanticSearch: @unchecked Sendable {
         }
     }
 
+    /// A word for a kind of file narrows the search to that kind. When nothing of that kind fits the other words, the words are
+    /// looked for in every file instead: "spreadsheet training certificate" may be a PDF.
     public func search(_ query: String, limit: Int = 200, within: Set<Int64>? = nil, patience: Double? = nil) async throws -> [SearchHit] {
+        let hits = try await find(query, limit: limit, within: within, patience: patience, filtering: true)
+        guard hits.allSatisfy({ $0.weak }) else { return hits }
+        let filters = QueryFilters.parse(query)
+        guard filters.onlyKinds, !filters.rest.trimmingCharacters(in: .whitespaces).isEmpty else { return hits }
+        let wide = try await find(query, limit: limit, within: within, patience: patience, filtering: false)
+        guard wide.contains(where: { !$0.weak }) else { return hits }
+        return wide.map { h in var h = h; h.beyondKind = true; return h }
+    }
+
+    private func find(_ query: String, limit: Int, within: Set<Int64>?, patience: Double?, filtering: Bool) async throws -> [SearchHit] {
         var q = QueryFilters.plain(query.trimmingCharacters(in: .whitespacesAndNewlines))
         guard !q.isEmpty else { return [] }
         // Kind, age, size, folder and name ("pkg files", "pdfs from last week about rent") are filters,
         // one lookup on the files table. Only what is left is searched by meaning; with nothing left,
         // no model is called at all.
-        let filters = QueryFilters.parse(q)
+        let filters = filtering ? QueryFilters.parse(q) : QueryFilters()
         var allowed: Set<Int64>? = within
         if !filters.isEmpty {
             var ids = store.fileIDs(passing: filters)
@@ -229,8 +243,15 @@ public final class SemanticSearch: @unchecked Sendable {
         var holders: [String: Set<Int64>] = [:]
         var inName: [Int64: Bool] = [:]
         var idf: [String: Double] = [:]
+        var namesWith: [String: Set<Int64>] = [:]
+        func filesNamed(_ t: String) -> Set<Int64> {
+            if let known = namesWith[t] { return known }
+            let ids = store.fileIDs(nameContaining: t)
+            namesWith[t] = ids
+            return ids
+        }
         for t in parts.all {
-            let named = store.fileIDs(nameContaining: t)
+            let named = filesNamed(t)
             for f in named { inName[f] = true }
             let has = store.fileIDs(textContaining: t).union(named)
             holders[t] = has
@@ -268,10 +289,9 @@ public final class SemanticSearch: @unchecked Sendable {
         }
         // Words typed that are in a file's name: all of them is a strong sign it is the file meant.
         let nameWords = parts.words.filter { $0.count >= 3 }
-        func nameHasAll(_ f: Int64) -> Bool { !nameWords.isEmpty && nameWords.allSatisfy { store.fileIDs(nameContaining: $0).contains(f) } }
         var nameAll: Set<Int64> = []
         if !nameWords.isEmpty {
-            nameAll = nameWords.dropFirst().reduce(store.fileIDs(nameContaining: nameWords[0])) { $0.intersection(store.fileIDs(nameContaining: $1)) }
+            nameAll = nameWords.dropFirst().reduce(filesNamed(nameWords[0])) { $0.intersection(filesNamed($1)) }
         }
 
         let must = parts.must

@@ -14,6 +14,8 @@ public final class FileOperator: @unchecked Sendable {
     /// Test hooks that simulate an I/O failure or a crash after N successful moves.
     public var failAfterMoves: Int?
     public var crashAfterMoves: Int?
+    /// Test hook: runs just before a failed change is undone.
+    var beforeUndo: () -> Void = {}
 
     /// Moves one file to the Trash and returns where it went. Tests replace it so they never touch the real Trash.
     public var trashItem: (URL) throws -> URL = { url in
@@ -70,7 +72,10 @@ public final class FileOperator: @unchecked Sendable {
         public var txID: Int64
         public var moved = 0
         public var skipped: [(op: PlanOp, reason: String)] = []
+        /// Something failed and everything was put back.
         public var rolledBack = false
+        /// Something failed and not everything could be put back: what is still out of place, in words. Undo stays available.
+        public var stuck: [String] = []
         public var error: String?
     }
     public struct RollbackResult {
@@ -94,9 +99,17 @@ public final class FileOperator: @unchecked Sendable {
             throw OpRejected(reason: "Move would leave the folders you added to Sheaf")
         }
         let rel = String(dst.dropFirst(rootStd.count + 1)).components(separatedBy: "/")
-        for c in rel {
-            guard !c.isEmpty, c != ".", c != "..", !c.hasPrefix("."), c.utf8.count <= 255,
-                  PathSafety.sanitizeComponent(c) == c else { throw OpRejected(reason: "Unsafe name “\(c)”") }
+        var here = rootStd
+        for (i, c) in rel.enumerated() {
+            here += "/" + c
+            let last = i == rel.count - 1
+            guard !c.isEmpty, c != ".", c != "..", !c.hasPrefix("."), c.utf8.count <= 255 else { throw OpRejected(reason: "Unsafe name “\(c)”") }
+            // Names already on disk are kept as they are; only new ones have to follow Sheaf's own rules.
+            let already = last ? PathSafety.keepsName(c, of: (src as NSString).lastPathComponent) : fm.fileExists(atPath: here)
+            guard already || PathSafety.sanitizeComponent(c) == c else { throw OpRejected(reason: "Unsafe name “\(c)”") }
+            if !last, ScanPolicy.isPackage(URL(fileURLWithPath: here)) {
+                throw OpRejected(reason: "“\(c)” is an app or a library, not a folder for files")
+            }
         }
         guard let rec = try store.file(op.fileID), rec.path == src else { throw OpRejected(reason: "File record no longer matches") }
         guard let attrs = try? fm.attributesOfItem(atPath: src), attrs[.type] as? FileAttributeType == .typeRegular else {
@@ -169,11 +182,25 @@ public final class FileOperator: @unchecked Sendable {
             return result                      // leaves the transaction in state "applying"
         } catch {
             // Any unexpected failure: undo everything this transaction did.
-            _ = try? rollbackEntries(txID: tx)
-            try store.setTransactionState(tx, "failed_rolled_back")
-            result.rolledBack = true
             result.error = "\(error)"
             result.moved = 0
+            // Whatever goes wrong from here on, the change stays open: History can undo it, now or at the next launch.
+            try? store.setTransactionState(tx, "interrupted")
+            beforeUndo()
+            var problems: [String] = []
+            do { problems = try rollbackEntries(txID: tx).problems } catch { problems = ["\(error)"] }
+            let left = Set(((try? store.journal(txID: tx)) ?? []).filter { $0.op == "move" && $0.state == "done" }.compactMap(\.fileID))
+            // Moves that were put back are proposed again, so the same plan can be tried once more.
+            for op in (try? store.planOps(planID)) ?? [] where op.status == "applied" && !left.contains(op.fileID) {
+                try? store.setOpStatus(opID: op.id, status: "proposed")
+            }
+            if problems.isEmpty && left.isEmpty {
+                try store.setTransactionState(tx, "failed_rolled_back")
+                result.rolledBack = true
+            } else {
+                result.moved = left.count
+                result.stuck = problems.isEmpty ? ["\(left.count) moved files could not be put back."] : problems
+            }
             return result
         }
         try store.setTransactionState(tx, "applied")
@@ -181,15 +208,57 @@ public final class FileOperator: @unchecked Sendable {
         return result
     }
 
+    /// A step that was started but never marked as finished: the disk says whether it happened.
+    private func settlePending(txID: Int64) throws {
+        for e in try store.journal(txID: txID) where e.state == "pending" {
+            switch e.op {
+            case "move" where fm.fileExists(atPath: e.dst) && !fm.fileExists(atPath: e.src):
+                try store.setJournalState(e.id, "done")
+                if let f = e.fileID { try store.updatePath(fileID: f, newPath: e.dst) }
+            case "mkdir" where fm.fileExists(atPath: e.dst):
+                try store.setJournalState(e.id, "done")
+            case "trash" where !fm.fileExists(atPath: e.src):
+                // It went to the Trash, but where in it was never written down. Look for it there.
+                guard let f = e.fileID, let rec = try store.file(f) else { continue }
+                if let at = inTrash(rec) {
+                    try store.db.run("UPDATE journal SET dst=? WHERE id=?", [.text(at), .int(e.id)])
+                    try store.setJournalState(e.id, "done")
+                } else { try store.setJournalState(e.id, "failed") }
+                try store.setTrashed(fileID: f, true)
+            default: break
+            }
+        }
+    }
+
+    /// The Trash to look in. Tests point it elsewhere.
+    public var trashFolder: URL? = try? FileManager.default.url(for: .trashDirectory, in: .userDomainMask, appropriateFor: nil, create: false)
+
+    /// Where a file is in the Trash, when there is exactly one there with its size, date and kind.
+    private func inTrash(_ f: FileRecord) -> String? {
+        guard let folder = trashFolder?.path, let names = try? fm.contentsOfDirectory(atPath: folder) else { return nil }
+        let same = names.map { folder + "/" + $0 }.filter { p in
+            guard (p as NSString).pathExtension.lowercased() == f.ext, let a = try? fm.attributesOfItem(atPath: p) else { return false }
+            return (a[.size] as? NSNumber)?.int64Value == f.size && abs(((a[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0) - f.mtime) < 1
+        }
+        return same.count == 1 ? same[0] : nil
+    }
+
     private func rollbackEntries(txID: Int64) throws -> RollbackResult {
+        try settlePending(txID: txID)
         var res = RollbackResult()
         for e in try store.journal(txID: txID).reversed() where e.state == "done" {
             switch e.op {
             case "move":
                 if fm.fileExists(atPath: e.dst) && !fm.fileExists(atPath: e.src) {
                     let parent = (e.src as NSString).deletingLastPathComponent
-                    if !fm.fileExists(atPath: parent) { try fm.createDirectory(atPath: parent, withIntermediateDirectories: true) }
-                    try fm.moveItem(atPath: e.dst, toPath: e.src)
+                    // One file that will not move must not keep the others from being put back.
+                    do {
+                        if !fm.fileExists(atPath: parent) { try fm.createDirectory(atPath: parent, withIntermediateDirectories: true) }
+                        try fm.moveItem(atPath: e.dst, toPath: e.src)
+                    } catch {
+                        res.problems.append("Could not put back \((e.src as NSString).lastPathComponent): \(error.localizedDescription)")
+                        continue
+                    }
                     try store.db.transaction {
                         try store.setJournalState(e.id, "undone")
                         if let f = e.fileID { try store.updatePath(fileID: f, newPath: e.src) }
@@ -201,8 +270,14 @@ public final class FileOperator: @unchecked Sendable {
             case "trash":
                 if !e.dst.isEmpty, fm.fileExists(atPath: e.dst), !fm.fileExists(atPath: e.src) {
                     let parent = (e.src as NSString).deletingLastPathComponent
-                    if !fm.fileExists(atPath: parent) { try fm.createDirectory(atPath: parent, withIntermediateDirectories: true) }
-                    try fm.moveItem(atPath: e.dst, toPath: e.src)
+                    // One file that will not move must not keep the others from being put back.
+                    do {
+                        if !fm.fileExists(atPath: parent) { try fm.createDirectory(atPath: parent, withIntermediateDirectories: true) }
+                        try fm.moveItem(atPath: e.dst, toPath: e.src)
+                    } catch {
+                        res.problems.append("Could not put back \((e.src as NSString).lastPathComponent): \(error.localizedDescription)")
+                        continue
+                    }
                     try store.db.transaction {
                         try store.setJournalState(e.id, "undone")
                         if let f = e.fileID { try store.setTrashed(fileID: f, false) }
@@ -265,14 +340,7 @@ public final class FileOperator: @unchecked Sendable {
     public func recoverInterrupted() throws -> [Int64] {
         var found: [Int64] = []
         for tx in try store.transactions() where tx.state == "applying" {
-            for e in try store.journal(txID: tx.id) where e.state == "pending" {
-                if e.op == "move", fm.fileExists(atPath: e.dst), !fm.fileExists(atPath: e.src) {
-                    try store.setJournalState(e.id, "done")
-                    if let f = e.fileID { try store.updatePath(fileID: f, newPath: e.dst) }
-                } else if e.op == "mkdir", fm.fileExists(atPath: e.dst) {
-                    try store.setJournalState(e.id, "done")
-                }
-            }
+            try settlePending(txID: tx.id)
             try store.setTransactionState(tx.id, "interrupted")
             found.append(tx.id)
         }

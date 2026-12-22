@@ -28,7 +28,10 @@ What came after `f148ecd`:
 - A folder that is away or locked is passed by (`Scanner.scanAll`, `Store.readable`), and collections wait until every file in them
   has been read (`Store.waitingInCollections`).
 
-The rule behind the last two: **what Sheaf cannot see or has not read stays as it was.**
+- The review of 23 December 2026 and its fixes, with one test each in `ReviewFixTests`. Also written without a compiler. `perf-0.1.7`
+  is merged. `SpeedTests` times a made-up library (see the top of that file).
+
+The rule behind the two before that: **what Sheaf cannot see or has not read stays as it was.**
 
 ## First three things to do
 

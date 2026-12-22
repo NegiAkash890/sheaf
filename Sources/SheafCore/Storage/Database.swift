@@ -55,21 +55,36 @@ public final class Database: @unchecked Sendable {
             let msg = db.map { String(cString: sqlite3_errmsg($0)) } ?? "cannot open"
             throw DBError(message: msg)
         }
-        try exec("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000; PRAGMA synchronous=NORMAL;")
+        // Waiting comes first, or another copy of the app holding the file for a moment would fail the very next step.
+        sqlite3_busy_timeout(db, 5000)
+        try exec("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA synchronous=NORMAL;")
     }
 
-    deinit { sqlite3_close_v2(db) }
+    deinit { forgetPrepared(); sqlite3_close_v2(db) }
+
+    /// Statements already prepared, by their text, so a query run for every file is not worked out again each time.
+    private var prepared: [String: OpaquePointer] = [:]
+    private func forgetPrepared() {
+        for s in prepared.values { sqlite3_finalize(s) }
+        prepared.removeAll()
+    }
 
     private var lastError: DBError { DBError(message: String(cString: sqlite3_errmsg(db))) }
 
     public func exec(_ sql: String) throws {
         lock.lock(); defer { lock.unlock() }
+        // Tables may change here, and a kept statement would still have the old columns. BEGIN and COMMIT change none.
+        if !["BEGIN IMMEDIATE", "COMMIT", "ROLLBACK"].contains(sql) { forgetPrepared() }
         guard sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK else { throw lastError }
     }
 
     private func prepare(_ sql: String, _ params: [DBValue]) throws -> OpaquePointer {
-        var stmt: OpaquePointer?
-        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK, let s = stmt else { throw lastError }
+        let s: OpaquePointer
+        if let kept = prepared.removeValue(forKey: sql) { s = kept } else {
+            var stmt: OpaquePointer?
+            guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK, let made = stmt else { throw lastError }
+            s = made
+        }
         for (i, p) in params.enumerated() {
             let idx = Int32(i + 1)
             let rc: Int32
@@ -86,12 +101,20 @@ public final class Database: @unchecked Sendable {
         return s
     }
 
+    /// Hands a statement back for the next time. It is taken out while in use, so it is never run twice at once.
+    private func keep(_ s: OpaquePointer, _ sql: String) {
+        sqlite3_reset(s); sqlite3_clear_bindings(s)
+        // Lists of ids written into the text would never be asked for again.
+        guard sql.count < 1000, prepared.count < 150, prepared[sql] == nil else { sqlite3_finalize(s); return }
+        prepared[sql] = s
+    }
+
     /// Runs a statement and returns the last inserted row id.
     @discardableResult
     public func run(_ sql: String, _ params: [DBValue] = []) throws -> Int64 {
         lock.lock(); defer { lock.unlock() }
         let s = try prepare(sql, params)
-        defer { sqlite3_finalize(s) }
+        defer { keep(s, sql) }
         var rc = sqlite3_step(s)
         while rc == SQLITE_ROW { rc = sqlite3_step(s) }
         guard rc == SQLITE_DONE else { throw lastError }
@@ -103,7 +126,7 @@ public final class Database: @unchecked Sendable {
     public func query(_ sql: String, _ params: [DBValue] = []) throws -> [Row] {
         lock.lock(); defer { lock.unlock() }
         let s = try prepare(sql, params)
-        defer { sqlite3_finalize(s) }
+        defer { keep(s, sql) }
         var rows: [Row] = []
         let n = sqlite3_column_count(s)
         var names: [String] = []
