@@ -58,12 +58,20 @@ struct GroupsView: View {
     static let looseID: Int64 = -1
     /// How wide the shelf is, so its books can be as big as the room allows.
     @State private var shelfRoom: CGFloat = 0
-    /// Books on the open shelf share the whole width between them, within reason. With many collections the row scrolls.
-    var shelfBook: CGFloat {
-        let n = CGFloat(max(1, shownClusters.count + (loose.isEmpty || !groupFilter.isEmpty ? 0 : 1)))
-        let fit = (shelfRoom - Gap.page * 2 - Gap.item * (n - 1)) / n / Book.outer(1)
-        return min(max(fit.rounded(.down), few ? 116 : 108), 172)
+    /// The leftmost book on the shelf, so the arrows know what is out of sight.
+    @State private var firstBook: Int64?
+    /// Books on the open shelf share the whole width between them. When they would get too small, as many as fit whole are
+    /// shown and the arrows at the ends turn to the rest.
+    var shelfPlan: (width: CGFloat, visible: Int) {
+        let n = max(1, shelfIDs.count), room = shelfRoom - Gap.page * 2, least: CGFloat = 140, most: CGFloat = 190
+        func width(_ k: Int) -> CGFloat { (room - Gap.item * CGFloat(k - 1)) / CGFloat(k) / Book.outer(1) }
+        guard room > 200 else { return (least, n) }
+        if width(n) >= least { return (min(width(n), most), n) }
+        let k = max(1, Int((room + Gap.item) / (Book.outer(least) + Gap.item)))
+        return (min(width(k), most), k)
     }
+    var shelfIDs: [Int64] { shownClusters.map(\.id) + (loose.isEmpty || !groupFilter.isEmpty ? [] : [Self.looseID]) }
+
     /// Few enough collections to stand on one shelf: the first one is open from the start.
     var few: Bool { state.clusters.count <= 8 }
     var openCluster: Cluster? { opened.flatMap { id in state.clusters.first { $0.id == id } } }
@@ -233,27 +241,53 @@ struct GroupsView: View {
             .overlay(alignment: .bottom) { Rectangle().fill(Theme.accent).frame(height: 3).offset(y: 3) }
     }
 
-    /// All the books in one row, the open one pulled out a little.
+    /// The books in one row, the open one pulled out a little. No scroll bar: a paper tag at each end says how many more
+    /// there are and turns to them. Swiping works too.
     func shelf(_ id: Int64) -> some View {
-        let width = shelfBook
-        return ScrollViewReader { proxy in
-            ScrollView(.horizontal) {
-                HStack(alignment: .bottom, spacing: Gap.item) {
-                    ForEach(shownClusters) { c in book(c, width: width).id(c.id) }
-                    if !loose.isEmpty && groupFilter.isEmpty { looseBook(width: width).id(Self.looseID) }
-                }
-                .padding(.horizontal, Gap.page).padding(.top, Gap.panel)
+        let plan = shelfPlan, ids = shelfIDs
+        let first = firstBook.flatMap { ids.firstIndex(of: $0) } ?? 0
+        let before = first, after = max(0, ids.count - first - plan.visible)
+        return ScrollView(.horizontal) {
+            HStack(alignment: .bottom, spacing: Gap.item) {
+                ForEach(shownClusters) { c in book(c, width: plan.width).id(c.id) }
+                if ids.last == Self.looseID { looseBook(width: plan.width).id(Self.looseID) }
             }
-            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
-            .overlay(alignment: .bottom) { Rectangle().fill(Theme.accent).frame(height: 3).padding(.horizontal, Gap.page).offset(y: 3) }
-            .onAppear { proxy.scrollTo(id, anchor: .center) }
-            .onChange(of: id) { _, new in withAnimation(Motion.standard) { proxy.scrollTo(new, anchor: .center) } }
+            .scrollTargetLayout()
+            .padding(.top, Gap.panel)
         }
+        .contentMargins(.horizontal, Gap.page, for: .scrollContent)
+        .scrollTargetBehavior(.viewAligned)
+        .scrollPosition(id: $firstBook, anchor: .leading)
+        .scrollIndicators(.never)
+        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+        .overlay(alignment: .bottom) { Rectangle().fill(Theme.accent).frame(height: 3).padding(.horizontal, Gap.page).offset(y: 3) }
+        .overlay(alignment: .leading) { if before > 0 { ShelfTag(count: before, forward: false) { turn(-1) } } }
+        .overlay(alignment: .trailing) { if after > 0 { ShelfTag(count: after, forward: true) { turn(1) } } }
+        .onAppear { bring(id, animated: false) }
+        .onChange(of: id) { _, new in bring(new, animated: true) }
         .fixedSize(horizontal: false, vertical: true)
         .background(GeometryReader { g in
             Color.clear.onAppear { shelfRoom = g.size.width }.onChange(of: g.size.width) { _, w in shelfRoom = w }
         })
         .padding(.bottom, 3)
+    }
+
+    /// Turns to the next or previous shelf-full.
+    func turn(_ d: Int) {
+        let ids = shelfIDs, seen = shelfPlan.visible
+        guard !ids.isEmpty else { return }
+        let now = firstBook.flatMap { ids.firstIndex(of: $0) } ?? 0
+        withAnimation(Motion.standard) { firstBook = ids[max(0, min(ids.count - seen, now + d * seen))] }
+    }
+
+    /// Makes sure the open book is in sight, moving the shelf only when it is not.
+    func bring(_ id: Int64, animated: Bool) {
+        let ids = shelfIDs, seen = shelfPlan.visible
+        guard ids.count > seen, let i = ids.firstIndex(of: id) else { return }
+        let now = firstBook.flatMap { ids.firstIndex(of: $0) } ?? 0
+        guard i < now || i >= now + seen else { return }
+        let to = ids[max(0, min(ids.count - seen, i - seen / 2))]
+        if animated { withAnimation(Motion.standard) { firstBook = to } } else { firstBook = to }
     }
 
     // MARK: The open book
@@ -822,5 +856,29 @@ private struct LiftingBook: View {
     var body: some View {
         Book(label: label, count: count, cloth: cloth, logo: logo, width: width, lifted: hover || on)
             .contentShape(Rectangle()).onHover { hover = $0 }
+    }
+}
+
+/// A paper tag at the end of the shelf: how many books are out of sight that way. Click to turn to them.
+private struct ShelfTag: View {
+    let count: Int
+    let forward: Bool
+    let action: () -> Void
+    @State private var hover = false
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 2) {
+                SheafIcons.sized(forward ? "chevron.right" : "chevron.left", 16)
+                Text("\(count)").font(.system(size: 11, weight: .semibold)).monospacedDigit()
+            }
+            .foregroundStyle(Theme.markText)
+            .frame(width: 26, height: 56)
+            .background(UnevenRoundedRectangle(topLeadingRadius: forward ? 4 : 0, bottomLeadingRadius: forward ? 4 : 0, bottomTrailingRadius: forward ? 0 : 4, topTrailingRadius: forward ? 0 : 4)
+                .fill(hover ? Theme.mark : Theme.cream).shadow(color: Theme.deep.opacity(0.25), radius: 3, y: 1))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).focusEffectDisabled().onHover { hover = $0 }
+        .help(forward ? "\(count) more" : "\(count) before these")
+        .accessibilityLabel(forward ? "Show \(count) more collections" : "Show \(count) earlier collections")
     }
 }
