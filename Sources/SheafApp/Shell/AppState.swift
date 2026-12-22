@@ -255,6 +255,9 @@ final class AppState: ObservableObject {
     @Published var searched = false
     /// The words the current results were found for, so a stale list is never opened by mistake.
     @Published var hitsQuery = ""
+    private var searchWork: Task<([SearchHit], [Thing]), Error>?
+    private var searchRun = 0
+    private var runningSearch = ""
     /// Names and groups related to the current search, and the one being browsed (if any).
     @Published var things: [Thing] = []
     @Published var scope: String?
@@ -1425,26 +1428,36 @@ final class AppState: ObservableObject {
     func runSearch() {
         activeThing = nil
         let q = query.trimmingCharacters(in: .whitespaces)
-        guard !q.isEmpty, !searching else { return }
+        guard !q.isEmpty, !(searching && q == runningSearch) else { return }
+        // The newest search is the one that matters: one still waiting for the model is dropped, so "pdfs" never queues behind "pd".
+        searchWork?.cancel()
+        searchWork = nil
+        searchRun += 1
+        let run = searchRun
+        runningSearch = q
         // "@goa rent" looks for rent in one collection only. An "@" that names none is just left out.
         let mention = CollectionMention.parse(q, in: clusters)
         let members = mention.flatMap { m in clusters.first { $0.id == m.id }.map { Set($0.memberIDs) } }
         let ask = CollectionMention.withoutQuestionMark(mention?.rest ?? q).replacingOccurrences(of: "(^|\\s)@", with: "$1", options: .regularExpression).trimmingCharacters(in: .whitespaces)
-        if mention == nil && ask.isEmpty { hits = []; things = []; scope = nil; hitsQuery = q; return }
+        if mention == nil && ask.isEmpty { hits = []; things = []; scope = nil; hitsQuery = q; searching = false; return }
         searching = true
-        let store = self.store, ai = self.ai
+        let store = self.store, ai = self.ai, patience: Double? = busy ? 2.5 : nil
+        let work = Task.detached { () -> ([SearchHit], [Thing]) in
+            let engine = SemanticSearch(store: store, ai: ai)
+            if let mention, ask.isEmpty {
+                return (try engine.files(for: Thing(kind: .group, refID: mention.id, name: mention.label, detail: "group", fileCount: members?.count ?? 0)), [])
+            }
+            let found = try await engine.search(ask, within: members, patience: patience)
+            return (found, mention == nil ? try engine.things(for: ask, hits: found) : [])
+        }
+        searchWork = work
         Task {
-            do {
-                let (found, related) = try await Task.detached { () -> ([SearchHit], [Thing]) in
-                    let engine = SemanticSearch(store: store, ai: ai)
-                    if let mention, ask.isEmpty {
-                        return (try engine.files(for: Thing(kind: .group, refID: mention.id, name: mention.label, detail: "group", fileCount: members?.count ?? 0)), [])
-                    }
-                    let found = try await engine.search(ask, within: members)
-                    return (found, mention == nil ? try engine.things(for: ask, hits: found) : [])
-                }.value
-                hits = found; things = related; scope = nil; hitsQuery = q
-            } catch { hits = []; things = []; alert = "\(error)" }
+            let result = await work.result
+            guard run == searchRun else { return }       // a newer search has taken over
+            switch result {
+            case .success(let (found, related)): hits = found; things = related; scope = nil; hitsQuery = q
+            case .failure(let error): hits = []; things = []; alert = "\(error)"
+            }
             searching = false
             searched = true
             // The person kept typing while this ran: search again for what is there now.

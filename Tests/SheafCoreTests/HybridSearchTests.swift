@@ -87,6 +87,42 @@ func makePDF(_ pages: [String], _ url: URL) {
     #expect(QueryFilters.parse("big house plans").isEmpty)
 }
 
+@Test func plainSentencesNeedNoSignInFront() {
+    func p(_ q: String) -> [String] { let f = QueryFilters.parse(q); return f.filters.map(\.label) + [f.rest] }
+    #expect(p("I want to search for screenshot from this week") == ["Screenshots", "This week", ""])
+    #expect(p("rent agreement from the last month") == ["Past month", "rent agreement"])
+    #expect(p("show me all pdfs from the last 3 days") == ["PDFs", "Past 3 days", ""])
+    #expect(p("images") == ["Images", ""])
+    #expect(p("zip") == ["Archives", ""])
+    #expect(QueryFilters.plain("where is my rent agreement") == "rent agreement")
+    // Not a request: left alone.
+    for q in ["search engine notes", "showroom invoice", "open source licence", "lookbook"] { #expect(QueryFilters.plain(q) == q) }
+}
+
+@Test func lastMonthIsTheMonthBeforeThisOne() {
+    let cal = Calendar.current
+    let now = cal.date(from: DateComponents(year: 2026, month: 12, day: 22, hour: 10))!
+    func range(_ q: String) -> [Double?] {
+        for f in QueryFilters.parse(q, now: now).filters { if case .modified(let a, let b) = f.kind { return [a, b] } }
+        return []
+    }
+    func at(_ y: Int, _ m: Int, _ d: Int) -> Double { cal.date(from: DateComponents(year: y, month: m, day: d))!.timeIntervalSince1970 }
+    #expect(range("bills from last month") == [at(2026, 11, 1), at(2026, 12, 1)])
+    #expect(range("photos from november") == [at(2026, 11, 1), at(2026, 12, 1)])
+    #expect(range("photos from november 2024") == [at(2024, 11, 1), at(2024, 12, 1)])
+    #expect(range("bills from the last month") == [now.timeIntervalSince1970 - 30 * 86_400, nil])
+}
+
+@Test func aFileThatArrivedThisWeekCountsAsThisWeeks() throws {
+    let s = try Store(path: ":memory:")
+    let root = try s.addRoot(path: "/virtual")
+    let now = Date().timeIntervalSince1970
+    // Written in 2023, downloaded an hour ago.
+    _ = try s.upsertScanned(rootID: root, path: "/virtual/a.pdf", name: "a.pdf", ext: "pdf", size: 1, mtime: 1_680_000_000, ctime: now - 3600, uti: nil)
+    _ = try s.upsertScanned(rootID: root, path: "/virtual/b.pdf", name: "b.pdf", ext: "pdf", size: 1, mtime: 1_680_000_000, ctime: 1_680_000_000, uti: nil)
+    #expect(s.fileIDs(passing: QueryFilters.parse("pdfs from this week")).count == 1)
+}
+
 @Test func filterOnlySearchListsFilesWithoutAnyModel() async throws {
     let dir = tempDir()
     for n in ["Zoom.pkg", "Docker.dmg", "notes.txt", "photo.jpg"] { write("x", dir.appendingPathComponent(n)) }

@@ -185,8 +185,24 @@ public final class SemanticSearch: @unchecked Sendable {
     /// Meaning-only results below this z-score are held back as noise.
     public static var noiseZ: Double { Double(ProcessInfo.processInfo.environment["SHEAF_NOISE_Z"] ?? "") ?? 2.2 }
 
-    public func search(_ query: String, limit: Int = 200, within: Set<Int64>? = nil) async throws -> [SearchHit] {
-        var q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+    /// The meaning of the words, from the local model. With `patience`, gives up after that many seconds: while files are being read
+    /// the model has a queue, and exact words now are worth more than meaning in half a minute.
+    private func vector(_ words: String, patience: Double?) async throws -> [Float]? {
+        let ai = self.ai
+        guard let patience else { return try await ai.embed([words], kind: .query).first }
+        return try await withThrowingTaskGroup(of: [Float]?.self) { group in
+            group.addTask { try await ai.embed([words], kind: .query).first }
+            group.addTask {
+                try await Task.sleep(nanoseconds: UInt64(patience * 1_000_000_000))
+                throw AIError("The local AI is busy reading files")
+            }
+            defer { group.cancelAll() }
+            return try await group.next() ?? nil
+        }
+    }
+
+    public func search(_ query: String, limit: Int = 200, within: Set<Int64>? = nil, patience: Double? = nil) async throws -> [SearchHit] {
+        var q = QueryFilters.plain(query.trimmingCharacters(in: .whitespacesAndNewlines))
         guard !q.isEmpty else { return [] }
         // Kind, age, size, folder and name ("pkg files", "pdfs from last week about rent") are filters,
         // one lookup on the files table. Only what is left is searched by meaning; with nothing left,
@@ -204,7 +220,7 @@ public final class SemanticSearch: @unchecked Sendable {
         let parts = QueryParts.parse(q)
         var qv: [Float]?
         var embedError: Error?
-        do { qv = try await ai.embed([q], kind: .query).first } catch { embedError = error }
+        do { qv = try await vector(q, patience: patience) } catch { embedError = error }
         if qv == nil, parts.all.isEmpty { if let embedError { throw embedError }; return [] }
 
         // 1. Exact words in the whole text and in names. Rare words count for more than common ones.

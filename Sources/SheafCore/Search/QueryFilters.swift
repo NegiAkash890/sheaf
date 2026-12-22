@@ -48,7 +48,23 @@ public struct QueryFilters: Equatable {
     ]
     static let fillers: Set<String> = ["file", "files", "all", "my", "the", "show", "find", "me", "of", "any", "some", "every"]
 
+    /// "I want to search for the rent agreement" asks for "rent agreement": the asking is not something to look for.
+    /// Only at the start, and only when something is left.
+    public static func plain(_ query: String) -> String {
+        let polite = "(?:(?:please|can you|could you|i want(?: you)? to|i need(?: you)? to|i wanna|i would like to|i['’]d like to|help me|let me)\\s+)*"
+        let asking = "(?:(?:search|look|looking|searching)\\s+for|(?:find|show|get|give|bring)\\s+(?:me|my|all|the)|find|i(?:['’]m| am)\\s+(?:looking|searching)\\s+for|where\\s+(?:is|are)|where['’]s|i\\s+(?:want|need))"
+        let small = "(?:\\s+(?:me|my|the|a|an|all|some))*\\s+"
+        let q = query.trimmingCharacters(in: .whitespaces)
+        guard let r = q.range(of: "^" + polite + asking + small, options: [.regularExpression, .caseInsensitive]) else { return query }
+        let rest = String(q[r.upperBound...])
+        return rest.contains(where: { $0.isLetter || $0.isNumber }) ? rest : query
+    }
+
     public static func parse(_ query: String, now: Date = Date()) -> QueryFilters {
+        var query = plain(query)
+        // Words that could mean something else in a longer search ("zip code", "doc brown") are plain enough on their own.
+        let alone = ["zip": "zips", "doc": "word docs", "docs": "word docs", "slides": "presentations", "sheets": "spreadsheets"]
+        if let whole = alone[query.trimmingCharacters(in: .whitespaces).lowercased()] { query = whole }
         var out = QueryFilters()
         var text = " " + query.lowercased().replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression) + " "
         func take(_ pattern: String, _ make: ([String]) -> Filter?) {
@@ -83,12 +99,31 @@ public struct QueryFilters: Equatable {
         // Dates.
         take("\\b(today)\\b") { g in Filter(kind: .modified(after: startOfToday, before: nil), words: g[0].trimmed, label: "Today") }
         take("\\b(yesterday)\\b") { g in Filter(kind: .modified(after: startOfToday - day, before: startOfToday), words: g[0].trimmed, label: "Yesterday") }
-        take("\\b(?:from |in |of )?(this|last|past) (week|month|year)\\b") { g in
-            let span: Double = g[2] == "week" ? 7 * day : (g[2] == "month" ? 30 * day : 365 * day)
-            let after = g[1] == "last" ? t - 2 * span : t - span
-            let before = g[1] == "last" ? t - span : nil
-            return Filter(kind: .modified(after: g[1] == "past" ? t - span : after, before: g[1] == "past" ? nil : before),
-                          words: g[0].trimmed, label: "\(g[1].capitalized) \(g[2])")
+        let spans: [String: Double] = ["day": day, "week": 7 * day, "month": 30 * day, "year": 365 * day]
+        let counts: [String: Double] = ["couple of": 2, "few": 3, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6]
+        take("\\b(?:from |in |of |during |within )?(?:the )?(?:last|past) (\\d+|couple of|few|two|three|four|five|six) (day|week|month|year)s?\\b") { g in
+            let n = counts[g[1]] ?? Double(g[1]) ?? 1
+            return Filter(kind: .modified(after: t - n * (spans[g[2]] ?? day), before: nil), words: g[0].trimmed, label: "Past \(Int(n)) \(g[2])\(n == 1 ? "" : "s")")
+        }
+        // "this month", "the last month" and "the past month" run up to now. "last month" is the month before this one.
+        take("\\b(?:from |in |of |during |within )?(the )?(this|last|past|previous) (week|month|year)\\b") { g in
+            let toNow = g[2] == "this" || g[2] == "past" || (g[2] == "last" && !g[1].isEmpty)
+            if toNow {
+                return Filter(kind: .modified(after: t - (spans[g[3]] ?? day), before: nil), words: g[0].trimmed,
+                              label: g[2] == "this" ? "This \(g[3])" : "Past \(g[3])")
+            }
+            let unit: Calendar.Component = g[3] == "week" ? .weekOfYear : (g[3] == "month" ? .month : .year)
+            guard let start = cal.dateInterval(of: unit, for: now)?.start, let before = cal.date(byAdding: unit, value: -1, to: start) else { return nil }
+            return Filter(kind: .modified(after: before.timeIntervalSince1970, before: start.timeIntervalSince1970), words: g[0].trimmed, label: "Last \(g[3])")
+        }
+        // "from november", "in march 2024". Without a year, the latest one that has begun.
+        let months = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"]
+        take("\\b(?:from|in|during) (\(months.joined(separator: "|")))(?: ((?:19|20)\\d\\d))?\\b") { g in
+            guard let m = months.firstIndex(of: g[1]) else { return nil }
+            let thisYear = cal.component(.year, from: now), thisMonth = cal.component(.month, from: now)
+            let year = Int(g[2]) ?? (m + 1 > thisMonth ? thisYear - 1 : thisYear)
+            guard let a = cal.date(from: DateComponents(year: year, month: m + 1, day: 1)), let b = cal.date(byAdding: .month, value: 1, to: a) else { return nil }
+            return Filter(kind: .modified(after: a.timeIntervalSince1970, before: b.timeIntervalSince1970), words: g[0].trimmed, label: "\(g[1].capitalized) \(year)")
         }
         take("\\b(?:from|in|since|during)\\s+((?:19|20)\\d\\d)\\b") { g in
             guard let y = Int(g[1]), let a = cal.date(from: DateComponents(year: y, month: 1, day: 1)),
@@ -155,8 +190,15 @@ extension Store {
             case .notKind(_, let exts):
                 sql += " AND lower(ifnull(ext,'')) NOT IN (\(exts.map { _ in "?" }.joined(separator: ",")))"; params += exts.map { .text($0) }
             case .modified(let a, let b):
-                if let a { sql += " AND mtime >= ?"; params.append(.double(a)) }
-                if let b { sql += " AND mtime < ?"; params.append(.double(b)) }
+                // A file counts by when it was changed or when it arrived here: last week's download can hold a page written in 2023.
+                switch (a, b) {
+                case let (a?, b?):
+                    sql += " AND ((mtime >= ? AND mtime < ?) OR (ifnull(ctime,0) >= ? AND ifnull(ctime,0) < ?))"
+                    params += [.double(a), .double(b), .double(a), .double(b)]
+                case let (a?, nil): sql += " AND max(mtime, ifnull(ctime,0)) >= ?"; params.append(.double(a))
+                case let (nil, b?): sql += " AND max(mtime, ifnull(ctime,0)) < ?"; params.append(.double(b))
+                case (nil, nil): break
+                }
             case .size(let lo, let hi):
                 if let lo { sql += " AND size >= ?"; params.append(.int(lo)) }
                 if let hi { sql += " AND size <= ?"; params.append(.int(hi)) }

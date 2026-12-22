@@ -56,6 +56,7 @@ struct SearchView: View {
                 }
                 if state.hits.first?.wordsOnly == true {
                     Label(state.settingUp ? "Matching exact words for now. Search by meaning starts when the AI finishes downloading."
+                          : state.modelsReady ? "Matching exact words while your files are being read. Search again afterwards to search by meaning too."
                           : "Matching exact words only. Set up the local AI in Settings to also search by meaning.", systemImage: "textformat.abc")
                         .font(.caption).foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
