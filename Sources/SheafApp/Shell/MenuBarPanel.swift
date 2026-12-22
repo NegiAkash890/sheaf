@@ -31,7 +31,7 @@ struct MenuBarPanel: View {
 
     var typed: String { state.query.trimmingCharacters(in: .whitespaces) }
     var rows: [QuickRow] {
-        if typed.isEmpty { return recents }
+        if typed.isEmpty { return Array(recents.prefix(wide ? 4 : 3)) }
         return state.visibleHits.prefix(5).map { QuickRow(id: $0.file.id, file: $0.file, detail: ($0.page.map { "p. \($0) · " } ?? "") + $0.passage.replacingOccurrences(of: "\n", with: " ")) }
     }
 
@@ -81,7 +81,7 @@ struct MenuBarPanel: View {
                 }
             }
             .padding(.horizontal, Gap.panel - 4).padding(.vertical, Gap.inside)
-            if !wide && typed.isEmpty && !largest.isEmpty { pile }
+            if typed.isEmpty && !largest.isEmpty { if wide { standing } else { pile } }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.deep, ignoresSafeAreaEdges: [])
@@ -89,6 +89,20 @@ struct MenuBarPanel: View {
     }
 
     var largest: [Cluster] { Array(state.clusters.filter { !$0.label.isEmpty }.sorted { $0.memberIDs.count > $1.memberIDs.count }.prefix(5)) }
+
+    /// The wide panel has room for books to stand, so they look as they do in the app.
+    var standing: some View {
+        HStack(alignment: .top, spacing: Gap.item) {
+            ForEach(state.clusters.filter { !$0.label.isEmpty }.sorted { $0.memberIDs.count > $1.memberIDs.count }.prefix(6)) { c in
+                ShelfBook(cluster: c, cloth: state.cloth(c.id), photo: Book.photo(of: c, in: state), width: Self.bookWidth) { showGroup(c.id) }
+            }
+        }
+        .padding(.horizontal, Gap.panel - 4).padding(.top, 6)
+        .frame(height: Book.height(Self.bookWidth) + 6, alignment: .bottom)
+    }
+    static let bookWidth: CGFloat = 88
+    /// Height below the search box. The same with books and with results, so typing does not make the panel jump.
+    static let wideHeight: CGFloat = 376
 
     /// The largest collections in a pile on the edge of the panel. While files are read it grows as they are found.
     var pile: some View {
@@ -147,7 +161,7 @@ struct MenuBarPanel: View {
 
     var recentList: some View {
         VStack(spacing: 0) {
-            ForEach(Array(rows.prefix(3).enumerated()), id: \.element.id) { i, r in row(i, r) }
+            ForEach(Array(rows.enumerated()), id: \.element.id) { i, r in row(i, r) }
         }
         .padding(Gap.small)
     }
@@ -183,7 +197,7 @@ struct MenuBarPanel: View {
                        help: state.pendingCount > 0 ? "Read \(state.pendingCount) new files" : "Check for changes") { state.understand() }
                 .disabled(state.busy || state.roots.isEmpty)
             IconButton(icon: "gearshape", help: "Settings") { showWindow(.settings) }
-            IconButton(icon: "power", help: "Quit Sheaf") { NSApp.terminate(nil) }
+            if !wide { IconButton(icon: "power", help: "Quit Sheaf") { NSApp.terminate(nil) } }
         }
         .foregroundStyle(Theme.ink)
         .padding(.leading, Gap.panel - 4).padding(.trailing, Gap.item).padding(.vertical, Gap.small)
@@ -192,11 +206,42 @@ struct MenuBarPanel: View {
 
     // MARK: From the shortcut: results on the left, the page on the right
 
-    var wideBody: some View {
+    @ViewBuilder var wideBody: some View {
+        if typed.isEmpty { wideRest } else { wideResults }
+    }
+
+    /// Before anything is typed: the books above, recent files on the left, what is waiting for you on the right.
+    var wideRest: some View {
+        let books: CGFloat = largest.isEmpty ? 0 : Book.height(Self.bookWidth) + 6 + 4
+        return VStack(spacing: 0) {
+            if !largest.isEmpty { Rectangle().fill(Theme.twine).frame(height: 4) }
+            HStack(alignment: .top, spacing: 0) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Recent").font(.noteStrong).foregroundStyle(.secondary).padding(.horizontal, Gap.small + 2).padding(.bottom, Gap.hair)
+                    ForEach(Array(rows.enumerated()), id: \.element.id) { i, r in row(i, r) }
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, Gap.small).padding(.top, Gap.item)
+                .frame(width: 350)
+                Rectangle().fill(Theme.hairline).frame(width: 1)
+                VStack(alignment: .leading, spacing: 0) {
+                    if state.busy { reading } else {
+                        if proposed > 0 { plan }
+                        if let next { coming(next) }
+                    }
+                    Spacer(minLength: 0)
+                    footer
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            .frame(height: Self.wideHeight - books)
+        }
+    }
+
+    var wideResults: some View {
         HStack(alignment: .top, spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
                 notes
-                if typed.isEmpty { Text("Recent").font(.noteStrong).foregroundStyle(.secondary).padding(.horizontal, Gap.inside).padding(.top, Gap.item) }
                 VStack(spacing: 0) { ForEach(Array(rows.enumerated()), id: \.element.id) { i, r in row(i, r) } }.padding(Gap.small)
                 Spacer(minLength: 0)
                 more.padding(.horizontal, Gap.inside).padding(.bottom, Gap.item)
@@ -204,7 +249,7 @@ struct MenuBarPanel: View {
             .frame(width: 320)
             pagePreview.frame(maxWidth: .infinity, maxHeight: .infinity).background(Theme.board)
         }
-        .frame(height: 372)
+        .frame(height: Self.wideHeight)
     }
 
     @ViewBuilder var pagePreview: some View {
@@ -262,7 +307,7 @@ struct MenuBarPanel: View {
 
     func row(_ i: Int, _ r: QuickRow) -> some View {
         let on = i == min(selected, rows.count - 1) && (wide || !typed.isEmpty)
-        return Button { if wide && !on { selected = i } else { open(r) } } label: {
+        return Button { if wide && !typed.isEmpty && !on { selected = i } else { open(r) } } label: {
             HStack(spacing: Gap.item) {
                 FileIcon(path: r.file.path, size: 32)
                 VStack(alignment: .leading, spacing: 1) {
@@ -336,7 +381,7 @@ struct MenuBarPanel: View {
         .onChange(of: typed) { _, _ in selected = 0 }
         .onChange(of: state.hitsQuery) { _, _ in selected = 0 }
         .onChange(of: state.quickPanelTick) { _, _ in searching = true; selected = 0; refreshRecents() }
-        .task(id: "\(state.quickPanelTick)-\(state.files.count)") { if !wide { await refreshNext() } }
+        .task(id: "\(state.quickPanelTick)-\(state.files.count)") { await refreshNext() }
         // Searches as you type, a moment after you pause, so Return is rarely needed.
         .task(id: state.query) {
             guard !typed.isEmpty else { return }

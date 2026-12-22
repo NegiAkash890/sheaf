@@ -161,6 +161,9 @@ enum Snapshotter {
             widePanel.contentView = wideHost; widePanel.center(); widePanel.orderFront(nil)
             try? await Task.sleep(nanoseconds: 3_000_000_000)
             if let img = windowServerImage(widePanel) { try? NSBitmapImageRep(cgImage: img).representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent("quick-panel.png")) }
+            state.query = ""
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            if let img = windowServerImage(widePanel) { try? NSBitmapImageRep(cgImage: img).representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent("quick-panel-rest.png")) }
             let big = NSImage(size: NSSize(width: 144, height: 144), flipped: false) { r in
                 NSColor.white.setFill(); r.fill()
                 Theme.menuBarIcon.draw(in: r.insetBy(dx: 18, dy: 18)); return true

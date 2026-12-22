@@ -138,7 +138,9 @@ private struct BookLabel: View {
     let count: Int
     let width: CGFloat
     var body: some View {
-        let size = max(9.5, min(15, width * 0.094))
+        // Small enough that the longest word fits on one line: a name never breaks in the middle of a word.
+        let longest = CGFloat(label.split(separator: " ").map(\.count).max() ?? 6)
+        let size = max(7.5, min(15, max(9.5, width * 0.094), width * 0.59 / (longest * 0.6)))
         VStack(alignment: .leading, spacing: 3) {
             Text(label.isEmpty ? "Naming" : label)
                 .font(.system(size: size, weight: .semibold)).foregroundStyle(Theme.deep)
