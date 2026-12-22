@@ -5,293 +5,80 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sheaf: messy folders, turned into tidy collections</title>
 <meta name="description" content="Sheaf is a free Mac app that reads what is inside your files, sorts them into collections and lets you find anything by person, place, thing or idea. The AI runs on your Mac. You approve every move and can undo it.">
+<meta name="theme-color" content="#0E3B30">
 <link rel="icon" href="img/icon.png">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Sheaf: messy folders, turned into tidy collections">
 <meta property="og:description" content="A free Mac app that reads what is inside your files, sorts them into collections and lets you find anything by person, place, thing or idea. The AI runs on your Mac.">
-<meta property="og:image" content="https://sheaf-site-nine-rouge.vercel.app/img/og.png">
+<meta property="og:image" content="https://sheaf-site-nine-rouge.vercel.app/img/og-book.png">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
-<meta name="twitter:image" content="https://sheaf-site-nine-rouge.vercel.app/img/og.png">
+<meta name="twitter:image" content="https://sheaf-site-nine-rouge.vercel.app/img/og-book.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="style.css">
 <script defer src="/analytics.js"></script>
 </head>
 <body>
-<header class="nav"><div class="wrap">
+<header class="nav on-ink"><div class="wrap">
   <a class="brand" href="./"><img src="img/icon.png" alt="">Sheaf</a>
-  <a href="#tour">The app</a><a href="#compare">Compare</a><a href="#requirements">Requirements</a><a href="https://github.com/NegiAkash890/sheaf/releases/latest">Download</a>
-  <a class="keep" href="https://github.com/NegiAkash890/sheaf">GitHub</a>
+  <a href="compare.html">Compare</a><a href="docs.html">Docs</a><a href="faq.html">FAQ</a><a href="https://github.com/NegiAkash890/sheaf">GitHub</a>
+  <a class="keep" href="https://github.com/NegiAkash890/sheaf/releases/latest">Download</a>
 </div></header>
-
-<section class="hero first" style="border:0"><div class="wrap">
+<main>
+<section class="hero on-ink"><canvas id="gather" aria-hidden="true"></canvas><button class="still" id="still" type="button" aria-pressed="false" aria-label="Pause the animation"></button><noscript><div class="art"><img src="look/sheaf.webp" width="1100" height="1478" alt=""></div></noscript><div class="wrap"><div class="say">
   <h1>Messy folders, turned into tidy collections.</h1>
-  <p class="sub">Sheaf reads what is inside your files, groups them by what they are about, and lets you find anything by <mark class="hl">person, place, thing or idea</mark>, not by file name. It is <mark class="hl">free</mark>, needs no account, and the AI runs on your Mac. You approve every move and can undo all of it.</p>
-  <div class="actions">
-    <a class="btn primary" href="https://github.com/NegiAkash890/sheaf/releases/latest"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>Download for free</a>
-    <a class="btn secondary" href="https://github.com/NegiAkash890/sheaf"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>View on GitHub</a>
-  </div>
-  <div class="meta"><span>macOS 14+, Apple Silicon</span></div>
-  <figure class="figure">
-    <img class="shot win" src="img/hero.webp" width="2000" height="1117" alt="The Sheaf app showing a folder sorted into named collections, with the list of files in each">
-    <figcaption>Sheaf sorting the invented sample files that ship with the app, so you can try every screen before it reads your own.</figcaption>
-  </figure>
-</div></section>
-<section class="tf" id="thread" aria-labelledby="tf-h">
-  <div class="wrap tf-grid">
-    <div class="tf-copy">
-      <p class="eyebrow">Find it by what is inside</p>
-      <h2 id="tf-h">Pull on a name. Every file that mentions it follows.</h2>
-      <p class="tf-sub">Sheaf reads inside your files, so a person, a place or an idea ties together files that never shared a name or a folder.</p>
-      <div class="tf-chips" role="group" aria-label="Pick a name to follow"></div>
-      <p class="tf-cap" aria-live="polite"></p>
-      <p class="tf-note">Click a name, or just watch. An illustration with invented files.</p>
-    </div>
-    <div class="tf-field" aria-hidden="true">
-      <svg class="tf-svg"><path class="tf-thread" d=""/></svg>
-    </div>
-  </div>
+  <p class="lead">Sheaf reads what is inside your files and gathers what belongs together. It all happens on your Mac.</p>
+  <div class="actions"><a class="btn fill" href="https://github.com/NegiAkash890/sheaf/releases/latest"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>Download for free</a><a class="btn line" href="https://github.com/NegiAkash890/sheaf"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>View on GitHub</a></div>
+  <p class="meta">macOS 14 or later, on Apple Silicon. No account.</p>
+</div></div></section>
+<div class="rise"><div class="wrap"><div class="win" role="img" aria-label="Sheaf’s home screen: 64 messy files, 6 tidy collections, shown as cloth-bound books, while a card shows loose wheat stalks gathering into a sheaf as files are read"><div class="in" aria-hidden="true">
+<aside><p class="dots"><i></i><i></i><i></i></p><p class="me"><img src="img/icon.png" alt="">Sheaf</p><p><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" /></svg>Library<em></em></p><p><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z" /> <path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65" /> <path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65" /></svg>Collections<em>6</em></p><p><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /> <circle cx="9" cy="7" r="4" /> <path d="M22 21v-2a4 4 0 0 0-3-3.87" /> <path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg>People<em></em></p><p><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4.5" r="2.5" /> <path d="m10.2 6.3-3.9 3.9" /> <circle cx="4.5" cy="12" r="2.5" /> <path d="M7 12h10" /> <circle cx="19.5" cy="12" r="2.5" /> <path d="m13.8 17.7 3.9-3.9" /> <circle cx="12" cy="19.5" r="2.5" /></svg>Graph<em></em></p><p><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><rect width="8" height="8" x="3" y="3" rx="2" /> <path d="M7 11v4a2 2 0 0 0 2 2h4" /> <rect width="8" height="8" x="13" y="13" rx="2" /></svg>Canvas<em></em></p><p><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5" /> <path d="M16 2v4" /> <path d="M8 2v4" /> <path d="M3 10h5" /> <path d="M17.5 17.5 16 16.3V14" /> <circle cx="16" cy="16" r="6" /></svg>Radar<em></em></p><p><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="18" r="3" /> <path d="M10.3 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v3.3" /> <path d="m21.7 19.4-.9-.3" /> <path d="m15.2 16.9-.9-.3" /> <path d="m16.6 21.7.3-.9" /> <path d="m19.1 15.2.3-.9" /> <path d="m19.6 21.7-.4-1" /> <path d="m16.8 15.3-.4-1" /> <path d="m14.3 19.6 1-.4" /> <path d="m20.7 16.8 1-.4" /></svg>Organise<em>51</em></p><p><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /> <path d="M3 3v5h5" /> <path d="M12 7v5l4 2" /></svg>History<em></em></p></aside>
+<div class="main"><div class="top"><p class="bar"><b>Downloads <svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></b><span><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8" /> <path d="m21 21-4.3-4.3" /></svg>A person, place, thing or idea</span></p><h3>64 messy files.<br>6 tidy collections.</h3><p>Finder finds file names. Sheaf finds what’s inside, without leaving this Mac.</p><p class="ask"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8" /> <path d="m21 21-4.3-4.3" /></svg>A person, place, thing or idea</p><img src="look/sheaf-lying.webp" alt=""></div>
+<div class="figs"><p><b>6</b>Collections made</p><p><b>64</b>Searchable now</p></div><p class="note">Nothing moved yet · 0 bytes sent off this Mac</p><h4>Largest collections</h4><div class="books"><div class="bk dk" style="--c:url(look/cloth-1.webp);--d:0.088" ><i></i><span>Birds &amp; Flowers<small>14 files</small></span></div><div class="bk" style="--c:url(look/cloth-0.webp);--d:0.082" ><i></i><span>Bengaluru Rental<small>10 files</small></span></div><div class="bk" style="--c:url(look/cloth-4.webp);--d:0.079" ><i></i><span>Goa Trip Planning<small>9 files</small></span></div><div class="bk dk" style="--c:url(look/cloth-5.webp);--d:0.077" ><i></i><span>Kitebase Sync<small>8 files</small></span></div><div class="bk" style="--c:url(look/cloth-2.webp);--d:0.074" ><i></i><span>Career Development<small>7 files</small></span></div><div class="bk dk" style="--c:url(look/cloth-3.webp);--d:0.074" ><i></i><span>Food &amp; Groceries<small>7 files</small></span></div></div></div>
+<div class="scan"><canvas id="mini" width="300" height="472"></canvas><div><b class="t">Reading your files</b><ul><li><u></u>Looking for files</li><li><u></u>Starting the AI</li><li><u></u>Reading files</li><li><u></u>Finding connections</li><li><u></u>Naming collections</li></ul><p><span id="cnt">12 of 64</span><span id="eta">under a minute left</span></p></div></div></div></div></div></div>
+
+<section class="tidy" id="tidy" aria-labelledby="tidy-h">
+  <div class="wrap top"><div><h2 id="tidy-h">Loose files in, books out</h2><p class="lead">From the sample folder that comes with Sheaf: 64 files, six collections.</p></div>
+  <button type="button" class="btn fill" id="tidy-go" hidden>Tidy this folder</button></div>
+  <div class="stage" id="stage"><div class="wrap"><div class="shelf"><button class="bk dk" style="--c:url(look/cloth-1.webp);--d:0.088" type="button" aria-pressed="false"><i></i><span>Birds &amp; Flowers<small>14 files</small></span><svg class="ic st" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5a3 3 0 1 1 3 3m-3-3a3 3 0 1 0-3 3m3-3v1M9 8a3 3 0 1 0 3 3M9 8h1m5 0a3 3 0 1 1-3 3m3-3h-1m-2 3v-1" /> <circle cx="12" cy="8" r="2" /> <path d="M12 10v12" /> <path d="M12 22c4.2 0 7-1.667 7-5-4.2 0-7 1.667-7 5Z" /> <path d="M12 22c-4.2 0-7-1.667-7-5 4.2 0 7 1.667 7 5Z" /></svg></button><button class="bk" style="--c:url(look/cloth-0.webp);--d:0.082" type="button" aria-pressed="false"><i></i><span>Bengaluru Rental<small>10 files</small></span><svg class="ic st" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /> <path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg></button><button class="bk" style="--c:url(look/cloth-4.webp);--d:0.079" type="button" aria-pressed="false"><i></i><span>Goa Trip Planning<small>9 files</small></span><svg class="ic st" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z" /></svg></button><button class="bk dk" style="--c:url(look/cloth-5.webp);--d:0.077" type="button" aria-pressed="false"><i></i><span>Kitebase Sync<small>8 files</small></span><svg class="ic st" viewBox="0 0 24 24" aria-hidden="true"><polyline points="16 18 22 12 16 6" /> <polyline points="8 6 2 12 8 18" /></svg></button><button class="bk" style="--c:url(look/cloth-2.webp);--d:0.074" type="button" aria-pressed="false"><i></i><span>Career Development<small>7 files</small></span><svg class="ic st" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" /> <rect width="20" height="14" x="2" y="6" rx="2" /></svg></button><button class="bk dk" style="--c:url(look/cloth-3.webp);--d:0.074" type="button" aria-pressed="false"><i></i><span>Food &amp; Groceries<small>7 files</small></span><svg class="ic st" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2" /> <path d="M7 2v20" /> <path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7" /></svg></button></div>
+  <div class="open" aria-live="polite"><p></p><div class="docs"></div></div></div><div class="heap" aria-hidden="true"></div></div>
 </section>
-<script>
-var TF_FILES=[{"n": "agreement_final_FINAL.pdf", "f": "Documents", "e": "pdf", "l": "PDF", "m": {"place": "flat in <mark>Bengaluru</mark>", "person": "Tenant: <mark>Priya</mark> Nair"}, "x": 69.1, "y": 64.7, "mx": 0, "my": 42.6, "rot": -1.2}, {"n": "Scan 14-06-2026.pdf", "f": "Downloads", "e": "pdf", "l": "PDF", "m": {"place": "rent, <mark>Bengaluru</mark>", "person": "paid by <mark>Priya</mark> Nair"}, "x": 68.9, "y": 88.5, "mx": 0, "my": 14.2, "rot": -1.4}, {"n": "flight_eticket (1).pdf", "f": "Downloads", "e": "pdf", "l": "PDF", "m": {"place": "<mark>Bengaluru</mark> to Goa", "person": "Passenger: <mark>Priya</mark> Nair", "thing": "<mark>passport</mark> required", "idea": "flight to <mark>Goa</mark>"}, "x": 0.2, "y": 45.4, "mx": 52, "my": 42.6, "rot": 0.5}, {"n": "Scan 0042.pdf", "f": "Desktop", "e": "pdf", "l": "PDF", "m": {"person": "Given name: <mark>Priya</mark>", "thing": "<mark>Passport</mark> of India"}, "x": 1.3, "y": 66.3, "mx": 52, "my": 85.2, "rot": -0.8}, {"n": "visa_form.pdf", "f": "Downloads", "e": "pdf", "l": "PDF", "m": {"thing": "<mark>passport</mark> valid to 2031"}, "x": 34.1, "y": 87.4, "mx": 52, "my": 71.0, "rot": 1.2}, {"n": "hotel booking.pdf", "f": "WhatsApp", "e": "pdf", "l": "PDF", "m": {"person": "Guest: <mark>Priya</mark> Nair", "thing": "<mark>passport</mark> at check-in", "idea": "<mark>Goa</mark>, three nights"}, "x": 69.0, "y": 1.8, "mx": 0, "my": 71.0, "rot": -1.3}, {"n": "kal ka plan.txt", "f": "Desktop", "e": "txt", "l": "TXT", "m": {"place": "<mark>Bengaluru</mark> airport cab", "idea": "packing for <mark>Goa</mark>"}, "x": 68.2, "y": 22.4, "mx": 52, "my": 56.8, "rot": -0.3}, {"n": "electricity bill.pdf", "f": "Downloads", "e": "pdf", "l": "PDF", "m": {"place": "<mark>Bengaluru</mark> Electricity"}, "x": 0.4, "y": 86.7, "mx": 52, "my": 0.0, "rot": 0.6}, {"n": "expenses (1).csv", "f": "Documents", "e": "csv", "l": "CSV", "m": {"idea": "<mark>Goa</mark> trip food"}, "x": 35.8, "y": 1.4, "mx": 0, "my": 0.0, "rot": -0.2}, {"n": "IMG_0101.jpg", "f": "Photos", "e": "img", "l": "JPG", "m": {}, "x": 0.9, "y": 1.7, "mx": 0, "my": 28.4, "rot": 0.2}, {"n": "groceries.txt", "f": "Desktop", "e": "txt", "l": "TXT", "m": {}, "x": 35.4, "y": 43.1, "mx": 0, "my": 56.8, "rot": -0.8}, {"n": "Zoom-6.2.pkg", "f": "Downloads", "e": "pkg", "l": "PKG", "m": {}, "x": 35.3, "y": 23.9, "mx": 52, "my": 14.2, "rot": 0.5}, {"n": "api.json", "f": "Documents", "e": "json", "l": "JSON", "m": {}, "x": 34.3, "y": 64.5, "mx": 0, "my": 85.2, "rot": -0.5}, {"n": "IMG_0102.jpg", "f": "Photos", "e": "img", "l": "JPG", "m": {}, "x": 0.4, "y": 23.0, "mx": 52, "my": 28.4, "rot": -0.5}];
-</script>
-<script>
-(function(){
-  var sec=document.getElementById('thread');if(!sec)return;
-  var field=sec.querySelector('.tf-field'),svg=sec.querySelector('.tf-svg'),path=sec.querySelector('.tf-thread');
-  var chipsEl=sec.querySelector('.tf-chips'),cap=sec.querySelector('.tf-cap');
-  var RM=matchMedia('(prefers-reduced-motion:reduce)').matches;
-  var FILES=window.TF_FILES;
-  var KEYS=[{k:'place',t:'Place',v:'Bengaluru',w:'bengaluru'},{k:'person',t:'Person',v:'Priya Nair',w:'priya'},{k:'thing',t:'Thing',v:'Passport',w:'passport'},{k:'idea',t:'Idea',v:'Goa trip',w:'goa'}];
-  var cards=FILES.map(function(f){
-    var d=document.createElement('div');d.className='tf-card';
-    d.style.cssText='--x:'+f.x+';--y:'+f.y+';--mx:'+f.mx+';--my:'+f.my+';--rot:'+f.rot;
-    d.innerHTML='<span class="tf-ic '+f.e+'">'+f.l+'</span><span class="tx"><b class="nm"></b><span class="sub"><span class="fold"></span><span class="snip"></span></span></span>';
-    d.querySelector('.nm').textContent=f.n;d.querySelector('.fold').textContent=f.f;
-    field.appendChild(d);return d;
-  });
-  var chips=KEYS.map(function(o,i){
-    var b=document.createElement('button');b.type='button';b.className='tf-chip';b.setAttribute('aria-pressed','false');
-    b.innerHTML='<small>'+o.t+'</small>';b.appendChild(document.createTextNode(o.v));
-    b.addEventListener('click',function(){stop();select(i)});
-    if(matchMedia('(hover:hover) and (pointer:fine)').matches)b.addEventListener('mouseenter',function(){stop();select(i)});
-    chipsEl.appendChild(b);return b;
-  });
-  function center(c){return{x:c.offsetLeft+c.offsetWidth/2,y:c.offsetTop+c.offsetHeight/2}}
-  function tour(idx){                         // nearest-neighbour walk from the top-left card
-    var pts=idx.map(function(i){var c=center(cards[i]);c.i=i;return c});
-    var left=pts.slice(),out=[],cur=left.reduce(function(a,b){return a.x+a.y*.6<=b.x+b.y*.6?a:b});
-    while(left.length){out.push(cur);left.splice(left.indexOf(cur),1);if(!left.length)break;
-      cur=left.reduce(function(a,b){return dist(cur,a)<=dist(cur,b)?a:b})}
-    return out;
-  }
-  function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
-  function curve(p){                          // smooth line through the points (Catmull-Rom as Bezier)
-    var d='M'+p[0].x.toFixed(1)+' '+p[0].y.toFixed(1);
-    for(var i=0;i<p.length-1;i++){
-      var a=p[i-1]||p[i],b=p[i],c=p[i+1],e=p[i+2]||c;
-      d+=' C'+(b.x+(c.x-a.x)/6).toFixed(1)+' '+(b.y+(c.y-a.y)/6).toFixed(1)+' '+(c.x-(e.x-b.x)/6).toFixed(1)+' '+(c.y-(e.y-b.y)/6).toFixed(1)+' '+c.x.toFixed(1)+' '+c.y.toFixed(1);
-    }
-    return d;
-  }
-  var cur=-1;
-  function select(n){
-    cur=n;var o=KEYS[n];
-    chips.forEach(function(b,i){b.setAttribute('aria-pressed',String(i===n))});
-    var hit=[];FILES.forEach(function(f,i){if(f.m[o.k])hit.push(i)});
-    var order=tour(hit),total=0,cum=[0];
-    for(var i=1;i<order.length;i++){total+=dist(order[i-1],order[i]);cum.push(total)}
-    var dur=RM?0:700+hit.length*160;
-    field.classList.add('sel');
-    cards.forEach(function(c,i){
-      var on=hit.indexOf(i)>=0;c.classList.toggle('hit',on);
-      if(on){c.querySelector('.snip').innerHTML=FILES[i].m[o.k];
-        var at=order.indexOf(order.filter(function(p){return p.i===i})[0]);
-        c.style.transitionDelay=c.querySelector('.snip').style.transitionDelay=(total?cum[at]/total*dur:0).toFixed(0)+'ms';
-        c.querySelector('.fold').style.transitionDelay=c.style.transitionDelay;
-      }else{c.style.transitionDelay='0ms';c.querySelector('.snip').style.transitionDelay='0ms';c.querySelector('.fold').style.transitionDelay='0ms'}
-    });
-    path.style.transition='none';path.style.opacity='0';
-    path.setAttribute('d',curve(order));
-    var L=path.getTotalLength();path.style.strokeDasharray=L;path.style.strokeDashoffset=RM?0:L;
-    path.getBoundingClientRect();
-    path.style.opacity='1';
-    if(!RM){path.style.transition='stroke-dashoffset '+dur+'ms cubic-bezier(.4,.05,.25,1)';path.style.strokeDashoffset=0}
-    var folders={},named=0;
-    hit.forEach(function(i){folders[FILES[i].f]=1;if(FILES[i].n.toLowerCase().indexOf(o.w)>=0)named++});
-    var nf=Object.keys(folders).length;
-    cap.textContent=hit.length+' files in '+nf+' folders mention '+o.v+'. '+(named===0?'None has it in the file name.':'Only '+named+' has it in the file name.');
-  }
-  var timer=null,seen=false,live=true;
-  function stop(){live=false;if(timer){clearInterval(timer);timer=null}}
-  function play(){if(!live||RM||timer)return;timer=setInterval(function(){select((cur+1)%KEYS.length)},5200)}
-  sec.classList.add('on');
-  select(0);
-  var rs;addEventListener('resize',function(){clearTimeout(rs);rs=setTimeout(function(){select(cur)},120)});
-  if('IntersectionObserver' in window&&!RM){
-    new IntersectionObserver(function(es){
-      if(es[0].isIntersecting){if(!seen){seen=true;select(0)}play()}else if(timer){clearInterval(timer);timer=null}
-    },{threshold:.5}).observe(field);
-  }
-})();
-</script>
-<section class="alt" id="tour" ><div class="wrap">
-  <h2>Inside the app</h2>
-  <p class="lead">Screenshots of Sheaf running on the sample folder of invented files, with local models on a Mac.</p>
-  <div class="row">
-    <div class="txt"><h3>Your folder, summed up</h3><p>How many files, how many collections, and every person, place, thing and idea Sheaf found inside them. Click any name to see every file it appears in.</p></div>
-    <figure><img class="shot win" src="img/overview.webp" alt="Sheaf Overview: 64 messy files, 6 tidy collections, with the people, places, things and ideas found in the files" loading="lazy"></figure>
-  </div>
-  <div class="row flip">
-    <div class="txt"><h3>Find it by who, where, what or why</h3><p>Ask in your own words, like &ldquo;rent agreement&rdquo;. Sheaf matches meaning and exact words together, so names, amounts and invoice numbers work too, and a PDF opens on the page that matched. The collection it lives in shows above the results.</p></div>
-    <figure><img class="shot win" src="img/search.webp" alt="Search results for rent agreement, with the rental agreement first and the Bengaluru Rental collection shown above" loading="lazy"></figure>
-  </div>
-  <div class="row">
-    <div class="txt"><h3>Collections that know what they hold</h3><p>Related files are grouped and named by what they are, never by a person&rsquo;s name. Sheaf recognises the kind of file, so a CV stays with CVs, a job description stays out of them, a passport photo stays out of your trip photos, and code or licence files stay out of your papers. A file that only loosely fits is marked rather than forced in. Drag to merge or move; undo is one click.</p></div>
-    <figure><img class="shot win" src="img/groups.webp" alt="Collections view with Bengaluru Rental open, one file marked as a loose fit" loading="lazy"></figure>
-  </div>
-  <div class="row flip">
-    <div class="txt"><h3>A plan you approve, not a surprise</h3><p>Each collection becomes a real folder, shown whole with every file and a clearer name. Every move has a checkbox. Nothing happens until you approve, and History puts everything back.</p></div>
-    <figure><img class="shot win" src="img/organise.webp" alt="Organise view showing the Bengaluru Rental folder with every file ticked for review" loading="lazy"></figure>
-  </div>
-  <div class="row">
-    <div class="txt"><h3>See how everything connects</h3><p>A map of your collections and the files between them. Step into a collection, follow a file to what relates to it, and spot the files that sit in the wrong place.</p></div>
-    <figure><img class="shot win" src="img/graph.webp" alt="Graph view with collections as bubbles, and a finding that suggests moving a misplaced file" loading="lazy"></figure>
-  </div>
-  <details class="more" id="more">
-    <summary><span class="t">And everything around it</span><span class="s"><span class="open">Show more</span><span class="close">Show less</span></span></summary>
-    <ul class="lines">
-      <li><b>Plain-language filters</b><span>&ldquo;pkg files&rdquo;, &ldquo;pdfs from last week about rent&rdquo;, &ldquo;screenshots over 5 MB&rdquo;. Read as filters on the spot, with no model needed.</span></li>
-      <li><b>Opens on the right page</b><span>A PDF result opens on the page that matched, with the words highlighted.</span></li>
-      <li><b>Quick panel, anywhere</b><span>Press a shortcut from any app to search. Space previews, the arrow keys move, Return opens.</span></li>
-      <li><b>Show one kind of file</b><span>Highlight just images, PDFs or installers across Collections and the Graph, or hide the rest.</span></li>
-      <li><b>Loose fits, flagged</b><span>Every file gets a fit score from how it links to its collection. Weak fits are marked; clear misfits are left out, not forced in.</span></li>
-      <li><b>Broad or detailed</b><span>Keep related papers together, or split them by kind: marksheets, admit cards, ID papers. Switch any time.</span></li>
-      <li><b>Undo anything</b><span>Every move is journaled. Collection edits stay in History, and &#8984;Z works long after the note has gone.</span></li>
-      <li><b>Picks up where it stopped</b><span>Quit halfway through reading and Sheaf carries on from there next time. Nothing already done is lost.</span></li>
-      <li><b>Keeps up by itself</b><span>Watches your folders and reads only what is new or changed. Collections keep their names as the library grows.</span></li>
-      <li><b>Duplicates and space</b><span>Finds exact copies and large leftovers. Anything removed goes to the Trash, where you can put it back.</span></li>
-      <li><b>Try it on sample files</b><span>While the models download, explore every screen on a folder of invented files. Merge, move and undo for real.</span></li>
-      <li><b>Problems, reported your way</b><span>Report a Problem fills in a GitHub issue for you to read and send. Paths are blanked out. There is no telemetry.</span></li>
-    </ul>
-  </details>
-</div></section>
-<section id="compare"><div class="wrap">
-  <h2>How Sheaf compares</h2>
-  <p class="lead">More Mac apps now sort files with AI. This is where Sheaf fits, based on public information checked on 21 November 2026.</p>
-  <div class="tablewrap"><table class="cmp">
-    <thead><tr><th></th><th class="us"><span class="nm"><img src="img/icon.png" alt="" width="20" height="20">Sheaf</span></th><th>Finder</th><th>Hazel</th><th>Sparkle</th></tr></thead>
-    <tbody>
-    <tr><th>Price</th><td class="us">Free, no account</td><td>Free, built into macOS</td><td>Paid licence, free trial</td><td>Included with a paid Every subscription</td></tr>
-    <tr><th>How it sorts</th><td class="us">Groups files by what is inside them and proposes folders</td><td>You make the folders and move files yourself</td><td>Rules you write</td><td>AI folders from file names</td></tr>
-    <tr><th>Where the AI runs</th><td class="us">AI that runs on your Mac</td><td>No AI sorting</td><td>No AI sorting</td><td>File names sent to a cloud model</td></tr>
-    <tr><th>Search</th><td class="us">Meaning, exact words, and people, places and things; opens the matching page</td><td>Spotlight: names and text</td><td>Not its focus</td><td>Not its focus</td></tr>
-    <tr><th>Before files move</th><td class="us">You approve a plan; undo all of it</td><td>You move everything yourself</td><td>Acts as soon as a rule matches</td><td>Organises automatically</td></tr>
-    <tr><th>Also</th><td class="us">Map of connections, fit score for every file, sample folder to try first</td><td>Tags and Smart Folders</td><td>Rename, convert, unarchive</td><td>Recents and AI Library folders</td></tr>
-    </tbody>
-  </table></div>
-  <p class="lead" style="margin-top:28px;font-size:16px"><b>Pick Sheaf when</b> you have a messy folder, want it sorted by what the files say, want to find things by who, where or what, and want it free with AI that stays on your Mac.</p>
-  <p class="note">Details of other products change, so check each vendor. Sources: <a href="https://www.noodlesoft.com/">Hazel</a>, <a href="https://every.to/p/introducing-sparkle">Every on Sparkle</a>. Product names belong to their owners.</p>
-</div></section>
-<section class="alt" id="features"><div class="wrap">
-  <h2>Built for files you care about</h2>
-  <p class="lead">Designed to run on an everyday Mac, not a workstation.</p>
-  <div class="cards3">
-    <div><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><b>Private by construction</b><p>The AI runs on your Mac. No account, no telemetry.</p></div>
-    <div><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></span><b>Safe and reversible</b><p>Nothing moves until you approve it, and every move can be undone.</p></div>
-    <div><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></span><b>Light on resources</b><p>Only new and changed files are read again.</p></div>
-  </div>
-</div></section>
-<section id="own" ><div class="wrap">
-  <h2>Free, with nothing to buy</h2>
-  <p class="lead">Many AI tools charge a subscription and process your files on their servers. Sheaf needs neither.</p>
-  <div class="cols3">
-    <div><span class="n">$0</span><b>No charge</b><p>No subscription, usage fees, ads or account. Core features will not move behind a paywall.</p></div>
-    <div><span class="n">Your Mac</span><b>No new hardware, no cloud bill</b><p>It runs on the Apple Silicon Mac you already have, with local models.</p></div>
-    <div><span class="n">Optional</span><b>Give back if it helps you</b><p>Nothing is required. A GitHub star, an honest bug report or a note on what grouped badly is how early users help most.</p></div>
-  </div>
-</div></section>
-<section class="alt" id="requirements"><div class="wrap">
-  <h2>Requirements</h2>
-  <p class="lead">Sheaf is a small app. The AI it runs on your Mac is the part that needs space, and it downloads once.</p>
-  <div class="reqsplit">
-    <div>
-      <h3>What you need</h3>
-      <ul class="checks">
-        <li><b>An Apple Silicon Mac</b><span>M1 or later. 8 GB of memory is enough.</span></li>
-        <li><b>macOS 14 Sonoma or later</b></li>
-        <li><b>Free disk space</b><span>2.4 GB for the Bigger AI, 1.6 GB for Light. You choose in setup and can switch later.</span></li>
-        <li><b>Internet, once</b><span>Only for the download. After that Sheaf works offline.</span></li>
-      </ul>
-    </div>
-    <div>
-      <h3>Getting started</h3>
-      <ol class="steps">
-        <li><b>Download and open Sheaf.</b><span>Sheaf is not signed by Apple yet, so macOS asks you to confirm: right-click, choose Open, then Open Anyway. <a href="docs.html">Install guide</a></span></li>
-        <li><b>Run the one-time setup.</b><span>Pick Bigger or Light. Sheaf downloads the AI and installs what it needs.</span></li>
-        <li><b>Add a folder.</b><span>Or try the sample files first. Nothing moves until you approve a plan.</span></li>
-      </ol>
-    </div>
-  </div>
-</div></section>
-<section id="status" ><div class="wrap">
-  <h2>Where it stands</h2>
-  <p class="lead">Sheaf works on real folders and is still being built. This is where it stands.</p>
-  <div class="status">
-    <div><h3>Working today</h3><ul>
-      <li>Read-only scan of a folder you choose</li>
-      <li>Local reading of text, PDFs, Word files and text in images</li>
-      <li>Collections from content, with a fit score and the reason shown</li>
-      <li>Search by meaning, exact words, and people, places and things</li>
-      <li>A map of connections, a reviewable plan and one-click undo</li>
-      <li>A sample folder to try every screen first</li>
-    </ul></div>
-    <div><h3>Known limitations</h3><ul>
-      <li>Tested on small and medium folders. Very large libraries are not yet proven</li>
-      <li>Not yet tried on other Macs or macOS versions</li>
-    </ul></div>
-    <div><h3>Planned</h3><ul>
-      <li>Large-library testing and speed work</li>
-      <li>Reading text in rotated scans</li>
-      <li>Spreadsheet, presentation and email readers</li>
-      <li>Signed and notarised releases</li>
-    </ul></div>
-  </div>
-  <p class="note"><a href="roadmap.html">Full roadmap</a> &nbsp;/&nbsp; <a href="changelog.html">Changelog</a></p>
-</div></section>
-<section class="alt" id="feedback"><div class="wrap">
-  <div class="feedback">
-    <div>
-      <h2>Report a bug or ask for a feature</h2>
-      <p>Issues on GitHub decide what gets fixed next. A rough description is fine.</p>
-      <div class="actions">
-        <a class="btn primary" href="https://github.com/NegiAkash890/sheaf/issues/new/choose">Open an issue</a>
-        <a class="btn secondary" href="https://github.com/NegiAkash890/sheaf/issues">Browse open issues</a>
-      </div>
-    </div>
-    <ul>
-      <li><b>What happened.</b> What you expected, and what Sheaf did.</li>
-      <li><b>Your setup.</b> Mac model, macOS version and whether you chose Bigger or Light.</li>
-      <li><b>Keep files private.</b> Describe a file instead of attaching it. Please do not post personal documents.</li>
-    </ul>
-  </div>
-</div></section>
-<section id="source" class="srcband"><div class="wrap">
-  <div class="srcbox">
-    <span class="bigstar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.5 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.3l-5.9 3.2 1.2-6.5L2.5 9.4l6.6-.9z"/></svg></span>
-    <div>
-      <h2>Open source</h2>
-      <p class="big">The source is public under Apache-2.0. Read it, build it, and check the privacy claims yourself: a test in the repository fails any change that adds a network call outside your own Mac. The <a href="privacy.html">privacy page</a> lists what you can check.</p>
-      <div class="actions">
-        <a class="btn light" href="https://github.com/NegiAkash890/sheaf"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="m12 2.5 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.3l-5.9 3.2 1.2-6.5L2.5 9.4l6.6-.9z"/></svg>View the source and star it</a>
-        <a class="btn ghost" href="privacy.html">What you can check yourself</a>
-      </div>
-    </div>
-  </div>
+
+<section class="pull on-ink" id="thread" aria-labelledby="pull-h"><div class="wrap">
+  <div class="ptop"><h2 id="pull-h">Pull on a name, and its files follow</h2><div class="chips" role="group" aria-label="Pick a name to follow"></div></div>
+  <div class="ring"><svg aria-hidden="true"></svg><div class="hub"></div><ul></ul></div>
+  <p class="cap" aria-live="polite"></p>
 </div></section>
 
+<section class="find" aria-labelledby="find-h"><div class="wrap">
+  <div class="split"><h2 id="find-h">Ask the way you remember it</h2><div><p class="lead">Press <kbd>⌃ ⌥ Space</kbd> in any app. The page you need opens with the words marked.</p><div class="qs" role="group" aria-label="Try a search"></div></div></div>
+  <div class="panel"><p class="type"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8" /> <path d="m21 21-4.3-4.3" /></svg><span id="q">rent agreement</span><i></i></p><div class="body" id="pb"><div class="res"><ul><li class=on><b class="pg">PDF</b><div><b>agreement_final_FINAL.pdf</b><span>p. 1, <mark>RENTAL</mark> <mark>AGREEMENT</mark> Between Mr</span></div></li><li><b class="pg">PDF</b><div><b>Scan 14-06-2026.pdf</b><span>p. 1, <mark>RENT</mark> RECEIPT Received from</span></div></li><li><b class="pg">TXT</b><div><b>kal ka plan.txt</b><span>message karna hai <mark>rent</mark> ke baare mein</span></div></li><li><b class="pg">TXT</b><div><b>itr notes.txt</b><span>Income tax return, FY 2025-26</span></div></li><li><b class="pg">CSV</b><div><b>rent receipts.csv</b><span>month, amount_inr, paid_on, mode</span></div></li></ul></div><div class="look"><div class="paper"><p>RENTAL <mark>AGREEMENT</mark></p><p>Between Mr Suresh Rao (Landlord) and Ms Riya Kapoor (Tenant)</p><p>Premises: Flat 3C, Lakeview Residency, 12th Main, Indiranagar, Bengaluru 560038</p><p>Term: 11 months from 1 March 2026</p><p>Monthly <mark>rent</mark>: Rs. 28,500 payable by the 5th</p><p>Security deposit: Rs. 1,50,000 (refundable)</p><p>Clause 4: Maintenance</p><p>Minor repairs below Rs. 2,000 are paid by the tenant.</p></div><p class="src"><i style="background-image:url(look/cloth-0.webp)"></i>Bengaluru Rental</p></div></div></div>
+</div></section>
+
+<section class="dates" aria-labelledby="dates-h"><div class="wrap dgrid">
+  <div class="leaf big"><b>March</b><span>14</span></div>
+  <div><h2 id="dates-h">Dates you would have missed</h2><p class="lead">Passports, leases and warranties. Radar finds the dates written inside your files and shows what is next.</p>
+  <ul class="next"><li><div class="leaf"><b>Mar</b><span>14</span></div><p><b>Passport expires</b>in 82 days</p></li><li><div class="leaf"><b>Jun</b><span>30</span></div><p><b>Geyser warranty ends</b>in 190 days</p></li><li class="past"><div class="leaf"><b>Dec</b><span>5</span></div><p><b>Car insurance was due</b>17 days ago</p></li></ul><p class="small">An example, as of 22 December 2026.</p></div>
+</div></section>
+
+<section class="move" aria-labelledby="move-h"><div class="wrap mgrid">
+  <div><h2 id="move-h">Nothing moves until you say so</h2><p class="lead">When you want real folders, Sheaf shows the plan first. Untick what should stay. Undo puts everything back.</p></div>
+  <div class="plan"><div class="folds"><div class="fold"><div class="tabrow"><b class="tab" style="background-image:url(look/cloth-0.webp)">Bengaluru Rental</b><span>New folder</span></div><i class="cl" style="background-image:url(look/cloth-0.webp)"></i><ul><li><label><input type="checkbox" checked><b class="pg">PDF</b><span>agreement_final_FINAL.pdf</span></label></li><li><label><input type="checkbox" checked><b class="pg">CSV</b><span>rent receipts.csv</span></label></li><li><label><input type="checkbox" checked><b class="pg">PDF</b><span>Scan 14-06-2026.pdf</span></label></li><li><label><input type="checkbox" checked><b class="pg">TXT</b><span>kal ka plan.txt</span></label></li></ul></div><div class="fold"><div class="tabrow"><b class="tab" style="background-image:url(look/cloth-4.webp)">Goa Trip Planning</b><span>New folder</span></div><i class="cl" style="background-image:url(look/cloth-4.webp)"></i><ul><li><label><input type="checkbox" checked><b class="pg">PDF</b><span>flight_eticket.pdf</span></label></li><li><label><input type="checkbox" checked><b class="pg">JPG</b><span>receipt_0091.jpg</span></label></li><li><label><input type="checkbox" checked><b class="pg">MD</b><span>packing.md</span></label></li></ul></div></div><div class="act"><span id="mv-say">Try it. These are only pictures of files.</span><button type="button" class="btn fill" id="mv">Move 7 files</button></div></div>
+</div></section>
+
+<section class="end on-ink"><div class="wrap">
+  <div class="art" aria-hidden="true"><img src="look/sheaf-lying.webp" width="1300" height="1032" loading="lazy" alt=""></div>
+  <div class="say"><h2>Free, private, and open source</h2>
+  <ul class="vows"><li>Your files never leave this Mac.</li><li>Every change can be undone.</li><li>No account, no ads, nothing to buy.</li></ul>
+  <div class="actions"><a class="btn fill" href="https://github.com/NegiAkash890/sheaf/releases/latest"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>Download for free</a><a class="btn line" href="https://github.com/NegiAkash890/sheaf"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>Read the code</a></div>
+  <p class="meta">Needs an Apple Silicon Mac, macOS 14 or later, and 2.4 GB for the AI. macOS blocks the first launch, because Sheaf is not signed by Apple yet. <a href="docs.html">Here is how to open it</a>.</p></div>
+</div></section>
+</main>
 <footer><div class="wrap">
-  <a href="docs.html">Docs</a><a href="faq.html">FAQ</a><a href="#status">Where it stands</a><a href="privacy.html">Privacy</a><a href="changelog.html">Changelog</a><a href="roadmap.html">Roadmap</a><a href="https://github.com/NegiAkash890/sheaf">GitHub</a><a href="https://github.com/NegiAkash890/sheaf/issues">Report an issue</a>
-  <p>This site sets no cookies and has no sign-up.</p>
+  <a href="compare.html">Compare</a><a href="docs.html">Docs</a><a href="faq.html">FAQ</a><a href="privacy.html">Privacy</a><a href="changelog.html">Changelog</a><a href="roadmap.html">Roadmap</a><a href="https://github.com/NegiAkash890/sheaf">GitHub</a><a href="https://github.com/NegiAkash890/sheaf/issues/new/choose">Report a problem</a>
+  <p>Visits are counted only if you agree to it.</p>
 </div></footer>
+<script src="gather.js"></script>
+<script>var DOCS={"IMG_0102.jpg": {"n": "IMG_0102.jpg", "b": 0, "p": "pic/img_0102.webp", "k": "ph"}, "agreement_final_FINAL.pdf": {"n": "agreement_final_FINAL.pdf", "b": 1, "k": "tx", "t": ["RENTAL AGREEMENT", "Between Mr Suresh Rao (Landlord) and Ms Riya Kapoor (Tenant)", "Premises: Flat 3C, Lakeview Residency,", "12th Main, Indiranagar, Bengaluru 560038", "Term: 11 months from 1 March 2026", "Monthly rent: Rs. 28,500 payable by the 5th", "Security deposit: Rs. 1,50,000 (refundable)", "Clause 4: Maintenance", "This clause sets out the general obligations of the tenant and t", "Minor repairs below Rs. 2,000 are paid by the tenant.", "This clause sets out the general obligations of the tenant and t"]}, "expenses (1).csv": {"n": "expenses (1).csv", "b": 2, "k": "tb", "t": ["item,paid_by,amount_inr,split", "Flights BLR-GOX return,Riya,9842,Riya", "Casa Azul resort 3 nights,Meghna,21600,Riya+Meghna", "Scooter rental 3 days,Riya,1500,Riya+Meghna", "Dudhsagar jeep safari,Meghna,3200,Riya+Meghna", "Dinner at Fisherman's Wharf,Riya,3480,Riya+Meghna", "Sunset cruise Mandovi,Meghna,1600,Riya+Meghna"]}, "IMG_0202.jpg": {"n": "IMG_0202.jpg", "b": 0, "p": "pic/img_0202.webp", "k": "ph"}, "kal ka plan.txt": {"n": "kal ka plan.txt", "b": 1, "k": "tx", "t": ["kal subah plumber ko bulana hai, bathroom ka geyser phir se leak", "Suresh uncle ko bhi message karna hai rent ke baare mein."]}, "bug 412.txt": {"n": "bug 412.txt", "b": 3, "k": "tx", "t": ["Bug KB-412: app crashes during sync after editing the same note ", "Error code: E_SYNC_409 (version conflict). Steps: edit offline o", "Expected: both versions kept. Actual: crash on the laptop. Assig"]}, "receipt_0091.jpg": {"n": "receipt_0091.jpg", "b": 2, "p": "pic/receipt_0091.webp", "k": "sc"}, "IMG_0103.jpg": {"n": "IMG_0103.jpg", "b": 0, "p": "pic/img_0103.webp", "k": "ph"}, "offer.pdf": {"n": "offer.pdf", "b": 4, "k": "tx", "t": ["BRIGHTWAVE TECHNOLOGIES PVT LTD", "Offer of Employment", "Dear Riya Kapoor,", "We are pleased to offer you the position of Senior Product Analy", "Annual cost to company: Rs. 24,00,000", "Joining date: 1 April 2026, Bengaluru office", "Please sign and return by 20 February 2026.", "Kabir Shah, Head of Product Analytics"]}, "groceries.txt": {"n": "groceries.txt", "b": 5, "k": "tx", "t": ["This week: paneer, tomatoes, onions, ginger, cardamom, milk, ban"]}, "scan_2211.png": {"n": "scan_2211.png", "b": 1, "p": "pic/scan_2211.webp", "k": "sc"}, "flight_eticket.pdf": {"n": "flight_eticket.pdf", "b": 2, "k": "tx", "t": ["IndiGo - Electronic Ticket Itinerary", "Passenger: Ms Riya Kapoor", "PNR / Booking reference: K7XQ2M", "Flight 6E 5123 Bengaluru (BLR) to Goa Mopa (GOX)", "Date: Saturday 14 February 2026 Departs 06:10 Arrives 07:25", "Baggage: 15 kg check-in, 7 kg cabin", "Web check-in opens 48 hours before departure.", "Return flight 6E 6418 Goa (GOX) to Bengaluru (BLR)", "Date: Tuesday 17 February 2026 Departs 21:40 Arrives 22:55", "Fare summary: base fare and taxes, total Rs. 9,842", "Please carry a government photo ID to the airport."]}, "IMG_0301.jpg": {"n": "IMG_0301.jpg", "b": 0, "p": "pic/img_0301.webp", "k": "ph"}, "packing.md": {"n": "packing.md", "b": 2, "k": "tx", "t": ["What to pack for the Goa trip", "Sunscreen SPF 50, sunglasses, a hat", "Two swimsuits, beach towel, flip-flops", "Light cotton shirts, one dress for the dinner at Fisherman's Wha", "Power bank, charger, waterproof phone pouch for the Dudhsagar tr", "Mosquito repellent and basic medicines"]}, "sync_fix.swift": {"n": "sync_fix.swift", "b": 3, "k": "cd", "t": ["// Handles E_SYNC_409 by keeping both versions of a note instead", "func resolveConflict(local: Note, remote: Note) -> [Note] {", "guard local.version != remote.version else { return [local] }", "return [local, remote.asConflictCopy()]", "}"]}, "race_bib.png": {"n": "race_bib.png", "b": 1, "p": "pic/race_bib.webp", "k": "sc"}, "IMG_0201.jpg": {"n": "IMG_0201.jpg", "b": 0, "p": "pic/img_0201.webp", "k": "ph"}, "interview prep.md": {"n": "interview prep.md", "b": 4, "k": "tx", "t": ["Brightwave - round 2 prep", "Interviewer: Kabir Shah, Head of Product Analytics.", "Walk through the pricing experiment: hypothesis, sample size, re", "Questions to ask: how analysts work with product managers, what ", "Case practice: diagnose a 10 percent drop in weekly active users"]}, "rent receipts.csv": {"n": "rent receipts.csv", "b": 1, "k": "tb", "t": ["month,amount_inr,paid_on,mode,landlord", "March 2026,28500,2026-03-04,UPI,Suresh Rao", "April 2026,28500,2026-04-03,UPI,Suresh Rao", "May 2026,28500,2026-05-05,UPI,Suresh Rao"]}, "recipe card.jpg": {"n": "recipe card.jpg", "b": 5, "p": "pic/recipe-card.webp", "k": "sc"}, "IMG_0104.jpg": {"n": "IMG_0104.jpg", "b": 0, "p": "pic/img_0104.webp", "k": "ph"}, "prd.md": {"n": "prd.md", "b": 3, "k": "tx", "t": ["Kitebase - product requirements", "Kitebase is a notes app that syncs offline-first across phone an", "Goals: open in under one second, conflict-free sync, end-to-end ", "Owner: Arjun Mehta. Design: Neha Iyer."]}, "Re_ geyser.txt": {"n": "Re_ geyser.txt", "b": 1, "k": "tx", "t": ["From: Riya Kapoor", "To: Suresh Rao", "Subject: Re: geyser in the bathroom", "Hi Mr Rao, the geyser in the main bathroom stopped heating again", "Could you send the plumber this week? Happy to be home on Thursd"]}, "screenshot 2026-01-12.png": {"n": "screenshot 2026-01-12.png", "b": 3, "p": "pic/screenshot-2026-01-12.webp", "k": "sc"}, "IMG_0203.jpg": {"n": "IMG_0203.jpg", "b": 0, "p": "pic/img_0203.webp", "k": "ph"}, "moving checklist.txt": {"n": "moving checklist.txt", "b": 1, "k": "tx", "t": ["Moving into the Indiranagar flat", "Transfer BESCOM account to my name", "Book Packers for 28 Feb", "Update address with the bank and on Aadhaar", "Set up broadband, get a duplicate key made", "Photograph meter readings on day one"]}, "IMG_4471.png": {"n": "IMG_4471.png", "b": 2, "p": "pic/img_4471.webp", "k": "sc"}, "api.json": {"n": "api.json", "b": 3, "k": "cd", "t": ["{", "\"service\": \"Kitebase sync API\",", "\"version\": \"1.3\",", "\"endpoints\": [", "{", "\"path\": \"/v1/notes\",", "\"method\": \"GET\",", "\"doc\": \"list notes changed since a cursor\"", "},", "{", "\"path\": \"/v1/notes/{id}\","]}, "IMG_0303.jpg": {"n": "IMG_0303.jpg", "b": 0, "p": "pic/img_0303.webp", "k": "ph"}, "form16 summary.txt": {"n": "form16 summary.txt", "b": 4, "k": "tx", "t": ["Form 16 summary - Northbeam Analytics Pvt Ltd", "Employee: Riya Kapoor   Assessment year 2026-27", "Gross salary 18,40,000. Standard deduction 50,000. TDS deducted ", "Part B lists exemptions claimed under section 10 including HRA."]}, "IMG_0101.jpg": {"n": "IMG_0101.jpg", "b": 0, "p": "pic/img_0101.webp", "k": "ph"}, "plan v2.txt": {"n": "plan v2.txt", "b": 2, "k": "tx", "t": ["Goa, day by day", "Day 1 (Sat 14 Feb): land at Mopa 07:25, cab to Calangute, check ", "Day 2: Fort Aguada and the lighthouse in the morning, Candolim b", "Day 3: day trip to Dudhsagar falls by jeep, spice plantation lun", "Day 4: Anjuna flea market, packing, flight home at 21:40."]}, "resume notes.md": {"n": "resume notes.md", "b": 4, "k": "tx", "t": ["Resume notes - Riya Kapoor", "Data analyst at Northbeam Analytics (3 years): SQL, Python, Tabl", "Targeting senior product analyst roles. Lead with the pricing ex"]}, "IMG_0204.jpg": {"n": "IMG_0204.jpg", "b": 0, "p": "pic/img_0204.webp", "k": "ph"}, "standup notes.txt": {"n": "standup notes.txt", "b": 3, "k": "tx", "t": ["Kitebase standup, 12 January", "Arjun Mehta: fixing KB-412 sync crash, adding conflict copies.", "Neha Iyer: onboarding screens done, starting the settings redesi", "Blocker: need a test device with an old Android version."]}, "IMG_0302.jpg": {"n": "IMG_0302.jpg", "b": 0, "p": "pic/img_0302.webp", "k": "ph"}, "cover letter draft.txt": {"n": "cover letter draft.txt", "b": 4, "k": "tx", "t": ["Dear Hiring Manager,", "I am applying for the Senior Product Analyst role at Brightwave.", "used by the leadership team and ran pricing experiments that lif", "I would love to bring that experience to Brightwave's growth tea"]}, "Negotiation points.docx": {"n": "Negotiation points.docx", "b": 4, "k": "tx", "t": ["Brightwave offer: points to negotiate", "Ask for joining bonus of Rs. 1,50,000 to cover notice period buy", "Request hybrid work, three days in office.", "Confirm the ESOP vesting schedule with Kabir Shah."]}, "Untitled 3.txt": {"n": "Untitled 3.txt", "b": 5, "k": "tx", "t": ["Paneer butter masala (serves 3)", "250 g paneer, 2 tomatoes, 1 onion, 10 cashews, 2 tbsp butter, ka", "Blend tomato, onion and cashews, cook in butter with spices, add"]}, "new doc.txt": {"n": "new doc.txt", "b": 5, "k": "tx", "t": ["Masala chai for two", "2 cups water, 1 cup milk, 2 tsp tea leaves, crushed ginger, 3 ca", "Boil the water with the spices, add tea, then milk, simmer two m"]}, "मसाला डोसा.txt": {"n": "मसाला डोसा.txt", "b": 5, "k": "tx", "t": ["मसाला डोसा बनाने की विधि", "चावल और उड़द दाल को रात भर भिगोएँ, पीसकर घोल बनाएँ और खमीर उठने ", "आलू, प्याज, राई और करी पत्ते से मसाला बनाएँ। तवे पर पतला डोसा फै"]}},HEAP=["IMG_0102.jpg", "agreement_final_FINAL.pdf", "expenses (1).csv", "IMG_0202.jpg", "kal ka plan.txt", "bug 412.txt", "receipt_0091.jpg", "IMG_0103.jpg", "offer.pdf", "groceries.txt", "scan_2211.png", "flight_eticket.pdf", "IMG_0301.jpg", "packing.md", "sync_fix.swift", "race_bib.png", "IMG_0201.jpg", "interview prep.md", "rent receipts.csv", "recipe card.jpg", "IMG_0104.jpg", "prd.md", "Re_ geyser.txt", "screenshot 2026-01-12.png", "IMG_0203.jpg", "moving checklist.txt", "IMG_4471.png", "api.json", "IMG_0303.jpg", "form16 summary.txt", "IMG_0101.jpg", "plan v2.txt", "resume notes.md", "IMG_0204.jpg", "standup notes.txt", "IMG_0302.jpg"],INSIDE=[["IMG_0102.jpg", "IMG_0103.jpg", "IMG_0104.jpg", "IMG_0201.jpg", "IMG_0202.jpg", "IMG_0203.jpg"], ["agreement_final_FINAL.pdf", "scan_2211.png", "rent receipts.csv", "kal ka plan.txt", "Re_ geyser.txt", "moving checklist.txt"], ["flight_eticket.pdf", "IMG_4471.png", "receipt_0091.jpg", "expenses (1).csv", "packing.md", "plan v2.txt"], ["prd.md", "bug 412.txt", "sync_fix.swift", "screenshot 2026-01-12.png", "api.json", "standup notes.txt"], ["offer.pdf", "interview prep.md", "form16 summary.txt", "cover letter draft.txt", "resume notes.md", "Negotiation points.docx"], ["recipe card.jpg", "groceries.txt", "Untitled 3.txt", "new doc.txt", "मसाला डोसा.txt"]],SAY=["Photos with nothing useful in their names. Sheaf looked at them.", "The lease, the bills, and a note to call the plumber, written in Hindi.", "Two tickets, a hotel, a dinner bill and a packing list.", "A spec, a bug report and the fix for it.", "An offer letter, notes for round two, and an old resume.", "Recipes and shopping lists, one of them a photo."],NAMES=[{"v": "Suresh Rao", "s": "<b class=\"seal\">SR</b>", "t": "The landlord is in 5 files. None of them has his name in its file name, and one is written in Hindi.", "c": ["<li><p class=\"n\"><b class=\"pg\">PDF</b>agreement_final_FINAL.pdf</p><p>Between Mr <mark>Suresh Rao</mark> (Landlord) and</p><p class=\"from\"><i style=\"background-image:url(look/cloth-0.webp)\"></i>Bengaluru Rental</p></li>", "<li><p class=\"n\"><b class=\"pg\">TXT</b>kal ka plan.txt</p><p><mark>Suresh</mark> uncle ko bhi message karna hai</p><p class=\"from\"><i style=\"background-image:url(look/cloth-0.webp)\"></i>Bengaluru Rental</p></li>", "<li><p class=\"n\"><b class=\"pg\">TXT</b>Re_ geyser.txt</p><p>To: <mark>Suresh Rao</mark>. The geyser is leaking</p><p class=\"from\"><i style=\"background-image:url(look/cloth-0.webp)\"></i>Bengaluru Rental</p></li>", "<li><p class=\"n\"><b class=\"pg\">PDF</b>Scan 14-06-2026.pdf</p><p>Signed: <mark>Suresh Rao</mark></p><p class=\"from\"><i style=\"background-image:url(look/cloth-0.webp)\"></i>Bengaluru Rental</p></li>", "<li><p class=\"n\"><b class=\"pg\">CSV</b>rent receipts.csv</p><p>March 2026, 28500, UPI, <mark>Suresh Rao</mark></p><p class=\"from\"><i style=\"background-image:url(look/cloth-0.webp)\"></i>Bengaluru Rental</p></li>"]}, {"v": "Goa", "s": "<b class=\"seal w\"><svg class=\"ic \" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0\" /> <circle cx=\"12\" cy=\"10\" r=\"3\" /></svg></b>", "t": "8 files mention Goa. Six are here. One was hiding in the notes for a work project.", "c": ["<li><p class=\"n\"><b class=\"pg\">PDF</b>flight_eticket.pdf</p><p>Bengaluru (BLR) to <mark>Goa</mark> Mopa (GOX)</p><p class=\"from\"><i style=\"background-image:url(look/cloth-4.webp)\"></i>Goa Trip Planning</p></li>", "<li><p class=\"n\"><b class=\"pg\">TXT</b>notes.txt</p><p><mark>Goa</mark>: try the bebinca at Mum’s Kitchen</p><p class=\"from\"><i style=\"background-image:url(look/cloth-5.webp)\"></i>Kitebase Sync</p></li>", "<li><p class=\"n\"><b class=\"pg\">JPG</b>receipt_0091.jpg</p><p>Fisherman’s Wharf, Panaji, <mark>Goa</mark></p><p class=\"from\"><i style=\"background-image:url(look/cloth-4.webp)\"></i>Goa Trip Planning</p></li>", "<li><p class=\"n\"><b class=\"pg\">PNG</b>IMG_4471.png</p><p>Casa Azul, Calangute, North <mark>Goa</mark></p><p class=\"from\"><i style=\"background-image:url(look/cloth-4.webp)\"></i>Goa Trip Planning</p></li>", "<li><p class=\"n\"><b class=\"pg\">MD</b>packing.md</p><p>What to pack for the <mark>Goa</mark> trip</p><p class=\"from\"><i style=\"background-image:url(look/cloth-4.webp)\"></i>Goa Trip Planning</p></li>", "<li><p class=\"n\"><b class=\"pg\">TXT</b>🏖️ beach run!!.txt</p><p>Morning run on Candolim beach in <mark>Goa</mark></p><p class=\"from\"><i style=\"background-image:url(look/cloth-4.webp)\"></i>Goa Trip Planning</p></li>"]}, {"v": "Riya Kapoor", "s": "<b class=\"seal\">RK</b>", "t": "12 files mention Riya, across three books. Six are here, and one is a photo of a bill.", "c": ["<li><p class=\"n\"><b class=\"pg\">PDF</b>offer.pdf</p><p>Dear <mark>Riya Kapoor</mark>, we are pleased to</p><p class=\"from\"><i style=\"background-image:url(look/cloth-2.webp)\"></i>Career Development</p></li>", "<li><p class=\"n\"><b class=\"pg\">PNG</b>scan_2211.png</p><p>Consumer: <mark>Riya Kapoor</mark></p><p class=\"from\"><i style=\"background-image:url(look/cloth-0.webp)\"></i>Bengaluru Rental</p></li>", "<li><p class=\"n\"><b class=\"pg\">PDF</b>flight_eticket.pdf</p><p>Passenger: Ms <mark>Riya Kapoor</mark></p><p class=\"from\"><i style=\"background-image:url(look/cloth-4.webp)\"></i>Goa Trip Planning</p></li>", "<li><p class=\"n\"><b class=\"pg\">TXT</b>form16 summary.txt</p><p>Employee: <mark>Riya Kapoor</mark></p><p class=\"from\"><i style=\"background-image:url(look/cloth-2.webp)\"></i>Career Development</p></li>", "<li><p class=\"n\"><b class=\"pg\">PDF</b>agreement_final_FINAL.pdf</p><p>and Ms <mark>Riya Kapoor</mark> (Tenant)</p><p class=\"from\"><i style=\"background-image:url(look/cloth-0.webp)\"></i>Bengaluru Rental</p></li>", "<li><p class=\"n\"><b class=\"pg\">TXT</b>Re_ geyser.txt</p><p>From: <mark>Riya Kapoor</mark></p><p class=\"from\"><i style=\"background-image:url(look/cloth-0.webp)\"></i>Bengaluru Rental</p></li>"]}, {"v": "Casa Azul", "s": "<b class=\"seal w\"><svg class=\"ic \" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0\" /> <circle cx=\"12\" cy=\"10\" r=\"3\" /></svg></b>", "t": "The hotel is in 3 files: a booking, the plan and who paid what.", "c": ["<li><p class=\"n\"><b class=\"pg\">PNG</b>IMG_4471.png</p><p><mark>Casa Azul</mark> Beach Resort</p><p class=\"from\"><i style=\"background-image:url(look/cloth-4.webp)\"></i>Goa Trip Planning</p></li>", "<li><p class=\"n\"><b class=\"pg\">TXT</b>plan v2.txt</p><p>cab to Calangute, check in at <mark>Casa Azul</mark></p><p class=\"from\"><i style=\"background-image:url(look/cloth-4.webp)\"></i>Goa Trip Planning</p></li>", "<li><p class=\"n\"><b class=\"pg\">CSV</b>expenses (1).csv</p><p><mark>Casa Azul</mark> resort 3 nights, Meghna, 21600</p><p class=\"from\"><i style=\"background-image:url(look/cloth-4.webp)\"></i>Goa Trip Planning</p></li>"]}],QS=[{"q": "rent agreement", "h": "<div class=\"res\"><ul><li class=on><b class=\"pg\">PDF</b><div><b>agreement_final_FINAL.pdf</b><span>p. 1, <mark>RENTAL</mark> <mark>AGREEMENT</mark> Between Mr</span></div></li><li><b class=\"pg\">PDF</b><div><b>Scan 14-06-2026.pdf</b><span>p. 1, <mark>RENT</mark> RECEIPT Received from</span></div></li><li><b class=\"pg\">TXT</b><div><b>kal ka plan.txt</b><span>message karna hai <mark>rent</mark> ke baare mein</span></div></li><li><b class=\"pg\">TXT</b><div><b>itr notes.txt</b><span>Income tax return, FY 2025-26</span></div></li><li><b class=\"pg\">CSV</b><div><b>rent receipts.csv</b><span>month, amount_inr, paid_on, mode</span></div></li></ul></div><div class=\"look\"><div class=\"paper\"><p>RENTAL <mark>AGREEMENT</mark></p><p>Between Mr Suresh Rao (Landlord) and Ms Riya Kapoor (Tenant)</p><p>Premises: Flat 3C, Lakeview Residency, 12th Main, Indiranagar, Bengaluru 560038</p><p>Term: 11 months from 1 March 2026</p><p>Monthly <mark>rent</mark>: Rs. 28,500 payable by the 5th</p><p>Security deposit: Rs. 1,50,000 (refundable)</p><p>Clause 4: Maintenance</p><p>Minor repairs below Rs. 2,000 are paid by the tenant.</p></div><p class=\"src\"><i style=\"background-image:url(look/cloth-0.webp)\"></i>Bengaluru Rental</p></div>"}, {"q": "when does my flight leave", "h": "<div class=\"res\"><ul><li class=on><b class=\"pg\">PDF</b><div><b>flight_eticket.pdf</b><span>p. 1, <mark>Flight</mark> 6E 5123 Bengaluru to Goa</span></div></li><li><b class=\"pg\">PDF</b><div><b>flight_eticket (1).pdf</b><span>p. 1, the same ticket, downloaded twice</span></div></li><li><b class=\"pg\">TXT</b><div><b>🏖️ beach run!!.txt</b><span>legs felt good after the <mark>flight</mark></span></div></li><li><b class=\"pg\">TXT</b><div><b>plan v2.txt</b><span>land at Mopa 07:25, cab to Calangute</span></div></li><li><b class=\"pg\">CSV</b><div><b>expenses (1).csv</b><span><mark>Flights</mark> BLR-GOX return, Riya, 9842</span></div></li></ul></div><div class=\"look\"><div class=\"paper\"><p>IndiGo - Electronic Ticket Itinerary</p><p>Passenger: Ms Riya Kapoor</p><p>PNR / Booking reference: K7XQ2M</p><p><mark>Flight</mark> 6E 5123 Bengaluru (BLR) to Goa Mopa (GOX)</p><p>Date: Saturday 14 February 2026 Departs 06:10 Arrives 07:25</p><p>Baggage: 15 kg check-in, 7 kg cabin</p><p>Web check-in opens 48 hours before departure.</p></div><p class=\"src\"><i style=\"background-image:url(look/cloth-4.webp)\"></i>Goa Trip Planning</p></div>"}];</script>
+<script src="home.js"></script>
 </body>
 </html>
