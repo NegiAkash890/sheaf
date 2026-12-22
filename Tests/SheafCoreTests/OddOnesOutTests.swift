@@ -106,6 +106,7 @@ private func sorted(_ groups: [[Int64]], _ kinds: [Int64: String]) -> (groups: [
     #expect(Employer.name(in: "DETAILS OF YOU WORKING WITH UPGRAD EDUCATION PVT. LTD. from May")?.lowercased() == "upgrad")
     #expect(Employer.name(in: "upGrad Educaton Pvt. Ltd. Payslip for August 2023") == "upGrad")
     #expect(Employer.name(in: "exciting opportunities with TATA Consultancy Services Limited") == "TATA Consultancy Services")
+    #expect(Employer.name(in: "Location Delhi DOJ 02/05/2022 upGrad Educaton Pvt. Ltd. Ground Floor") == "upGrad")
     #expect(Employer.name(in: "Dear Asha, thank you") == nil)
     let kinds: [Int64: String] = [1: "offer letter", 2: "payslip", 3: "payslip", 4: "experience letter", 5: "offer letter", 6: "payslip"]
     let who: [Int64: String] = [1: "upGrad", 2: "UPGRAD", 3: "upGrad", 4: "upGrad", 5: "TCS"]

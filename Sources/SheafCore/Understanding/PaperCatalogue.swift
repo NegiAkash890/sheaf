@@ -162,6 +162,8 @@ public enum Employer {
             // "Power Grid Corporation of India": an "of" inside a name stays, one at its start does not.
             if before.contains(bare), !(bare == "of" && !words.isEmpty) { break }
             if w.hasSuffix(".") && w.count > 3 { break }
+            // A date or a number just before the name is the end of another field on a payslip.
+            if w.filter(\.isNumber).count >= 4 || w.allSatisfy(\.isNumber) { break }
             words.insert(w.trimmingCharacters(in: CharacterSet(charactersIn: ".,")), at: 0)
         }
         while let f = words.first, before.contains(f.lowercased()) { words.removeFirst() }
