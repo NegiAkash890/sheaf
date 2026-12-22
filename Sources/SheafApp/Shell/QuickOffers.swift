@@ -106,43 +106,86 @@ extension AppState {
 
     private func targets(_ verb: Verb, _ typed: String) -> [QuickOffer] {
         func fits(_ name: String) -> Bool { QuickCommand.fits(typed, name) }
+        // Written out step by step: as one chain the compiler gives up on these.
         func books(_ run: @escaping @MainActor (AppState, Int64) -> Void) -> [QuickOffer] {
-            clusters.filter { !$0.label.isEmpty && fits($0.label) }.sorted { $0.memberIDs.count > $1.memberIDs.count }.map { c in
-                QuickOffer(id: "c\(c.id)", title: c.label, note: "\(c.memberIDs.count)", cluster: c, act: .run { run($0, c.id) })
+            var found: [Cluster] = clusters.filter { !$0.label.isEmpty && fits($0.label) }
+            found.sort { $0.memberIDs.count > $1.memberIDs.count }
+            var out: [QuickOffer] = []
+            for c in found {
+                let id: Int64 = c.id
+                out.append(QuickOffer(id: "c\(id)", title: c.label, note: String(c.memberIDs.count), cluster: c, act: .run { state in run(state, id) }))
             }
+            return out
         }
         func pages(_ run: @escaping @MainActor (AppState, Int64) -> Void) -> [QuickOffer] {
-            let words = typed.split(separator: " ")
-            return files.filter { f in !f.missing && words.allSatisfy { f.name.localizedCaseInsensitiveContains($0) } }
-                .sorted { max($0.ctime, $0.mtime) > max($1.ctime, $1.mtime) }.prefix(8).map { f in
-                    QuickOffer(id: "f\(f.id)", title: f.name, note: cluster(of: f.id)?.label ?? "", path: f.path, act: .run { run($0, f.id) })
-                }
+            let words: [String] = typed.split(separator: " ").map(String.init)
+            func newest(_ f: FileRecord) -> Double { max(f.ctime, f.mtime) }
+            func has(_ f: FileRecord) -> Bool {
+                if f.missing { return false }
+                for w in words where !f.name.localizedCaseInsensitiveContains(w) { return false }
+                return true
+            }
+            var found: [FileRecord] = files.filter(has)
+            found.sort { newest($0) > newest($1) }
+            var out: [QuickOffer] = []
+            for f in found.prefix(8) {
+                let id: Int64 = f.id, book: String = cluster(of: id)?.label ?? ""
+                out.append(QuickOffer(id: "f\(id)", title: f.name, note: book, path: f.path, act: .run { state in run(state, id) }))
+            }
+            return out
         }
         func names(_ run: @escaping @MainActor (AppState, Int64, String) -> Void) -> [QuickOffer] {
-            let icons = ["person": "person", "place": "mappin.and.ellipse", "organisation": "building.2"]
-            return quickNames.names.filter { fits($0.value) }
-                .map { (id: $0.key, name: $0.value, type: quickNames.types[$0.key] ?? "person", count: quickNames.files[$0.key]?.count ?? 0) }
-                .sorted { $0.count != $1.count ? $0.count > $1.count : $0.name < $1.name }.prefix(8).map { n in
-                    QuickOffer(id: "n\(n.id)", title: n.name, note: "\(n.count) \(n.count == 1 ? "file" : "files")", icon: icons[n.type] ?? "person", act: .run { run($0, n.id, n.type) })
-                }
+            struct Found { let id: Int64; let name: String; let type: String; let count: Int }
+            let icons: [String: String] = ["person": "person", "place": "mappin.and.ellipse", "organisation": "building.2"]
+            var found: [Found] = []
+            for (id, name) in quickNames.names where fits(name) {
+                found.append(Found(id: id, name: name, type: quickNames.types[id] ?? "person", count: quickNames.files[id]?.count ?? 0))
+            }
+            found.sort { a, b in
+                if a.count != b.count { return a.count > b.count }
+                return a.name < b.name
+            }
+            var out: [QuickOffer] = []
+            for n in found.prefix(8) {
+                let note: String = n.count == 1 ? "1 file" : "\(n.count) files"
+                let icon: String = icons[n.type] ?? "person"
+                let id: Int64 = n.id, type: String = n.type
+                out.append(QuickOffer(id: "n\(id)", title: n.name, note: note, icon: icon, act: .run { state in run(state, id, type) }))
+            }
+            return out
         }
         switch verb {
         case .people: return names { s, id, type in s.showName(id, type: type) }
         case .collections: return books { $0.showGroup($1) }
-        case .graph: return books { $0.showInGraph(group: $1) } + (typed.isEmpty ? [] : names { s, id, _ in s.graphPath = [.name(id)]; s.section = .graph })
+        case .graph:
+            let shelves: [QuickOffer] = books { s, id in s.showInGraph(group: id) }
+            if typed.isEmpty { return shelves }
+            let people: [QuickOffer] = names { s, id, _ in s.graphPath = [.name(id)]; s.section = .graph }
+            return shelves + people
         case .canvas: return books { s, id in s.canvasWish = id; s.section = .canvas }
         case .organise: return books { $0.gather($1) }
         case .library: return pages { s, id in s.libraryGroup = nil; s.selectedFileID = id; s.section = .library }
         case .open: return pages { $0.openFile($1) }
         case .radar:
-            return quickDates.filter { typed.isEmpty ? $0.daysLeft() >= 0 : fits($0.title + " " + (allFiles[$0.fileID]?.name ?? "")) }.map { d in
-                QuickOffer(id: d.id, title: d.title, note: d.when, icon: "calendar", act: .run { $0.openFile(d.fileID) })
+            var out: [QuickOffer] = []
+            for d in quickDates {
+                let file: String = allFiles[d.fileID]?.name ?? ""
+                let wanted: Bool = typed.isEmpty ? d.daysLeft() >= 0 : fits(d.title + " " + file)
+                guard wanted else { continue }
+                let id: Int64 = d.fileID
+                out.append(QuickOffer(id: d.id, title: d.title, note: d.when, icon: "calendar", act: .run { state in state.openFile(id) }))
             }
+            return out
         case .folder:
-            let all = roots.count > 1 && fits("All Folders") ? [QuickOffer(id: "all", title: "All Folders", icon: "folder", act: .run { $0.selectFolder(nil) })] : []
-            return all + roots.filter { fits($0.name) }.map { r in
-                QuickOffer(id: "r\(r.id)", title: r.name, icon: "folder", act: .run { $0.selectFolder($0.roots.count == 1 ? nil : r.id) })
+            var out: [QuickOffer] = []
+            if roots.count > 1, fits("All Folders") {
+                out.append(QuickOffer(id: "all", title: "All Folders", icon: "folder", act: .run { state in state.selectFolder(nil) }))
             }
+            for r in roots where fits(r.name) {
+                let id: Int64 = r.id
+                out.append(QuickOffer(id: "r\(id)", title: r.name, icon: "folder", act: .run { state in state.selectFolder(state.roots.count == 1 ? nil : id) }))
+            }
+            return out
         }
     }
 
