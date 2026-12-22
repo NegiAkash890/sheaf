@@ -22,14 +22,16 @@ struct RootView: View {
             .navigationSplitViewColumnWidth(compactSidebar ? 92 : 220)   // 92: room around the window buttons
         } detail: {
             VStack(spacing: 0) {
+                // The dark green carries on under the toolbar, whatever is below it.
+                Theme.deep.frame(height: 1).background(Theme.deep, ignoresSafeAreaEdges: .top)
                 if let tx = state.interrupted.first {
-                    Banner(icon: "exclamationmark.triangle.fill", tint: .orange,
+                    Banner(icon: "exclamationmark.triangle.fill", tint: Theme.rustText,
                            text: "Sheaf closed while organising files last time. Some files were moved and some were not.",
                            action: "Put everything back") { state.rollback(tx) }
                 }
                 if state.crashToReport != nil && !state.isSample {
                     HStack(spacing: 10) {
-                        SIcon("exclamationmark.bubble.fill").foregroundStyle(.orange)
+                        SIcon("exclamationmark.bubble.fill").foregroundStyle(Theme.rustText)
                         Text("Sheaf quit unexpectedly last time. Reporting it helps fix it.").font(.callout)
                         Spacer()
                         Button("Report") { state.reportingProblem = true }.buttonStyle(.sheafSecondary).controlSize(.small)
@@ -37,7 +39,7 @@ struct RootView: View {
                             .buttonStyle(.sheafLink).controlSize(.small)
                     }
                     .padding(.horizontal, 14).padding(.vertical, 8)
-                    .background(.orange.opacity(0.08))
+                    .background(Theme.mark.opacity(0.35))
                 }
                 if let n = state.undoNote {
                     HStack(spacing: 10) {
@@ -82,7 +84,7 @@ struct RootView: View {
                 }
                 .animation(.easeOut(duration: 0.2), value: state.busy)
                 .animation(.easeOut(duration: 0.2), value: state.undoNote?.id)
-                Divider()
+                Rule()
                 HStack(spacing: 8) {
                     StatusLine()
                     Spacer()
@@ -97,16 +99,18 @@ struct RootView: View {
                     }
                     .font(.caption).foregroundStyle(.secondary)
                 }
-                .padding(.horizontal, 12).padding(.vertical, 6)
+                .padding(.horizontal, Gap.page).padding(.vertical, 7)
             }
             .background(Theme.page.ignoresSafeArea())
+            .toolbarBackground(.hidden, for: .windowToolbar)
+            .toolbarColorScheme(.dark, for: .windowToolbar)
             .toolbar {
                 ToolbarItemGroup(placement: .navigation) {
-                    Button { state.goBack() } label: { Label { Text("Back") } icon: { SheafIcons.solid("chevron.left", 17) } }
+                    Button { state.goBack() } label: { Label { Text("Back") } icon: { SheafIcons.sized("chevron.left", 17).foregroundStyle(.white.opacity(state.backStack.isEmpty ? 0.35 : 1)) } }
                         .disabled(state.backStack.isEmpty)
                         .help("Back (⌘[)")
                         .keyboardShortcut("[", modifiers: .command)
-                    Button { state.goForward() } label: { Label { Text("Forward") } icon: { SheafIcons.solid("chevron.right", 17) } }
+                    Button { state.goForward() } label: { Label { Text("Forward") } icon: { SheafIcons.sized("chevron.right", 17).foregroundStyle(.white.opacity(state.forwardStack.isEmpty ? 0.35 : 1)) } }
                         .disabled(state.forwardStack.isEmpty)
                         .help("Forward (⌘])")
                         .keyboardShortcut("]", modifiers: .command)
@@ -166,12 +170,12 @@ struct RootView: View {
             Button { state.section = .overview } label: {
                 HStack(spacing: 10) {
                     Image(nsImage: Theme.menuBarIcon).resizable().interpolation(.high).frame(width: 26, height: 26)
-                    if !compactSidebar { Text("Sheaf").font(.system(size: 18, weight: .semibold)).foregroundStyle(Theme.ink) }
+                    if !compactSidebar { Text("Sheaf").font(.system(size: 18, weight: .semibold)).foregroundStyle(state.section == .overview ? Color.white : Theme.ink) }
                 }
                 .padding(.horizontal, 8).padding(.vertical, 6)
                 .frame(maxWidth: compactSidebar ? nil : .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 11, style: .continuous)
-                    .fill(state.section == .overview ? Theme.sage : .clear))
+                .background(RoundedRectangle(cornerRadius: 5)
+                    .fill(state.section == .overview ? Theme.deep : .clear))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -214,9 +218,9 @@ struct RootView: View {
     var refreshButton: some View {
         Button { state.understand() } label: {
             // Always just the icon. A small dot means there are new files; the count is in the tooltip and the status bar.
-            Label { Text("Check for Changes") } icon: { SheafIcons.solid("arrow.clockwise", 17) }.labelStyle(.iconOnly)
+            Label { Text("Check for Changes") } icon: { SheafIcons.sized("arrow.clockwise", 17).foregroundStyle(.white.opacity(state.busy || state.roots.isEmpty ? 0.35 : 1)) }.labelStyle(.iconOnly)
                 .overlay(alignment: .topTrailing) {
-                    if state.pendingCount > 0 { Circle().fill(Theme.accent).frame(width: 7, height: 7).offset(x: 4, y: -3) }
+                    if state.pendingCount > 0 { Circle().fill(Theme.mark).frame(width: 7, height: 7).offset(x: 4, y: -3) }
                 }
         }
         .disabled(state.busy || state.roots.isEmpty)
@@ -224,11 +228,9 @@ struct RootView: View {
     }
 
     var titleBlock: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text(state.section.rawValue).font(.system(size: 15, weight: .semibold)).fixedSize()
-            if state.section != .settings && !state.roots.isEmpty { folderMenu }
-        }
-        .padding(.leading, 6)
+        // The screen's own name is in the band below; up here is only which folder it shows.
+        Group { if !state.roots.isEmpty { folderMenu } }
+            .padding(.leading, 6)
     }
 
     /// Which folder every screen shows, and where folders are added or removed.
@@ -256,10 +258,11 @@ struct RootView: View {
                 }
             }
         } label: {
-            Text(title).font(.system(size: 13))
+            Text(title).font(.lineStrong).foregroundStyle(.white)
         }
         .menuStyle(.borderlessButton).menuIndicator(.visible).fixedSize()
-        .foregroundStyle(.secondary).tint(.secondary)
+        .foregroundStyle(.white).tint(.white)
+        .environment(\.colorScheme, .dark)
         .focusEffectDisabled()
         .help("Choose which folder Sheaf shows. Your files stay where they are.")
     }
@@ -394,7 +397,7 @@ struct ProgressPanel: View {
         Button { withAnimation(.easeOut(duration: 0.2)) { minimised = false } } label: {
             HStack(spacing: 8) {
                 if let ping {
-                    SIcon("checkmark.circle.fill").foregroundStyle(.green)
+                    SIcon("checkmark.circle.fill").foregroundStyle(Theme.accent)
                     Text(ping.text)
                 } else if let p = state.progress {
                     ProgressView(value: p).progressViewStyle(.circular).controlSize(.small)
@@ -407,9 +410,9 @@ struct ProgressPanel: View {
             }
             .font(.callout)
             .padding(.horizontal, 12).padding(.vertical, 7)
-            .background(.regularMaterial, in: Capsule())
-            .overlay(Capsule().stroke(Color.primary.opacity(0.1)))
-            .shadow(color: .black.opacity(0.15), radius: 8, y: 3)
+            .background(RoundedRectangle(cornerRadius: 5).fill(Theme.card))
+            .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Theme.hairline))
+            .shadow(color: .black.opacity(0.12), radius: 8, y: 3)
         }
         .buttonStyle(.plain)
         .help("Show progress")
@@ -427,7 +430,7 @@ struct ProgressPanel: View {
                 .buttonStyle(.plain).foregroundStyle(.secondary).help("Minimise")
             }
             if let ping {
-                Label(ping.text, systemImage: "checkmark.circle.fill").font(.caption.weight(.medium)).foregroundStyle(.green)
+                Label(ping.text, systemImage: "checkmark.circle.fill").font(.caption.weight(.medium)).foregroundStyle(Theme.accent)
                     .transition(.move(edge: .top).combined(with: .opacity))
             }
             VStack(alignment: .leading, spacing: 5) {
@@ -435,7 +438,7 @@ struct ProgressPanel: View {
                     let done = (current ?? -1) > i, now = current == i
                     HStack(spacing: 8) {
                         Circle()
-                            .fill(done ? Color.green : (now ? Theme.accent : Color.secondary.opacity(0.3)))
+                            .fill(done ? Theme.sage : (now ? Theme.accent : Color.secondary.opacity(0.3)))
                             .frame(width: 7, height: 7)
                         // While the models still download, the second step says so, with the percentage: one card
                         // instead of a card and a pill on top of each other.
@@ -476,9 +479,9 @@ struct ProgressPanel: View {
         }
         .padding(14)
         .frame(width: 290)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.primary.opacity(0.1)))
-        .shadow(color: .black.opacity(0.2), radius: 12, y: 4)
+        .background(RoundedRectangle(cornerRadius: 5).fill(Theme.card))
+        .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Theme.hairline))
+        .shadow(color: .black.opacity(0.14), radius: 12, y: 4)
     }
 }
 
@@ -502,11 +505,11 @@ struct SidebarRow: View {
                     Spacer(minLength: 0)
                     if badge > 0 {
                         Text("\(badge)").font(.caption.weight(.medium)).monospacedDigit()
-                            .foregroundStyle(selected ? Theme.ink : .secondary)
+                            .foregroundStyle(selected ? Color.white : .secondary)
                     }
                 }
             }
-            .foregroundStyle(selected ? Theme.ink : Color.primary.opacity(0.8))
+            .foregroundStyle(selected ? Color.white : Color.primary.opacity(0.8))
             .padding(.horizontal, compact ? 0 : 12).padding(.vertical, compact ? 0 : 8)
             .frame(width: compact ? 44 : nil, height: compact ? 40 : nil)
             .frame(maxWidth: .infinity, alignment: compact ? .center : .leading)
@@ -514,9 +517,9 @@ struct SidebarRow: View {
                 // The highlight slides from row to row instead of jumping.
                 ZStack {
                     if selected {
-                        RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Theme.sage).matchedGeometryEffect(id: "sidebarPill", in: pill)
+                        RoundedRectangle(cornerRadius: 5).fill(Theme.deep).matchedGeometryEffect(id: "sidebarPill", in: pill)
                     } else if hover {
-                        RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Theme.sage.opacity(0.45))
+                        RoundedRectangle(cornerRadius: 5).fill(Theme.sage.opacity(0.7))
                     }
                 }
                 .frame(width: compact ? 44 : nil, height: compact ? 40 : nil)
@@ -557,7 +560,7 @@ struct ToolbarSearch: ViewModifier {
     @FocusState private var focused: Bool
     func body(content: Content) -> some View {
         let base = content
-            .searchable(text: $state.query, placement: .toolbar, prompt: "Search")
+            .searchable(text: $state.query, placement: .toolbar, prompt: "A person, place, thing or idea")
             .onSubmit(of: .search) {
                 guard !state.query.trimmingCharacters(in: .whitespaces).isEmpty else { return }
                 state.runSearch(); state.section = .search

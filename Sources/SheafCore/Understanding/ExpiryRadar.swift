@@ -7,6 +7,16 @@ public struct RadarItem: Identifiable, Hashable {
     public let label: String          // Expires, Renews, Due, Ends, Matures
     public let date: Date
     public let snippet: String        // the words around it, for a glance
+    /// The sentence with the date in it. A snippet starts and ends wherever 30 letters fall, often mid-word
+    /// ("ith cream and methi. Passport expires 14 Mar 2027."), so the parts around that sentence are dropped.
+    public var headline: String {
+        let parts = snippet.components(separatedBy: ". ").map { $0.trimmingCharacters(in: CharacterSet(charactersIn: " .")) }.filter { !$0.isEmpty }
+        let word = "expir|valid|renew|due|matur|end"
+        func has(_ t: String, _ p: String) -> Bool { t.range(of: p, options: [.regularExpression, .caseInsensitive]) != nil }
+        let best = parts.first { has($0, word) && has($0, "\\d") } ?? parts.joined(separator: ". ")
+        guard let first = best.first else { return label }
+        return first.uppercased() + best.dropFirst()
+    }
     public func daysLeft(from now: Date = Date()) -> Int {
         Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: now), to: Calendar.current.startOfDay(for: date)).day ?? 0
     }
@@ -19,6 +29,8 @@ public enum ExpiryRadar {
     static let keywords = "date of expiry|expiry date|expiry|expires on|expires|expired|expiration date|expiration|valid until|valid till|valid upto|valid up to|valid through|valid thru|valid to|valid upto|renewal date|renewal due|renews on|renew by|renewal|due date|due on|due by|next due|payment due|policy end date|policy end|end date|maturity date|matures on"
     static let months = "jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?"
     static let datePattern = "(\\d{4}-\\d{2}-\\d{2}|\\d{1,2}[/.\\-]\\d{1,2}[/.\\-]\\d{2,4}|\\d{1,2}(?:st|nd|rd|th)?[\\s,.\\-]+(?:of\\s+)?(?:\(months))[a-z]*[\\s,.\\-]+\\d{2,4}|(?:\(months))[a-z]*\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?,?\\s+\\d{4})"
+    /// Matches a written date, for taking it back out of a sentence.
+    public static let dateWords = datePattern
     static let regex = try! NSRegularExpression(pattern: "(\(keywords))[^\\n\\d]{0,24}?(?:[:\\-–]\\s*)?[^\\n]{0,24}?\(datePattern)", options: [.caseInsensitive])
 
     static func label(for keyword: String) -> String {

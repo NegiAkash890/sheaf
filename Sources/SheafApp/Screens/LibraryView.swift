@@ -141,7 +141,9 @@ struct LibraryView: View {
 
     var body: some View {
         let rows = nodes
-        HSplitView {
+        VStack(spacing: 0) {
+          if !state.roots.isEmpty { band } else { InkHeader("Library") }
+          HSplitView {
             Group {
                 if state.roots.isEmpty {
                     ContentUnavailableView {
@@ -153,37 +155,7 @@ struct LibraryView: View {
                     }
                 } else {
                   VStack(spacing: 0) {
-                    HStack(spacing: 8) {
-                        if let g = group {
-                            GroupPill(label: g.label, color: state.groupColor(g.id)).font(.headline)
-                            Text("\(shownFiles.count) files").font(.callout).foregroundStyle(.secondary)
-                            Button("Open in Collections") { state.showGroup(g.id) }.buttonStyle(.sheafLink)
-                            Button("Show All Files") { state.libraryGroup = nil }.buttonStyle(.sheafLink)
-                        } else if !trail.isEmpty {
-                            Button { openFolder = nil } label: { SIcon("chevron.left") }
-                                .buttonStyle(.borderless).help("Back to the top level")
-                            ForEach(Array(trail.enumerated()), id: \.offset) { i, step in
-                                if i > 0 { SIcon("chevron.right").font(.caption2).foregroundStyle(.tertiary) }
-                                if i == trail.count - 1 {
-                                    Text(step.name).font(.callout.weight(.medium))
-                                } else {
-                                    Button(step.name) { openFolder = step.path }.buttonStyle(.sheafLink)
-                                }
-                            }
-                        } else {
-                            Text(filter.isEmpty ? "\(shownFiles.count) files" : "\(shownFiles.count) matching").font(.callout).foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        TextField("Filter by name", text: $filter).textFieldStyle(.roundedBorder).frame(width: 180)
-                        Picker("", selection: $layout) {
-                            SheafIcons.sized("list.bullet", 15).tag("folders")
-                            SheafIcons.sized("square.grid.2x2", 15).tag("grid")
-                        }
-                        .pickerStyle(.segmented).labelsHidden().fixedSize()
-                        .help("A list or big icons")
-                    }
-                    .padding(.horizontal, 12).padding(.vertical, 6)
-                    Divider()
+                    if group != nil || !trail.isEmpty { pathBar }
                     if layout == "grid" {
                         libraryGrid(rows)
                     } else {
@@ -191,11 +163,11 @@ struct LibraryView: View {
                         TableColumn("Name", value: \.name, comparator: .localizedStandard) { n in
                             HStack(spacing: 7) {
                                 if n.isFolder {
-                                    SIcon("folder.fill").foregroundStyle(Theme.accent.opacity(0.7)).frame(width: 18)
+                                    SheafIcons.sized("folder", 18).foregroundStyle(Theme.accent).frame(width: 20)
                                 } else {
-                                    FileIcon(path: n.path)
+                                    FileIcon(path: n.path, size: 20)
                                 }
-                                Text(n.name).lineLimit(1).truncationMode(.middle)
+                                Text(n.name).fontWeight(.medium).lineLimit(1).truncationMode(.middle)
                                 if n.isFolder {
                                     Text("\(n.fileCount)").font(.caption).foregroundStyle(.secondary).monospacedDigit()
                                 } else if !showsFolders, let f = n.file, let rel = relativeFolder(f) {
@@ -210,7 +182,7 @@ struct LibraryView: View {
                         TableColumn("Collection") { n in
                             if let f = n.file, let i = state.clusters.firstIndex(where: { $0.memberIDs.contains(f.id) }) {
                                 GroupPill(label: state.clusters[i].label, color: state.groupColor(state.clusters[i].id))
-                            } else if n.file != nil { Text("—").foregroundStyle(.secondary) }
+                            } else if n.file != nil { Text("None").foregroundStyle(.secondary) }
                         }.width(min: 70, ideal: 130)
                         TableColumn("Kind", value: \.kindForSorting) { n in
                             if let f = n.file {
@@ -246,6 +218,9 @@ struct LibraryView: View {
                         }
                     }
                     .onDeleteCommand { if let id = state.selectedFileID, id >= 0 { state.askToTrash([id]) } }
+                    .scrollContentBackground(.hidden)
+                    .alternatingRowBackgrounds(.disabled)
+                    .padding(.horizontal, Gap.item)
                     }
                   }
                 }
@@ -254,10 +229,55 @@ struct LibraryView: View {
             if state.showInspector, let f = state.selectedFile {
                 FileDetailView(file: f).frame(minWidth: 280, idealWidth: 340, maxWidth: 680)   // drag the divider to widen
             }
+          }
         }
         .navigationTitle("Library")
         .onChange(of: state.selectedRoot) { openFolder = nil }
         .onChange(of: LibraryNode.fileOrder(rows), initial: true) { _, ids in state.libraryOrder = ids }
+    }
+
+    /// The Library opens on a stack of paper, with its name on a label.
+    var band: some View {
+        HStack(alignment: .bottom, spacing: Gap.inside) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Library").font(.system(size: 32, weight: .semibold)).tracking(-0.6).foregroundStyle(Theme.deep).accessibilityAddTraits(.isHeader)
+                Text(filter.isEmpty ? "\(state.files.filter { !$0.missing }.count) files, as they sit on your Mac" : "\(shownFiles.count) matching “\(filter)”")
+                    .font(.system(size: 13)).foregroundStyle(Theme.labelNote).lineLimit(1)
+            }
+            .padding(.horizontal, Gap.inside).padding(.vertical, Gap.item)
+            .background(Theme.cream)
+            Spacer(minLength: Gap.inside)
+            SheafField(prompt: "Filter by name", text: $filter).frame(width: 200)
+            SheafTabs(options: [(value: "folders", title: "List"), (value: "grid", title: "Grid")], selection: $layout).frame(width: 128)
+        }
+        .padding(.horizontal, Gap.page).padding(.vertical, Gap.inside)
+        .frame(maxWidth: .infinity)
+        .background { LookPicture(name: "paper-edges") }
+        .environment(\.colorScheme, .light)
+    }
+
+    /// The collection the list is narrowed to, or the trail down to the open folder.
+    var pathBar: some View {
+        HStack(spacing: Gap.small) {
+            if let g = group {
+                BookName(label: g.label, cloth: state.cloth(g.id), count: shownFiles.count) { state.showGroup(g.id) }
+                Button("Show All Files") { state.libraryGroup = nil }.buttonStyle(.sheafLink)
+            } else {
+                Button { openFolder = nil } label: { SIcon("chevron.left") }
+                    .buttonStyle(.borderless).help("Back to the top level")
+                ForEach(Array(trail.enumerated()), id: \.offset) { i, step in
+                    if i > 0 { SIcon("chevron.right").font(.caption2).foregroundStyle(.tertiary) }
+                    if i == trail.count - 1 {
+                        Text(step.name).font(.lineStrong).foregroundStyle(Theme.ink)
+                    } else {
+                        Button(step.name) { openFolder = step.path }.buttonStyle(.sheafLink)
+                    }
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .font(.line)
+        .padding(.horizontal, Gap.page).padding(.vertical, 10)
     }
 
     /// Big icons: folders open on click, files select on click and open on double-click.
@@ -265,7 +285,7 @@ struct LibraryView: View {
         ScrollView {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 118, maximum: 160), spacing: 12)], spacing: 12) {
                 ForEach(rows) { n in tile(n) }
-            }.padding(14)
+            }.padding(.horizontal, Gap.page).padding(.vertical, Gap.inside)
         }
         .onDeleteCommand { if let id = state.selectedFileID, id >= 0 { state.askToTrash([id]) } }
     }
@@ -274,8 +294,7 @@ struct LibraryView: View {
         let selected = !n.isFolder && state.selectedFileID == n.id
         return VStack(spacing: 6) {
             if n.isFolder {
-                Image(systemName: "folder.fill").resizable().scaledToFit().frame(width: 66, height: 60)
-                    .foregroundStyle(Theme.accent.opacity(0.75)).frame(height: 76)
+                SheafIcons.sized("folder", 58).foregroundStyle(Theme.accent).frame(height: 76)
             } else {
                 FileIcon(path: n.path, size: 68).frame(height: 76)
             }
@@ -284,9 +303,8 @@ struct LibraryView: View {
                 .font(.caption).foregroundStyle(.secondary).lineLimit(1)
         }
         .frame(maxWidth: .infinity).padding(10)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.primary.opacity(selected ? 0.12 : 0.05)))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(selected ? Theme.accent : .clear, lineWidth: 2))
-        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(RoundedRectangle(cornerRadius: 5).fill(selected ? Theme.sage.opacity(0.7) : .clear))
+        .contentShape(Rectangle())
         .onTapGesture(count: 2) {
             if n.isFolder { openFolder = n.path } else { NSWorkspace.shared.open(URL(fileURLWithPath: n.path)) }
         }
@@ -328,7 +346,7 @@ struct StatusBadge: View {
         case .pending:
             SIcon("clock").font(.caption).foregroundStyle(.tertiary).help("Not read yet. Click Check for Changes.")
         case .failed:
-            SIcon("exclamationmark.triangle.fill").font(.caption).foregroundStyle(.orange).help("Could not be read. " + (file.error ?? ""))
+            SIcon("exclamationmark.triangle.fill").font(.caption).foregroundStyle(Theme.rustText).help("Could not be read. " + (file.error ?? ""))
         }
     }
 }
@@ -342,7 +360,7 @@ struct FileDetailView: View {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .top, spacing: 12) {
                     FileIcon(path: file.path, size: 44)
-                    Text(file.name).font(.title3).bold().textSelection(.enabled)
+                    Text(file.name).font(.blockTitle).foregroundStyle(Theme.ink).textSelection(.enabled)
                     Spacer(minLength: 4)
                     Button { state.toggleInspector() } label: { SIcon("xmark") }
                         .buttonStyle(.plain).foregroundStyle(.secondary)
@@ -374,13 +392,13 @@ struct FileDetailView: View {
                 Divider()
                 LabeledContent("Size", value: ByteCountFormatter.string(fromByteCount: file.size, countStyle: .file))
                 LabeledContent("Kind", value: file.uti.flatMap { UTType($0)?.localizedDescription } ?? (file.ext.isEmpty ? "Unknown" : file.ext.uppercased() + " file"))
-                if let e = file.error { Text(e).font(.callout).foregroundStyle(.orange) }
+                if let e = file.error { Text(e).font(.callout).foregroundStyle(Theme.rustText) }
                 DetailExtras(file: file)
             }
-            .padding(14)
+            .padding(Gap.panel)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .background(.background)
+        .background(Theme.page)
     }
 }
 

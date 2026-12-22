@@ -119,8 +119,7 @@ struct CompareSheet: View {
         Group {
             if url.pathExtension.lowercased() == "pdf" { PDFPane(url: url, link: link) } else { QuickLookPane(url: url) }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 8))
-        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.secondary.opacity(0.25)))
+        .overlay(Rectangle().stroke(Theme.hairline))
     }
 
     private func card(_ url: URL, place: String, button: String, prominent: Bool, choice: CompareChoice) -> some View {
@@ -143,10 +142,10 @@ struct CompareSheet: View {
     var body: some View {
         VStack(spacing: 14) {
             VStack(spacing: 3) {
-                Text("Keep which one?").font(.title3.weight(.semibold))
+                Text("Keep which one?").font(.bigTitle).tracking(-0.3).foregroundStyle(Theme.ink)
                 Label(item.identical ? "Identical" : "Different",
                       systemImage: item.identical ? "checkmark.seal" : "exclamationmark.circle")
-                    .font(.callout).foregroundStyle(item.identical ? Color.green : Color.orange)
+                    .font(.callout).foregroundStyle(item.identical ? Theme.accent : Theme.rustText)
             }
             HStack(alignment: .top, spacing: 18) {
                 card(item.left, place: item.leftPlace, button: item.rightOpID == nil ? "Move This One" : "Keep This One", prominent: true, choice: .left)
@@ -162,7 +161,8 @@ struct CompareSheet: View {
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction).buttonStyle(.sheafSecondary)
             }
         }
-        .padding(18)
+        .padding(Gap.panel)
+        .background(Theme.board)
         .frame(minWidth: 900, idealWidth: 1060, minHeight: 600, idealHeight: 700)
     }
 }

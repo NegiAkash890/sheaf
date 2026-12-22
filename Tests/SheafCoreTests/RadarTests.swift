@@ -24,6 +24,24 @@ private func ymd(_ d: Date) -> String {
     #expect(ExpiryRadar.scan("Invoice date 14/03/2027", fileID: 1).isEmpty)
 }
 
+@Test func radarHeadlineIsTheSentenceWithTheDate() {
+    func line(_ snippet: String) -> String { RadarItem(fileID: 1, label: "Expires", date: Date(), snippet: snippet).headline }
+    #expect(line("ith cream and methi. Passport expires 14 Mar 2027.") == "Passport expires 14 Mar 2027")
+    #expect(line("hard to notice. Library card expires 10 Nov 2026.") == "Library card expires 10 Nov 2026")
+    #expect(line("Koramangala. Insurance policy renewal due 5 Dec 2026. Thank y") == "Insurance policy renewal due 5 Dec 2026")
+    #expect(line("valid until 30 Jun 2027") == "Valid until 30 Jun 2027")
+    #expect(line("") == "Expires")
+}
+
+@Test func mentionLineKeepsTheWordsAroundTheName() {
+    let pages = ["Rent receipt\nReceived from Riya  Kapoor Rs. 28,500 for June\nSigned"]
+    let m = MentionLine.find("riya kapoor", in: pages)
+    #expect(m == MentionLine(before: "Received from ", match: "Riya Kapoor", after: " Rs. 28,500 for June"))
+    #expect(MentionLine.find("Rao", in: ["Raoul sent it"]) == nil)
+    #expect(MentionLine.find("Goa", in: ["", "Goa"]) == MentionLine(before: "", match: "Goa", after: ""))
+    #expect(MentionLine.find("", in: pages) == nil)
+}
+
 /// Not a real test: with SHEAF_LIVE=1 it prints what the radar finds in the live library.
 @Test func liveRadar() throws {
     guard ProcessInfo.processInfo.environment["SHEAF_LIVE"] != nil else { return }

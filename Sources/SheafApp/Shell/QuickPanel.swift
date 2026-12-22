@@ -114,6 +114,7 @@ final class QuickPanel {
                              styleMask: [.titled, .fullSizeContentView, .nonactivatingPanel], backing: .buffered, defer: false)
             p.titleVisibility = .hidden
             p.titlebarAppearsTransparent = true
+            p.backgroundColor = NSColor(Theme.page)
             p.isFloatingPanel = true
             p.level = .floating
             p.hidesOnDeactivate = false

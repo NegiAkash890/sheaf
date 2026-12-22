@@ -13,10 +13,9 @@ struct GroupsView: View {
     @State private var newName = ""
     @State private var renaming: Cluster?
     @State private var dropTarget: Int64?
-    /// Groups start collapsed; this holds the ones the user has opened (-1 is "Not in a collection").
-    @State private var expanded: Set<Int64> = []
+    /// The book that is open (-1 is "Not in a collection"). Nil shows the whole bookcase.
+    @State private var opened: Int64?
     @State private var groupFilter = ""
-    /// The group header under the pointer: its buttons show only there, to keep the list calm.
     @State private var cache = GroupsCache()
     @AppStorage("visitedGroups") private var visitedGroups = false
     /// A group dropped on another: what to do is asked in a sheet.
@@ -55,15 +54,16 @@ struct GroupsView: View {
         }
     }
 
-    func toggle(_ id: Int64) { withAnimation(Motion.quick) { if expanded.contains(id) { expanded.remove(id) } else { expanded.insert(id) } } }
-    func chevron(_ id: Int64) -> some View {
-        Button { toggle(id) } label: {
-            SIcon("chevron.right")
-                .font(.caption.weight(.semibold)).frame(width: 14).contentShape(Rectangle())
-                .rotationEffect(.degrees(expanded.contains(id) ? 90 : 0))
-        }
-        .buttonStyle(.plain).foregroundStyle(.secondary)
-        .accessibilityLabel(expanded.contains(id) ? "Collapse collection" : "Expand collection")
+    static let looseID: Int64 = -1
+    /// Few enough collections to stand on one shelf: the first one is open from the start.
+    var few: Bool { state.clusters.count <= 8 }
+    var openCluster: Cluster? { opened.flatMap { id in state.clusters.first { $0.id == id } } }
+
+    /// Opens a book, or the first one when there are only a few and nothing is open.
+    func settle() {
+        if let id = opened, id != Self.looseID, openCluster == nil { opened = nil }
+        if opened == Self.looseID, loose.isEmpty { opened = nil }
+        if opened == nil, few { opened = shownClusters.first?.id ?? (loose.isEmpty ? nil : Self.looseID) }
     }
 
     var loose: [FileRecord] {
@@ -111,103 +111,45 @@ struct GroupsView: View {
     }
 
     var body: some View {
-        HSplitView {
-            VStack(spacing: 0) {
-                if !picked.isEmpty { selectionBar }
-                if state.clusters.isEmpty && loose.isEmpty {
-                    ContentUnavailableView {
-                        Label("No collections yet", systemImage: "square.stack.3d.up")
-                    } description: {
-                        Text("Collections appear once your files are read.")
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else {
-                    let count = Text(groupFilter.isEmpty ? "\(state.clusters.count) collections" : "\(shownClusters.count) of \(state.clusters.count) collections")
-                        .font(.callout).foregroundStyle(.secondary).lineLimit(1).fixedSize()
-                    let filterField = TextField("Filter collections or files", text: $groupFilter).textFieldStyle(.roundedBorder)
-                    let sortMenu = Picker("Sort", selection: $groupSort) {
-                        ForEach(GroupSort.allCases, id: \.rawValue) { Text($0.rawValue).tag($0.rawValue) }
-                    }
-                    .pickerStyle(.menu).fixedSize()
-                    .help("Order of the collections")
-                    let allOpen = !state.clusters.isEmpty && Set(state.clusters.map { $0.id }).isSubset(of: expanded)
-                    let toggleAll = Button(allOpen ? "Collapse All" : "Expand All") {
-                        expanded = allOpen ? [] : Set(state.clusters.map { $0.id } + [-1])
-                    }
-                    .buttonStyle(.sheafLink).font(.callout).lineLimit(1).fixedSize()
-                    // One row when there is room; two when the file details are open beside the list.
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 10) { count; Spacer(minLength: 8); filterField.frame(width: 180); sortMenu; toggleAll }
-                        VStack(alignment: .leading, spacing: 6) {
-                            HStack(spacing: 10) { count; Spacer(minLength: 8); sortMenu; toggleAll }
-                            filterField.frame(maxWidth: .infinity)
-                        }
-                    }
-                    .padding(.horizontal, 14).padding(.vertical, 7)
-                    Divider()
-                    let facts = rowFacts()
-                    let suggestedCounts = Dictionary(grouping: state.suggestions, by: \.clusterID).mapValues(\.count)
-                    ScrollViewReader { proxy in
-                    ScrollView {
-                        LazyVStack(alignment: .leading, spacing: 0) {
-                            ForEach(shownClusters) { c in
-                                CollectionHeaderRow(d: rowData(c, facts: facts, suggested: suggestedCounts[c.id] ?? 0), a: rowActions(c))
-                                    .equatable()
-                                    .help("Drag onto another collection to merge them")
-                                    .id(c.id)
-                                if expanded.contains(c.id) {
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        // One plain sentence; the longer reasoning is there on hover.
-                                        let line = c.description.isEmpty ? c.rationale : c.description
-                                        if !line.isEmpty {
-                                            Text(line).font(.callout).foregroundStyle(.secondary)
-                                                .help(c.rationale.isEmpty || c.description.isEmpty ? "" : c.rationale)
-                                        }
-                                        ForEach(c.memberIDs.compactMap { state.allFiles[$0] }.filter { !highlight.hideOthers || highlight.matches($0) }) { f in row(f, group: c.id, loose: c.weakIDs.contains(f.id)) }
-                                        let more = (suggestedCounts[c.id] ?? 0) == 0 ? [] : state.suggestions.filter { $0.clusterID == c.id }
-                                        if !more.isEmpty {
-                                            Text("Might belong here, going by what you added yourself").font(.caption).foregroundStyle(.secondary).padding(.top, 4)
-                                            ForEach(more) { s in suggestionRow(s) }
-                                        }
-                                    }
-                                    .padding(.leading, 22).padding(.vertical, 6)
-                                    .transition(.opacity)
-                                }
-                                Divider()
-                            }
-                            HStack { chevron(-1)
-                                TagButton(text: "Not in a collection", icon: "circle.dashed", tint: .gray, font: .callout.weight(.semibold)) { expanded.formSymmetricDifference([-1]) }
-                                Text("\(loose.count) files").font(.caption).foregroundStyle(.secondary); Spacer()
-                                if !expanded.contains(-1) { glimpse(loose.map(\.id)) } }
-                                .padding(.vertical, 8)
-                                .background(dropTarget == -1 ? Theme.accent.opacity(0.25) : .clear, in: RoundedRectangle(cornerRadius: 5))
-                                .dropDestination(for: String.self) { items, _ in drop(items, on: nil) } isTargeted: { dropTarget = $0 ? -1 : (dropTarget == -1 ? nil : dropTarget) }
-                                .draggable("group:-1") {
-                                    Label("Not in a collection", systemImage: "circle.dashed")
-                                        .padding(6).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
-                                }
-                            if expanded.contains(-1) {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text("Not in any group. Drop files here to take them out of a group.").font(.callout).foregroundStyle(.secondary)
-                                    ForEach(loose.filter { !highlight.hideOthers || highlight.matches($0) }) { f in row(f, group: nil) }
-                                }
-                                .padding(.leading, 22).padding(.vertical, 6)
-                            }
-                        }
-                        .padding(.horizontal, 14)
-                    }
-                    .onAppear { focus(proxy) }
-                    .onChange(of: state.focusGroup) { _, _ in focus(proxy) }
-                    }
+        VStack(spacing: 0) {
+            InkHeader("Collections", detail: summary) {
+                HStack(spacing: Gap.small) {
+                    SheafField(prompt: "Filter collections or files", text: $groupFilter, onInk: true).frame(width: 214)
+                    Menu {
+                        Picker("Sort", selection: $groupSort) { ForEach(GroupSort.allCases, id: \.rawValue) { Text($0.rawValue).tag($0.rawValue) } }
+                            .pickerStyle(.inline).labelsHidden()
+                    } label: { InkMenuLabel(text: groupSort) }
+                        .plainMenu().help("Order of the collections")
+                    HighlightMenu()
                 }
             }
-            .frame(minWidth: 420)
-            if state.showInspector, let f = state.selectedFile {
-                FileDetailView(file: f).frame(minWidth: 280, idealWidth: 340, maxWidth: 680)   // drag the divider to widen
+            HSplitView {
+                VStack(spacing: 0) {
+                    if !picked.isEmpty { selectionBar }
+                    if state.clusters.isEmpty && loose.isEmpty {
+                        ContentUnavailableView {
+                            Label("No collections yet", systemImage: "square.stack.3d.up")
+                        } description: {
+                            Text("Collections appear once your files are read.")
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    } else if let id = opened {
+                        shelf(id)
+                        page(id)
+                    } else {
+                        bookcase
+                    }
+                }
+                .frame(minWidth: 420, maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                if state.showInspector, let f = state.selectedFile {
+                    FileDetailView(file: f).frame(minWidth: 280, idealWidth: 340, maxWidth: 680)   // drag the divider to widen
+                }
             }
         }
+        .onAppear { focus(); settle() }
+        .onChange(of: state.focusGroup) { _, _ in focus() }
+        .onChange(of: state.clustersRevision) { _, _ in settle() }
         .navigationTitle("Collections")
-        .toolbar { ToolbarItem(placement: .automatic) { HighlightMenu() } }
         .onAppear { if !state.isSample && !state.clusters.isEmpty { visitedGroups = true } }   // the sample window does not tick your own steps
         .sheet(item: $moving) { m in moveList(m) }
         .sheet(item: $merging) { m in
@@ -225,55 +167,127 @@ struct GroupsView: View {
         }
     }
 
-    /// What a collection holds, at a glance. Photos show as a few overlapping pictures; everything else
-    /// as one badge per kind of file (PDF, Word, text...), so the row says "a mix of these" without a wall of icons.
     @State private var combineFrom: Int64?
     struct MoveRequest: Identifiable { let ids: [Int64]; let from: Int64?; var id: String { ids.map(String.init).joined(separator: ",") } }
     @State private var moving: MoveRequest?
 
-    /// Colours and glimpses for every collection, worked out once per change to the files or collections.
-    func rowFacts() -> GroupsCache {
-        let key = "\(state.filesRevision)|\(state.clustersRevision)"
-        if cache.glimpseKey == key { return cache }
-        var g: [Int64: CollectionGlimpse] = [:]
-        for c in state.clusters {
-            let files = c.memberIDs.compactMap { state.allFiles[$0] }.filter { !$0.missing }
-            let (photos, kinds) = GlimpseCache.parts(files, revision: state.filesRevision)
-            g[c.id] = CollectionGlimpse(photos: photos.prefix(4).map(\.path), kinds: Array(kinds.prefix(photos.isEmpty ? 4 : 2)),
-                                        exts: files.map { $0.ext.lowercased() })
+    var summary: String {
+        let n = state.clusters.count
+        if !groupFilter.isEmpty { return "\(shownClusters.count) of \(n) collections" }
+        return "\(n) \(n == 1 ? "collection" : "collections"), \(Set(state.clusters.flatMap(\.memberIDs)).count) files"
+    }
+
+    // MARK: Books
+
+    /// One collection as a book: click to open it, drop a file or another book on it, drag it onto another to merge them.
+    func book(_ c: Cluster, width: CGFloat) -> some View {
+        let lit = !highlight.isOn || c.memberIDs.contains { state.allFiles[$0].map(highlight.matches) ?? false }
+        let on = opened == c.id
+        // A tappable shape rather than a button: a button would keep the mouse, and the book could not be dragged.
+        return LiftingBook(label: c.label, count: c.memberIDs.count, cloth: state.cloth(c.id), photo: Book.photo(of: c, in: state), width: width, on: on)
+        .onTapGesture { opened = c.id }
+        .accessibilityAction { opened = c.id }
+        .opacity(lit ? 1 : 0.3)
+        .overlay { if dropTarget == c.id { RoundedRectangle(cornerRadius: 4).strokeBorder(Theme.accent, lineWidth: 3).padding(-4) } }
+        .dropDestination(for: String.self) { items, _ in drop(items, on: c.id) } isTargeted: { dropTarget = $0 ? c.id : (dropTarget == c.id ? nil : dropTarget) }
+        .draggable("group:\(c.id)") { Book(label: c.label, count: c.memberIDs.count, cloth: state.cloth(c.id), width: 74) }
+        .contextMenu { bookMenu(c) }
+        .help(c.description.isEmpty ? "Drag onto another collection to merge them" : c.description)
+        .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+    }
+
+    func looseBook(width: CGFloat) -> some View {
+        LooseSheets(count: loose.count, width: width).offset(y: opened == Self.looseID ? -6 : 0).contentShape(Rectangle())
+            .onTapGesture { opened = Self.looseID }
+            .accessibilityAction { opened = Self.looseID }.accessibilityAddTraits(.isButton)
+            .overlay { if dropTarget == Self.looseID { RoundedRectangle(cornerRadius: 4).strokeBorder(Theme.accent, lineWidth: 3).padding(-4) } }
+            .dropDestination(for: String.self) { items, _ in drop(items, on: nil) } isTargeted: { dropTarget = $0 ? Self.looseID : (dropTarget == Self.looseID ? nil : dropTarget) }
+            .draggable("group:-1") { LooseSheets(count: loose.count, width: 74) }
+            .help("Files Sheaf found no company for. Drop files here to take them out of a collection.")
+    }
+
+    @ViewBuilder func bookMenu(_ c: Cluster) -> some View {
+        Button("Rename") { newName = c.label; renaming = c }
+        Button("Show in Library") { state.showInLibrary(group: c.id) }
+        Button("Show in Graph") { state.showInGraph(group: c.id) }
+        Button("Make a Folder") { state.gather(c.id) }.disabled(c.label.isEmpty)
+    }
+
+    /// Every collection, standing on as many shelves as it takes.
+    var bookcase: some View {
+        ScrollView {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 138, maximum: 170), spacing: 0, alignment: .bottomLeading)], alignment: .leading, spacing: Gap.page) {
+                ForEach(shownClusters) { c in onShelf(book(c, width: 116)) }
+                if !loose.isEmpty && groupFilter.isEmpty { onShelf(looseBook(width: 116)) }
+            }
+            .padding(.horizontal, Gap.page).padding(.top, Gap.page).padding(.bottom, Gap.section)
         }
-        var colors: [Int64: Color] = [:]
-        for (i, c) in state.allClusters.enumerated() { colors[c.id] = Palette.color(i) }
-        cache.glimpses = g; cache.colors = colors; cache.glimpseKey = key
-        return cache
     }
 
-    func rowData(_ c: Cluster, facts: GroupsCache, suggested: Int) -> CollectionRowData {
-        let g = facts.glimpses[c.id] ?? CollectionGlimpse()
-        let lit: Int? = highlight.isOn ? { let e = highlight.exts; return g.exts.filter { e.contains($0) }.count }() : nil
-        return CollectionRowData(
-            id: c.id, label: c.label, tint: facts.colors[c.id] ?? Palette.color(0), count: c.memberIDs.count, suggested: suggested,
-            photos: g.photos, kinds: g.kinds, lit: lit, litKind: (highlight.kind ?? "").lowercased(),
-            expanded: expanded.contains(c.id), selected: state.libraryGroup == c.id, picking: !picked.isEmpty,
-            allPicked: !picked.isEmpty && !c.memberIDs.isEmpty && Set(c.memberIDs).isSubset(of: picked),
-            dropTargeted: dropTarget == c.id, combineOpen: combineFrom == c.id)
+    /// The board under a book. Cells touch, so the boards of a row read as one shelf.
+    func onShelf<V: View>(_ v: V) -> some View {
+        v.padding(.horizontal, 4).frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(alignment: .bottom) { Rectangle().fill(Theme.accent).frame(height: 3).offset(y: 3) }
     }
 
-    func rowActions(_ c: Cluster) -> CollectionRowActions {
-        CollectionRowActions(
-            toggle: { toggle(c.id) },
-            open: { state.showInLibrary(group: c.id) },
-            rename: { newName = c.label; renaming = c },
-            showSuggested: { expanded.insert(c.id) },
-            setCombineOpen: { combineFrom = $0 ? c.id : (combineFrom == c.id ? nil : combineFrom) },
-            combineList: { AnyView(combineList(c.id)) },
-            showInGraph: { state.showInGraph(group: c.id) },
-            gather: { state.gather(c.id) },
-            pickAll: {
-                if Set(c.memberIDs).isSubset(of: picked) { picked.subtract(c.memberIDs) } else { picked.formUnion(c.memberIDs) }
-            },
-            drop: { drop($0, on: c.id) },
-            targeted: { dropTarget = $0 ? c.id : (dropTarget == c.id ? nil : dropTarget) })
+    /// All the books in one row, the open one pulled out a little.
+    func shelf(_ id: Int64) -> some View {
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal) {
+                HStack(alignment: .bottom, spacing: Gap.item) {
+                    ForEach(shownClusters) { c in book(c, width: few ? 104 : 78).id(c.id) }
+                    if !loose.isEmpty && groupFilter.isEmpty { looseBook(width: few ? 104 : 78).id(Self.looseID) }
+                }
+                .padding(.horizontal, Gap.page).padding(.top, Gap.panel)
+            }
+            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+            .overlay(alignment: .bottom) { Rectangle().fill(Theme.accent).frame(height: 3).padding(.horizontal, Gap.page).offset(y: 3) }
+            .onAppear { proxy.scrollTo(id, anchor: .center) }
+            .onChange(of: id) { _, new in withAnimation(Motion.standard) { proxy.scrollTo(new, anchor: .center) } }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.bottom, 3)
+    }
+
+    // MARK: The open book
+
+    @ViewBuilder func page(_ id: Int64) -> some View {
+        let c = openCluster
+        let all = c.map { $0.memberIDs.compactMap { state.allFiles[$0] }.filter { !$0.missing } } ?? loose
+        let shown = highlight.hideOthers ? all.filter(highlight.matches) : all
+        let ids = Set(all.map(\.id))
+        let allPicked = !ids.isEmpty && ids.isSubset(of: picked)
+        ScrollView {
+            VStack(alignment: .leading, spacing: Gap.inside) {
+                if !few { Button { opened = nil } label: { Label("All collections", systemImage: "chevron.left") }.buttonStyle(.sheafLink).font(.lineStrong) }
+                // Beside each other when there is room; the buttons go below when the file details are open.
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .top, spacing: Gap.inside) { about(c).frame(minWidth: 300, idealWidth: 300, maxWidth: .infinity, alignment: .leading); tools(id, c, ids: ids, allPicked: allPicked) }
+                    VStack(alignment: .leading, spacing: Gap.item) { about(c); tools(id, c, ids: ids, allPicked: allPicked) }
+                }
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 330), spacing: Gap.page, alignment: .top)], alignment: .leading, spacing: 0) {
+                    ForEach(shown) { f in row(f, group: c?.id, loose: c?.weakIDs.contains(f.id) ?? false) }
+                }
+                if let c {
+                    let more = state.suggestions.filter { $0.clusterID == c.id }
+                    if !more.isEmpty {
+                        VStack(alignment: .leading, spacing: Gap.small) {
+                            Text(more.count == 1 ? "Does this one belong here too?" : "Do these belong here too?").font(.lineStrong)
+                            Text("They resemble the files you put in this collection yourself.").font(.note)
+                            ForEach(more) { s in suggestionRow(s) }
+                        }
+                        .foregroundStyle(Theme.markText)
+                        .padding(Gap.inside).frame(maxWidth: 720, alignment: .leading)
+                        .background(Theme.mark)
+                        .environment(\.colorScheme, .light)
+                    }
+                }
+            }
+            .padding(.horizontal, Gap.page).padding(.vertical, Gap.panel)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+        }
+        .id(id)
+        .dropDestination(for: String.self) { items, _ in drop(items, on: c?.id) }
     }
 
     func moveList(_ m: MoveRequest) -> some View {
@@ -314,43 +328,43 @@ struct GroupsView: View {
         .frame(width: 260, height: 340)
     }
 
-    func glimpse(_ ids: [Int64]) -> some View {
-        let files = ids.compactMap { state.allFiles[$0] }.filter { !$0.missing }
-        let (photos, kinds) = GlimpseCache.parts(files, revision: state.filesRevision)
-        let lit = files.filter { highlight.matches($0) }.count
-        return HStack(spacing: 8) {
-            if highlight.isOn {
-                Text("\(lit) \((highlight.kind ?? "").lowercased())")
-                    .font(.caption.weight(.semibold)).monospacedDigit()
-                    .padding(.horizontal, 7).padding(.vertical, 2)
-                    .background((lit > 0 ? Theme.accent : Color.secondary).opacity(0.16), in: Capsule())
-            }
-            if !photos.isEmpty {
-                HStack(spacing: -9) {
-                    ForEach(Array(photos.prefix(4).enumerated()), id: \.element.id) { i, f in
-                        FileIcon(path: f.path, size: 26)
-                            .overlay(RoundedRectangle(cornerRadius: 5).stroke(Theme.page, lineWidth: 2))
-                            .zIndex(Double(4 - i)).help(f.name)
-                    }
+    func about(_ c: Cluster?) -> some View {
+        // One plain sentence; the longer reasoning is there on hover.
+        let line = c.map { $0.description.isEmpty ? $0.rationale : $0.description } ?? "Drop files here to take them out of a collection."
+        return VStack(alignment: .leading, spacing: Gap.hair) {
+            HStack(spacing: Gap.small) {
+                Text(c.map { $0.label.isEmpty ? "Naming" : $0.label } ?? "Not in a collection").font(.bigTitle).tracking(-0.3).foregroundStyle(Theme.ink)
+                    .lineLimit(2).accessibilityAddTraits(.isHeader)
+                if let c {
+                    Button { newName = c.label; renaming = c } label: { SIcon("pencil") }.buttonStyle(.plain).foregroundStyle(.secondary)
+                        .help("Rename this collection").accessibilityLabel("Rename collection")
                 }
             }
-            ForEach(kinds.prefix(photos.isEmpty ? 4 : 2), id: \.self) { e in
-                TypeBadge(ext: e, size: 15).frame(width: 26, height: 26)
-                    .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Theme.card))
-                    .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).stroke(Color.primary.opacity(0.08)))
-                    .help(e.isEmpty ? "Other files" : e.uppercased())
-            }
+            if !line.isEmpty { Text(line).font(.line).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).help(c?.rationale ?? "") }
         }
-        .padding(.trailing, 6)
-        .opacity(highlight.isOn && lit == 0 ? 0.35 : 1)
     }
 
-    /// Opens the group another screen asked for and brings it into view.
-    func focus(_ proxy: ScrollViewProxy) {
+    func tools(_ id: Int64, _ c: Cluster?, ids: Set<Int64>, allPicked: Bool) -> some View {
+        HStack(spacing: Gap.small) {
+            Button(allPicked ? "Deselect All" : "Select All") { if allPicked { picked.subtract(ids) } else { picked.formUnion(ids) } }.buttonStyle(.sheafSecondary)
+            Button("Merge") { combineFrom = id }.buttonStyle(.sheafSecondary)
+                .popover(isPresented: Binding(get: { combineFrom == id }, set: { if !$0 { combineFrom = nil } }), arrowEdge: .bottom) { combineList(id) }
+                .help("Combine with another collection, or move files between them")
+            if let c {
+                Button("Show in Graph") { state.showInGraph(group: c.id) }.buttonStyle(.sheafSecondary)
+                    .help("See which other collections this one is tied to, and why")
+                Button("Make a folder") { state.gather(c.id) }.buttonStyle(.sheafPrimary).disabled(c.label.isEmpty)
+                    .help("Gather these files into one folder. You review the moves before anything happens.")
+            }
+        }
+        .fixedSize()
+    }
+
+    /// Opens the collection another screen asked for.
+    func focus() {
         guard let g = state.focusGroup else { return }
-        expanded = [g]
+        groupFilter = ""; opened = g
         state.focusGroup = nil
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { withAnimation { proxy.scrollTo(g, anchor: .top) } }
     }
 
     func suggestionRow(_ s: GroupSuggestion) -> some View {
@@ -390,37 +404,38 @@ struct GroupsView: View {
         .buttonStyle(.borderless)
         .labelStyle(.titleAndIcon)
         .font(.callout)
-        .padding(.horizontal, 14).padding(.vertical, 8)
-        .background(Theme.accent.opacity(0.12))
+        .padding(.horizontal, Gap.page).padding(.vertical, 10)
+        .background(Theme.sage)
     }
 
     func row(_ f: FileRecord, group: Int64?, loose: Bool = false) -> some View {
-        HStack(spacing: 6) {
-          Button { tick(f) } label: {
-                SIcon(picked.contains(f.id) ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(picked.contains(f.id) ? Theme.accent : Color.secondary.opacity(0.5))
-                    .frame(width: 20, height: 18).contentShape(Rectangle())
-          }
-          .buttonStyle(.plain).accessibilityLabel(picked.contains(f.id) ? "Deselect file" : "Select file")
-          Button { click(f) } label: {
-            HStack(spacing: 6) {
-                FileIcon(path: f.path, size: 16)
-                Text(f.name).lineLimit(1)
-                if let t = f.docType { Text(t).foregroundStyle(.secondary).lineLimit(1) }
-                Spacer()
-                if loose {
-                    Text("Loose fit").font(.caption2).foregroundStyle(.secondary)
-                        .padding(.horizontal, 5).padding(.vertical, 1)
-                        .overlay(Capsule().strokeBorder(.secondary.opacity(0.4), style: StrokeStyle(lineWidth: 1, dash: [2, 2])))
-                        .help("Linked to only a few files here. Drag it to a better collection, or leave it.")
+        VStack(spacing: 0) {
+            HStack(spacing: Gap.item) {
+                Button { tick(f) } label: {
+                    SheafIcons.sized(picked.contains(f.id) ? "checkmark.circle.fill" : "circle", 19)
+                        .foregroundStyle(picked.contains(f.id) ? Theme.accent : Color.secondary.opacity(0.6))
+                        .frame(width: 24, height: 30).contentShape(Rectangle())
                 }
+                .buttonStyle(.plain).accessibilityLabel(picked.contains(f.id) ? "Deselect file" : "Select file")
+                Button { click(f) } label: {
+                    HStack(spacing: Gap.item) {
+                        FileIcon(path: f.path, size: 26)
+                        Text(f.name).font(.lineStrong).lineLimit(1).truncationMode(.middle)
+                        Spacer(minLength: Gap.hair)
+                        if loose {
+                            Text("Loose fit").font(.note).foregroundStyle(Theme.markText)
+                                .padding(.horizontal, 7).padding(.vertical, 3).background(Theme.mark)
+                                .help("Linked to only a few files here. Drag it to a better collection, or leave it.")
+                        } else if let t = f.docType { Text(t).font(.note).foregroundStyle(.secondary).lineLimit(1) }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .simultaneousGesture(TapGesture(count: 2).onEnded { state.openFile(f.id) })
             }
-            .padding(.vertical, 1)
-            .contentShape(Rectangle())
-            .fontWeight(state.selectedFileID == f.id ? .semibold : .regular)
-          }
-          .buttonStyle(.plain)
-          .simultaneousGesture(TapGesture(count: 2).onEnded { state.openFile(f.id) })
+            .frame(height: 42).padding(.horizontal, Gap.hair)
+            .background(state.selectedFileID == f.id ? Theme.sage.opacity(0.6) : .clear)
+            Rule()
         }
         .opacity(highlight.matches(f) ? 1 : 0.15)
         .previewOnHover(f.id)
@@ -437,25 +452,6 @@ struct GroupsView: View {
         }
     }
 }
-
-struct FileLink: View {
-    @EnvironmentObject var state: AppState
-    let file: FileRecord
-    var body: some View {
-        Button { state.selectedFileID = file.id } label: {
-            HStack(spacing: 6) {
-                FileIcon(path: file.path, size: 16)
-                Text(file.name).lineLimit(1)
-                if let t = file.docType { Text(t).foregroundStyle(.secondary).lineLimit(1) }
-                Spacer()
-            }
-            .contentShape(Rectangle())
-            .fontWeight(state.selectedFileID == file.id ? .semibold : .regular)
-        }
-        .buttonStyle(.plain)
-    }
-}
-
 
 /// Asked when one group is dropped on another: merge them all, or pick which files to move.
 /// What to do when one group is dropped on another. Handles every combination:
@@ -577,7 +573,7 @@ struct MergeSheet: View {
             let n = link?.links ?? 0
             HStack(alignment: .top, spacing: 6) {
                 SIcon(n >= 3 ? "checkmark.circle.fill" : (n > 0 ? "circle.lefthalf.filled" : "exclamationmark.triangle.fill"))
-                    .foregroundStyle(n >= 3 ? .green : (n > 0 ? .secondary : .orange))
+                    .foregroundStyle(n >= 3 ? Theme.accent : (n > 0 ? Color.secondary : Theme.rustText))
                 Text(n >= 3 ? "Closely related: \(n) pairs of files are similar in meaning."
                      : n > 0 ? "Loosely related: \(n == 1 ? "1 pair" : "\(n) pairs") of files are similar."
                      : "Sheaf sees nothing in common between these collections. Combining them makes a mixed collection; moving some files may fit better.")
@@ -645,7 +641,7 @@ struct MergeSheet: View {
     func column(_ id: Int64, files: [Int64], toRight: Bool) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 5) {
-                Circle().fill(tint(id)).frame(width: 8, height: 8)
+                SmallBook(color: tint(id), size: 16)
                 Text(label(id)).font(.caption.weight(.semibold)).lineLimit(1)
                 Spacer()
                 Text("\(files.count)").font(.caption).foregroundStyle(.secondary).monospacedDigit()
@@ -689,7 +685,7 @@ struct MergeSheet: View {
                         if let f { FileIcon(path: f.path, size: 16) }
                         Text(f?.name ?? "").lineLimit(1).truncationMode(.middle)
                         Spacer()
-                        Circle().fill(tint(sourceFiles.contains(fid) ? from : to)).frame(width: 7, height: 7)
+                        SmallBook(color: tint(sourceFiles.contains(fid) ? from : to), size: 15)
                             .help("Now in “\(label(sourceFiles.contains(fid) ? from : to))”")
                     }
                 }
@@ -702,7 +698,7 @@ struct MergeSheet: View {
     }
 
     func warning(_ text: String) -> some View {
-        Label(text, systemImage: "exclamationmark.triangle.fill").font(.caption).foregroundStyle(.orange)
+        Label(text, systemImage: "exclamationmark.triangle.fill").font(.caption).foregroundStyle(Theme.rustText)
             .fixedSize(horizontal: false, vertical: true)
     }
 
@@ -769,38 +765,18 @@ struct MergeSheet: View {
 /// Remembers the sorted group list and the loose files between redraws, until the data changes.
 final class GroupsCache {
     var shownKey = ""; var shown: [Cluster] = []
-    var glimpseKey = ""; var glimpses: [Int64: CollectionGlimpse] = [:]; var colors: [Int64: Color] = [:]
     var looseKey = ""; var looseFiles: [FileRecord] = []
 }
 
-/// Tracks the pointer for one row on its own, so hovering a row redraws only that row,
-/// not the whole screen. A row that moved or went away starts clean.
-struct HoverScope<Content: View>: View {
-    let reset: Int
-    @ViewBuilder let content: (Bool) -> Content
-    @State private var hovering = false
+/// A book that lifts under the pointer and stays lifted while it is open.
+private struct LiftingBook: View {
+    let label: String, count: Int, cloth: Int
+    let photo: String?
+    let width: CGFloat
+    let on: Bool
+    @State private var hover = false
     var body: some View {
-        content(hovering)
-            .contentShape(Rectangle())
-            .onHover { hovering = $0 }
-            .onChange(of: reset) { _, _ in hovering = false }
-    }
-}
-
-/// Which files in a collection are photos and which file types the rest are, worked out once per file list
-/// instead of on every redraw of every row while scrolling.
-@MainActor
-enum GlimpseCache {
-    private static var revision = -1
-    private static var isPhoto: [String: Bool] = [:]
-    static func parts(_ files: [FileRecord], revision rev: Int) -> ([FileRecord], [String]) {
-        if rev != revision { revision = rev; isPhoto.removeAll(keepingCapacity: true) }
-        var photos: [FileRecord] = [], kinds: [String] = []
-        for f in files {
-            let ext = (f.path as NSString).pathExtension.lowercased()
-            let photo = isPhoto[ext] ?? { let p = TextExtractor.isImage(path: f.path, uti: nil); isPhoto[ext] = p; return p }()
-            if photo { photos.append(f) } else if !kinds.contains(ext) { kinds.append(ext) }
-        }
-        return (photos, kinds)
+        Book(label: label, count: count, cloth: cloth, photo: photo, width: width, lifted: hover || on)
+            .contentShape(Rectangle()).onHover { hover = $0 }
     }
 }

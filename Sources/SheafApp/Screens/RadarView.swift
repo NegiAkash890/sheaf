@@ -2,59 +2,65 @@ import SwiftUI
 import SheafCore
 
 /// Expiry radar: passports, insurance, leases, licences and warranties, found by the dates written in them.
-/// Wide cards that share the row, so a few dates still fill the width.
-let radarColumns = [GridItem(.adaptive(minimum: 270, maximum: 520), spacing: 12, alignment: .top)]
-
+/// The next one is on a big calendar leaf; the rest are listed soonest first beside a year of dots.
 struct RadarView: View {
     @EnvironmentObject var state: AppState
     @State private var items: [RadarItem] = []
     @State private var loaded = false
-    @AppStorage("viewMode.radar") private var mode: ViewMode = .list
+    @State private var picked: String?
 
-    struct Bucket: Identifiable { let id: String; let title: String; let tint: Color; let items: [RadarItem] }
+    struct Bucket: Identifiable { let id: String; let items: [RadarItem] }
 
+    var next: RadarItem? { items.first { $0.daysLeft() >= 0 } }
+
+    /// What is ahead first, then what has already passed, latest first. The one in the band is not repeated.
     var buckets: [Bucket] {
-        let now = Date()
-        func pick(_ t: String, _ c: Color, _ f: (Int) -> Bool) -> Bucket { Bucket(id: t, title: t, tint: c, items: items.filter { f($0.daysLeft(from: now)) }) }
-        return [pick("Already passed", .red) { $0 < 0 }, pick("Next 30 days", .orange) { (0...30).contains($0) },
-                pick("Next 3 months", .yellow) { (31...90).contains($0) }, pick("Later this year", .green) { (91...365).contains($0) },
-                pick("Beyond a year", .secondary) { $0 > 365 }].filter { !$0.items.isEmpty }
+        let now = Date(), big = next?.id
+        func pick(_ t: String, _ f: (Int) -> Bool) -> Bucket { Bucket(id: t, items: items.filter { $0.id != big && f($0.daysLeft(from: now)) }) }
+        let passed = Bucket(id: "Already passed", items: items.filter { $0.daysLeft(from: now) < 0 }.reversed())
+        let all: [Bucket] = [pick("Next 30 days") { (0...30).contains($0) }, pick("Next 3 months") { (31...90).contains($0) },
+                             pick("Later") { (91...365).contains($0) }, pick("Beyond a year") { $0 > 365 }, passed]
+        return all.filter { !$0.items.isEmpty }
     }
 
     var body: some View {
-        Group {
+        VStack(spacing: 0) {
             if !loaded {
-                ProgressView("Looking through your files for dates")
+                InkHeader("Radar", detail: "Looking through your files for dates")
+                ProgressView().controlSize(.small).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if items.isEmpty {
+                InkHeader("Radar")
                 ContentUnavailableView("No expiry dates found", systemImage: "calendar.badge.clock",
                     description: Text("Sheaf looks for words like “valid until”, “expiry date” or “renewal due” next to a date in files it has read."))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                if mode == .grid {
+                if let next { band(next) } else { InkHeader("Nothing coming up", detail: "Every date Sheaf found has passed") }
+                ScrollViewReader { proxy in
                     ScrollView {
-                        LazyVStack(alignment: .leading, spacing: 18) {
-                            ForEach(buckets) { b in
-                                Text("\(b.title) · \(b.items.count)").font(.headline)
-                                LazyVGrid(columns: radarColumns, spacing: 12) {
-                                    ForEach(b.items) { item in card(item, tint: b.tint) }
+                        HStack(alignment: .top, spacing: Gap.section) {
+                            LazyVStack(alignment: .leading, spacing: 0) {
+                                ForEach(buckets) { b in
+                                    Text(b.id).font(.blockTitle).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
+                                        .padding(.top, b.id == buckets.first?.id ? 0 : Gap.page).padding(.bottom, Gap.small)
+                                    ForEach(b.items) { item in row(item).id(item.id) }
                                 }
                             }
-                        }.padding(16)
-                    }
-                } else {
-                List(selection: $state.selectedFileID) {
-                    ForEach(buckets) { b in
-                        SwiftUI.Section {
-                            ForEach(b.items) { item in row(item, tint: b.tint) }
-                        } header: {
-                            Text("\(b.title) · \(b.items.count)").font(.headline)
+                            .frame(maxWidth: 620, alignment: .topLeading)
+                            YearOfDots(items: items, picked: $picked) { id in
+                                picked = id
+                                if let i = items.first(where: { $0.id == id }) { state.selectedFileID = i.fileID }
+                                withAnimation(Motion.standard) { proxy.scrollTo(id, anchor: .center) }
+                            }
+                            .frame(width: 372)
+                            Spacer(minLength: 0)
                         }
+                        .padding(Gap.page)
+                        .frame(maxWidth: .infinity, alignment: .topLeading)
                     }
-                }
                 }
             }
         }
         .navigationTitle("Radar")
-        .toolbar { ToolbarItem(placement: .automatic) { ViewModePicker(mode: $mode) } }
         .task(id: "\(state.files.count)-\(state.graphRevision)") {
             let store = state.store
             items = await Task.detached(priority: .userInitiated) { store.radar() }.value
@@ -62,55 +68,132 @@ struct RadarView: View {
         }
     }
 
-    /// One date as a card, for the grid.
-    func card(_ item: RadarItem, tint: Color) -> some View {
-        let f = state.allFiles[item.fileID]
-        let days = item.daysLeft()
-        let selected = state.selectedFileID == item.fileID
-        return Button { state.selectedFileID = item.fileID } label: {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(item.date, format: .dateTime.day().month(.abbreviated).year()).font(.headline).monospacedDigit()
-                    Spacer()
-                    if days >= 0 { Text(item.label).font(.caption.weight(.semibold)).foregroundStyle(tint) }
+    /// The next date, big.
+    func band(_ item: RadarItem) -> some View {
+        let name = state.allFiles[item.fileID]?.name ?? "a file"
+        return HStack(alignment: .top, spacing: Gap.panel) {
+            CalendarLeaf(date: item.date, width: 124)
+            VStack(alignment: .leading, spacing: Gap.hair) {
+                Text("Next date, \(item.when)").font(.system(size: 16)).foregroundStyle(Theme.onInk)
+                Text(item.short).font(.pageTitle).tracking(-0.8).foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader)
+                (Text("Found in \(name): ") + Text(marked(MentionLine(before: "", match: item.headline, after: ""))))
+                    .font(.line).foregroundStyle(Theme.onInk).lineLimit(2)
+                HStack(spacing: Gap.small) {
+                    Button("Open the file") { state.openFile(item.fileID) }.buttonStyle(.sheafLight)
+                    Button("Show in Library") { state.selectedFileID = item.fileID; state.section = .library }.buttonStyle(.sheafInk)
                 }
-                Text(days < 0 ? "\(-days) day\(days == -1 ? "" : "s") ago" : days == 0 ? "today" : "in \(days) day\(days == 1 ? "" : "s")")
-                    .font(.caption).foregroundStyle(.secondary)
-                Divider()
-                HStack(spacing: 6) {
-                    if let f { FileIcon(path: f.path, size: 20) }
-                    Text(f?.name ?? "File").font(.callout.weight(.medium)).lineLimit(2).truncationMode(.middle)
-                }
-                Text(item.snippet).font(.caption).foregroundStyle(.secondary).lineLimit(3).frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, Gap.small)
             }
-            .padding(12).frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(tint.opacity(selected ? 0.22 : 0.12)))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(selected ? tint : .clear, lineWidth: 2))
-        }.buttonStyle(.plain)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, Gap.page).padding(.top, Gap.small).padding(.bottom, Gap.panel)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.deep)
+        .previewOnHover(item.fileID)
     }
 
-    func row(_ item: RadarItem, tint: Color) -> some View {
-        let f = state.allFiles[item.fileID]
-        let days = item.daysLeft()
-        return HStack(spacing: 12) {
-            VStack(spacing: 2) {
-                Text(item.date, format: .dateTime.day()).font(.title3.weight(.semibold)).monospacedDigit()
-                Text(item.date, format: .dateTime.month(.abbreviated).year(.twoDigits)).font(.caption2).foregroundStyle(.secondary)
-            }
-            .frame(width: 58).padding(.vertical, 6)
-            .background(RoundedRectangle(cornerRadius: 8).fill(tint.opacity(0.15)))
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    if days >= 0 { Text(item.label).font(.caption.weight(.semibold)).foregroundStyle(tint) }
-                    Text(days < 0 ? "\(-days) day\(days == -1 ? "" : "s") ago" : days == 0 ? "today" : "in \(days) day\(days == 1 ? "" : "s")")
-                        .font(.caption).foregroundStyle(.secondary)
+    func row(_ item: RadarItem) -> some View {
+        let passed = item.daysLeft() < 0
+        return VStack(spacing: 0) {
+            HStack(spacing: Gap.inside) {
+                CalendarLeaf(date: item.date, width: 44)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(item.short).font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(2)
+                    Text(state.allFiles[item.fileID]?.name ?? "File").font(.note).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                 }
-                Text(f?.name ?? "File").lineLimit(1).truncationMode(.middle)
-                Text(item.snippet).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Spacer(minLength: Gap.small)
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(item.when).font(.noteStrong).foregroundStyle(passed ? Theme.rustText : Theme.ink).monospacedDigit().fixedSize()
+                    // The leaf shows the day and month; the year is said only when it is not this one.
+                    if !Calendar.current.isDate(item.date, equalTo: Date(), toGranularity: .year) {
+                        Text(item.date, format: .dateTime.year()).font(.note).foregroundStyle(.secondary)
+                    }
+                }
             }
-            Spacer()
+            .padding(.vertical, 10).padding(.horizontal, Gap.small)
+            .background(picked == item.id ? Theme.sage.opacity(0.6) : .clear)
+            Rule()
         }
-        .padding(.vertical, 2)
-        .tag(item.fileID)
+        .contentShape(Rectangle())
+        .onTapGesture(count: 2) { state.openFile(item.fileID) }
+        .onTapGesture { picked = item.id; state.selectedFileID = item.fileID }
+        .previewOnHover(item.fileID)
+        .contextMenu { FileMenu(ids: [item.fileID]) }
+        .help(item.snippet)
+        .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton)
+    }
+}
+
+/// Twelve months as dots, starting two months back. A day with a date on it is inked, rust once passed; today is yellow.
+struct YearOfDots: View {
+    let items: [RadarItem]
+    @Binding var picked: String?
+    let pick: (String) -> Void
+
+    private var months: [Date] {
+        let cal = Calendar.current
+        guard let start = cal.date(from: cal.dateComponents([.year, .month], from: Date())) else { return [] }
+        return (-2..<10).compactMap { cal.date(byAdding: .month, value: $0, to: start) }
+    }
+
+    var body: some View {
+        let byDay = Dictionary(grouping: items) { Calendar.current.startOfDay(for: $0.date) }
+        LazyVGrid(columns: Array(repeating: GridItem(.fixed(112), spacing: 18, alignment: .top), count: 3), alignment: .leading, spacing: 22) {
+            ForEach(Array(months.enumerated()), id: \.element) { i, m in
+                VStack(alignment: .leading, spacing: Gap.small) {
+                    let newYear = i == 0 || Calendar.current.component(.month, from: m) == 1
+                    Text(newYear ? m.formatted(.dateTime.month(.abbreviated).year()) : m.formatted(.dateTime.month(.abbreviated)))
+                        .font(.noteStrong).foregroundStyle(Theme.ink)
+                    MonthDots(month: m, byDay: byDay, picked: picked, pick: pick)
+                }
+            }
+        }
+    }
+}
+
+private struct MonthDots: View {
+    let month: Date
+    let byDay: [Date: [RadarItem]]
+    let picked: String?
+    let pick: (String) -> Void
+    private static let step: CGFloat = 16
+
+    /// Every day of the month with the middle of its dot.
+    private var days: [(day: Date, number: Int, at: CGPoint)] {
+        let cal = Calendar.current
+        guard let count = cal.range(of: .day, in: .month, for: month)?.count else { return [] }
+        let lead = (cal.component(.weekday, from: month) - cal.firstWeekday + 7) % 7
+        return (0..<count).compactMap { i in
+            guard let d = cal.date(byAdding: .day, value: i, to: month) else { return nil }
+            let slot = lead + i
+            return (cal.startOfDay(for: d), i + 1, CGPoint(x: (CGFloat(slot % 7) + 0.5) * Self.step, y: (CGFloat(slot / 7) + 0.5) * Self.step))
+        }
+    }
+
+    var body: some View {
+        let all = days
+        let today = Calendar.current.startOfDay(for: Date())
+        Canvas { ctx, _ in
+            for d in all where byDay[d.day] == nil && d.day != today {
+                ctx.fill(Path(ellipseIn: CGRect(x: d.at.x - 1.5, y: d.at.y - 1.5, width: 3, height: 3)), with: .color(Theme.accent.opacity(0.4)))
+            }
+            for d in all where byDay[d.day] != nil || d.day == today {
+                let on = byDay[d.day] != nil
+                let r: CGFloat = 8.5
+                let fill: Color = !on ? Theme.mark : (d.day < today ? Theme.rust : Theme.accent)
+                let circle = Path(ellipseIn: CGRect(x: d.at.x - r, y: d.at.y - r, width: 2 * r, height: 2 * r))
+                ctx.fill(circle, with: .color(fill))
+                if let p = picked, byDay[d.day]?.contains(where: { $0.id == p }) == true { ctx.stroke(circle, with: .color(Theme.ink), lineWidth: 2) }
+                ctx.draw(Text("\(d.number)").font(.system(size: 9, weight: .semibold)).foregroundStyle(on ? Color.white : Theme.markText), at: d.at)
+            }
+        }
+        .frame(width: 7 * Self.step, height: 6 * Self.step)
+        .contentShape(Rectangle())
+        .gesture(SpatialTapGesture().onEnded { v in
+            guard let hit = all.first(where: { hypot($0.at.x - v.location.x, $0.at.y - v.location.y) < 10 && byDay[$0.day] != nil }), let first = byDay[hit.day]?.first else { return }
+            pick(first.id)
+        })
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(all.filter { byDay[$0.day] != nil }.map { $0.day.formatted(date: .long, time: .omitted) }.joined(separator: ", "))
     }
 }

@@ -56,9 +56,9 @@ struct UpdateSettings: View {
     @State private var automatic = Updater.shared.automaticallyChecks
     var body: some View {
         if Updater.shared.isConfigured {
-            SwiftUI.Section("Updates") {
-                Toggle("Check for updates automatically", isOn: Binding(get: { automatic }, set: { automatic = $0; Updater.shared.automaticallyChecks = $0 }))
-                HStack { Text("Look for one now"); Spacer(); Button("Check Now") { Updater.shared.check() } }
+            SettingBlock("Updates") {
+                SettingSwitch("Check for updates automatically", isOn: Binding(get: { automatic }, set: { automatic = $0; Updater.shared.automaticallyChecks = $0 }))
+                SettingRow("Look for one now") { Button("Check Now") { Updater.shared.check() } }
             }
         }
     }

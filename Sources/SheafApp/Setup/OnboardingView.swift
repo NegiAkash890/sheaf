@@ -25,6 +25,57 @@ struct OnboardingView: View {
     func finish() { onboarded = true; state.setupDismissed = true }
 
     var body: some View {
+        HStack(spacing: 0) {
+            art.frame(width: 232)
+            pages
+        }
+        .frame(width: 800, height: 520)
+        .background(Theme.page)
+        .focusEffectDisabled()
+        .tint(Theme.accent)
+        .onAppear {
+            if !state.wishes.isEmpty { draft = Array((state.wishes + ["", "", ""]).prefix(3)) }
+            // Opened again later only because a model is missing: go straight to that step.
+            if onboarded && !modelsReady { step = .models }
+        }
+    }
+
+    /// The picture beside each step: the sheaf, then the paper, then the collections stacking up as they are found.
+    @ViewBuilder var art: some View {
+        switch step {
+        case .folder:
+            LookPicture(name: "paper-edges", alignment: .leading)
+        case .reading:
+            VStack(alignment: .leading, spacing: 2) {
+                Spacer(minLength: 0)
+                ForEach(Array(state.clusters.filter { !$0.label.isEmpty }.prefix(7).enumerated()), id: \.element.id) { i, c in
+                    ClothFill(index: state.cloth(c.id))
+                        .overlay(alignment: .leading) {
+                            Text(c.label).font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.deep).lineLimit(1)
+                                .padding(.horizontal, Gap.small).frame(height: 22).background(Theme.cream).padding(.horizontal, 14)
+                        }
+                        .frame(width: 172 + CGFloat((i * 37) % 28), height: 42)
+                        .clipShape(RoundedRectangle(cornerRadius: 3))
+                        .padding(.leading, CGFloat((i * 23) % 20) + 12)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+            .background(Theme.deep)
+            .animation(Motion.spring, value: state.clusters.count)
+        default:
+            LookPicture(name: "sheaf").background(Theme.deep)
+                .overlay(alignment: .bottomTrailing) {
+                    if step == .done, !state.clusters.isEmpty {
+                        Text("\(state.clusters.count) tidy \(state.clusters.count == 1 ? "collection" : "collections")").font(.lineStrong).foregroundStyle(Theme.deep)
+                            .padding(.horizontal, Gap.inside).padding(.vertical, 10).background(Color(red: 0.894, green: 0.835, blue: 0.655))
+                            .rotationEffect(.degrees(-5)).padding(.bottom, Gap.page).padding(.trailing, Gap.item)
+                    }
+                }
+        }
+    }
+
+    var pages: some View {
         VStack(spacing: 0) {
             // Scrolls when a step has more to show than fits (Reading, once the first results and the
             // space you can clear appear), so the buttons below always stay on screen.
@@ -42,20 +93,12 @@ struct OnboardingView: View {
                 .id(step)
                 .transition(.opacity)
                 .frame(maxWidth: .infinity, alignment: .topLeading)
-                .padding(28)
+                .padding(.horizontal, Gap.page).padding(.vertical, 28)
             }
             .scrollBounceBehavior(.basedOnSize)
             .frame(maxHeight: .infinity)
-            Divider()
-            footer.padding(.horizontal, 20).padding(.vertical, 12)
-        }
-        .frame(width: 600, height: 500)
-        .focusEffectDisabled()
-        .tint(Theme.accent)
-        .onAppear {
-            if !state.wishes.isEmpty { draft = Array((state.wishes + ["", "", ""]).prefix(3)) }
-            // Opened again later only because a model is missing: go straight to that step.
-            if onboarded && !modelsReady { step = .models }
+            Rule()
+            footer.padding(.horizontal, Gap.panel).padding(.vertical, Gap.item)
         }
     }
 
@@ -131,11 +174,10 @@ struct OnboardingView: View {
 
     var welcome: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 64, height: 64)
-            Text("Welcome to Sheaf").font(.largeTitle.weight(.semibold))
+            Text("Welcome to Sheaf").font(.pageTitle).tracking(-0.8).foregroundStyle(Theme.ink)
             Text("Sheaf reads your folders and finds what belongs together: trips, bills, projects, photos. Then it can sort them into folders, if you want.")
-                .font(.title3).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            VStack(alignment: .leading, spacing: 10) {
+                .font(.system(size: 15)).lineSpacing(3).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: Gap.inside) {
                 promise("lock.shield", "Your files never leave this Mac.", "The AI runs here. No account, no cloud, no tracking.")
                 promise("hand.raised", "Nothing moves until you say so.", "Sheaf only reads. Every change waits for your approval.")
                 promise("arrow.uturn.backward", "Everything can be undone.", "Moves, merges and deletions can all be put back.")
@@ -146,10 +188,10 @@ struct OnboardingView: View {
 
     func promise(_ icon: String, _ title: String, _ detail: String) -> some View {
         HStack(alignment: .top, spacing: 12) {
-            SIcon(icon).font(.title3).foregroundStyle(Theme.accent).frame(width: 26)
+            SheafIcons.sized(icon, 19).foregroundStyle(Theme.accent).frame(width: 26)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).fontWeight(.semibold)
-                Text(detail).font(.callout).foregroundStyle(.secondary)
+                Text(title).font(.lineStrong).foregroundStyle(Theme.ink)
+                Text(detail).font(.system(size: 13)).foregroundStyle(.secondary)
             }
         }
     }
@@ -159,10 +201,9 @@ struct OnboardingView: View {
     var models: some View {
         VStack(alignment: .leading, spacing: 16) {
             header("Set up the local AI", modelsReady ? "Sheaf's AI is on this Mac and works offline." : "Sheaf runs its AI on this Mac. One download of about \(state.wantedTier == .bigger ? "2.4" : "1.6") GB, then it works offline.")
-            GroupBox {
                 VStack(alignment: .leading, spacing: 12) {
                     if modelsReady {
-                        Label("Ready", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                        Label("Ready", systemImage: "checkmark.circle.fill").foregroundStyle(Theme.accent)
                     } else if state.settingUp {
                         SetupProgressBar()
                         Text("You can keep going. This runs in the background.").font(.caption).foregroundStyle(.secondary)
@@ -176,11 +217,9 @@ struct OnboardingView: View {
                             Spacer()
                             Button(state.setupError == nil ? "Set Up" : "Try Again") { state.startSetup() }.buttonStyle(.sheafPrimary)
                         }
-                        if let e = state.setupError { Text(e).font(.callout).foregroundStyle(.orange) }
+                        if let e = state.setupError { Text(e).font(.callout).foregroundStyle(Theme.rustText) }
                     }
                 }
-                .padding(4)
-            }
         }
     }
 
@@ -196,7 +235,7 @@ struct OnboardingView: View {
             }
             if let d = state.deniedFolder {
                 HStack(alignment: .top, spacing: 8) {
-                    SIcon("exclamationmark.triangle.fill").foregroundStyle(.orange)
+                    SIcon("exclamationmark.triangle.fill").foregroundStyle(Theme.rustText)
                     VStack(alignment: .leading, spacing: 4) {
                         Text("macOS didn't let Sheaf read \((d as NSString).lastPathComponent), so it wasn't added.").font(.callout)
                         Text("To allow it later, turn Sheaf on under Privacy & Security › Files and Folders. Or choose the folder yourself below.")
@@ -205,13 +244,13 @@ struct OnboardingView: View {
                     }
                 }
                 .padding(10)
-                .background(RoundedRectangle(cornerRadius: 8).fill(Color.orange.opacity(0.08)))
+                .background(Theme.mark).foregroundStyle(Theme.markText).environment(\.colorScheme, .light)
             }
-            Button("Choose Another Folder") { state.addFolder() }
+            Button("Choose Another Folder") { state.addFolder() }.buttonStyle(.sheafSecondary)
             if !state.roots.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
                     ForEach(state.roots) { r in
-                        Label(r.path, systemImage: "checkmark.circle.fill").foregroundStyle(.green).font(.callout).lineLimit(1).truncationMode(.middle)
+                        Label(r.path, systemImage: "checkmark.circle.fill").foregroundStyle(Theme.accent).font(.callout).lineLimit(1).truncationMode(.middle)
                     }
                 }
             }
@@ -225,13 +264,13 @@ struct OnboardingView: View {
         return Button { if !added { state.addProtectedFolder(path: full) } } label: {
             VStack(spacing: 8) {
                 SIcon(added ? "checkmark.circle.fill" : (denied ? "exclamationmark.triangle.fill" : icon)).font(.system(size: 26))
-                    .foregroundStyle(added ? Color.green : (denied ? Color.orange : Theme.accent))
+                    .foregroundStyle(denied ? Theme.rustText : Theme.accent)
                 Text(name).fontWeight(.medium)
-                Text(added ? "Added" : (denied ? "Not allowed" : "Add")).font(.caption).foregroundStyle(denied ? Color.orange : Color.secondary)
+                Text(added ? "Added" : (denied ? "Not allowed" : "Add")).font(.caption).foregroundStyle(denied ? Theme.rustText : Color.secondary)
             }
             .frame(maxWidth: .infinity).padding(.vertical, 16)
-            .background(RoundedRectangle(cornerRadius: 10).fill(added ? Color.green.opacity(0.08) : Color.primary.opacity(0.04)))
-            .overlay(RoundedRectangle(cornerRadius: 10).stroke(added ? Color.green.opacity(0.5) : Color.primary.opacity(0.1)))
+            .background(RoundedRectangle(cornerRadius: 5).fill(added ? Theme.sage : Theme.card))
+            .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(added ? Theme.accent : Theme.hairline))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -251,7 +290,7 @@ struct OnboardingView: View {
         return VStack(alignment: .leading, spacing: 8) {
             Text("A first look, while the AI downloads").font(.headline)
             Text(line).font(.callout).foregroundStyle(.secondary)
-            KindBreakdown(files: files, ringSize: 92)
+            KindBreakdown(files: files, height: 110)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -263,11 +302,10 @@ struct OnboardingView: View {
         let saved = files.filter { $0.status == .indexed }.count
         let read = state.busy ? min(files.count, max(saved, state.liveRead)) : saved
         let photos = files.filter { TextExtractor.isImage(path: $0.path, uti: $0.uti) }.count
-        let firstGroups = state.clusters.filter { !$0.label.isEmpty }.prefix(4)
         return VStack(alignment: .leading, spacing: 16) {
             header("Reading your files", modelsReady ? "This happens on this Mac. You can keep going while it works."
                    : "Sheaf is reading your files now, so you can already search exact words. Search by meaning starts when the models finish downloading.")
-            HStack(spacing: 12) {
+            HStack(spacing: Gap.inside) {
                 stat("\(files.count)", files.count == 1 ? "file found" : "files found")
                 stat("\(read)", "read")
                 stat("\(photos)", photos == 1 ? "photo" : "photos")
@@ -291,7 +329,7 @@ struct OnboardingView: View {
             if files.isEmpty && !state.busy {
                 // Nothing found: most often macOS was not allowed to let Sheaf look inside.
                 HStack(alignment: .top, spacing: 8) {
-                    SIcon("exclamationmark.triangle.fill").foregroundStyle(.orange)
+                    SIcon("exclamationmark.triangle.fill").foregroundStyle(Theme.rustText)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(state.roots.isEmpty ? "No folder has been added yet." : "No files found in \(state.scopeName) yet.").font(.callout)
                         Text("If macOS asked for permission and the answer was Don't Allow, Sheaf can't see inside the folder. Allow it under Privacy & Security › Files and Folders, or go back and choose another folder.")
@@ -304,18 +342,7 @@ struct OnboardingView: View {
                     }
                 }
                 .padding(10)
-                .background(RoundedRectangle(cornerRadius: 8).fill(Color.orange.opacity(0.08)))
-            }
-            if !firstGroups.isEmpty {
-                Text("Found so far").font(.subheadline.weight(.semibold))
-                FlowLayout(spacing: 6) {
-                    ForEach(Array(firstGroups)) { c in
-                        GroupPill(label: c.label, color: state.groupColor(c.id))
-                            .padding(.horizontal, 9).padding(.vertical, 4)
-                            .background(state.groupColor(c.id).opacity(0.12), in: Capsule())
-                    }
-                }
-                .transition(.opacity)
+                .background(Theme.mark).foregroundStyle(Theme.markText).environment(\.colorScheme, .light)
             }
         }
         .animation(.easeOut(duration: 0.3), value: state.clusters.count)
@@ -340,12 +367,11 @@ struct OnboardingView: View {
 
     func stat(_ value: String, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(value).font(.title.weight(.semibold)).monospacedDigit().contentTransition(.numericText())
-            Text(label).font(.caption).foregroundStyle(.secondary)
+            Rule(strong: true).padding(.bottom, Gap.hair)
+            Text(value).font(.system(size: 30, weight: .semibold)).tracking(-0.5).foregroundStyle(Theme.ink).monospacedDigit().contentTransition(.numericText())
+            Text(label).font(.note).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12)
-        .background(RoundedRectangle(cornerRadius: 9).fill(Color.primary.opacity(0.04)))
     }
 
     // MARK: 5. Three things to try
@@ -370,16 +396,16 @@ struct OnboardingView: View {
     func tip(_ icon: String, _ title: String, _ detail: String, _ open: @escaping () -> Void) -> some View {
         Button(action: open) {
             HStack(spacing: 12) {
-                SIcon(icon).font(.title3).foregroundStyle(Theme.accent).frame(width: 28)
+                SheafIcons.sized(icon, 19).foregroundStyle(Theme.accent).frame(width: 28)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).fontWeight(.semibold)
-                    Text(detail).font(.callout).foregroundStyle(.secondary)
+                    Text(title).font(.lineStrong).foregroundStyle(Theme.ink)
+                    Text(detail).font(.system(size: 13)).foregroundStyle(.secondary)
                 }
                 Spacer()
                 SIcon("chevron.right").foregroundStyle(.tertiary)
             }
-            .padding(12)
-            .background(RoundedRectangle(cornerRadius: 9).fill(Color.primary.opacity(0.04)))
+            .padding(.vertical, 11)
+            .overlay(alignment: .top) { Rule() }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -389,12 +415,12 @@ struct OnboardingView: View {
 
     func header(_ title: String, _ detail: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.title2.weight(.semibold))
-            Text(detail).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Text(title).font(.bigTitle).tracking(-0.3).foregroundStyle(Theme.ink)
+            Text(detail).font(.line).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
 
     func check(_ ok: Bool) -> some View {
-        SIcon(ok ? "checkmark.circle.fill" : "circle.dashed").font(.title3).foregroundStyle(ok ? Color.green : Color.secondary)
+        SIcon(ok ? "checkmark.circle.fill" : "circle.dashed").font(.title3).foregroundStyle(ok ? Theme.accent : Color.secondary)
     }
 }

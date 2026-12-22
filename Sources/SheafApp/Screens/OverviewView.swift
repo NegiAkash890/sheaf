@@ -7,11 +7,8 @@ import SheafCore
 /// what to do next. Every number leads somewhere when clicked.
 struct OverviewView: View {
     @EnvironmentObject var state: AppState
-    @State private var duplicates: (sets: Int, extraCopies: Int, bytes: Int64) = (0, 0, 0)
-    @State private var names: [(entity: Entity, files: Int)] = []
     @State private var insights: GraphInsights?
     @State private var bubbles: [Int64: BubbleLayout.Bubble] = [:]
-    @State private var pickedGroup: String?
     @AppStorage("hideNextSteps") private var hideSteps = false
     @AppStorage("visitedGroups") private var visitedGroups = false
 
@@ -21,7 +18,6 @@ struct OverviewView: View {
     var failed: Int { files.filter { $0.status == .failed }.count }
     var proposed: Int { state.planOps.filter { $0.status == "proposed" }.count }
     var grouped: Int { Set(state.clusters.flatMap(\.memberIDs)).intersection(read.map(\.id)).count }
-    var totalBytes: Int64 { files.reduce(0) { $0 + $1.size } }
 
     @State private var metrics = LibraryMetrics()
 
@@ -37,52 +33,35 @@ struct OverviewView: View {
                 }
             } else {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
-                        WishlistCard()
-                        if !hideSteps && !allStepsDone { nextSteps }
-                        Hook(m: metrics)
-                        ValueTiles(m: metrics)
-                            .task(id: state.files.count &+ state.clusters.count &* 7919 &+ state.graphRevision) { metrics = state.store.metrics() }
-                        NounsCard(m: metrics)
-                        HStack(alignment: .top, spacing: 16) {
-                            map.frame(maxWidth: .infinity, maxHeight: .infinity)
-                            attention.frame(maxWidth: 380, maxHeight: .infinity)
-                        }
-                        .fixedSize(horizontal: false, vertical: true)
-                        HStack(alignment: .top, spacing: 16) {
-                            kinds.frame(maxHeight: .infinity)
-                            largestGroups.frame(maxHeight: .infinity)
-                        }
-                        .fixedSize(horizontal: false, vertical: true)
-                        if timelineIsUseful {
-                            HStack(alignment: .top, spacing: 16) {
-                                timeline.frame(maxHeight: .infinity)
-                                VStack(spacing: 16) { mentioned; recent.frame(maxHeight: .infinity) }
+                    VStack(alignment: .leading, spacing: 0) {
+                        Hero(m: metrics)
+                        VStack(alignment: .leading, spacing: Gap.section) {
+                            WishlistCard()
+                            if !hideSteps && !allStepsDone { nextSteps }
+                            ValueTiles(m: metrics)
+                                .task(id: state.files.count &+ state.clusters.count &* 7919 &+ state.graphRevision) { metrics = state.store.metrics() }
+                            if !state.clusters.isEmpty { shelf }
+                            NounsCard(m: metrics)
+                            HStack(alignment: .top, spacing: Gap.panel) {
+                                map.frame(maxWidth: .infinity, maxHeight: .infinity)
+                                attention.frame(width: 320).frame(maxHeight: .infinity)
                             }
                             .fixedSize(horizontal: false, vertical: true)
-                        } else {
-                            // Every file is from one month: a month chart would be one bar, so leave it out.
-                            HStack(alignment: .top, spacing: 16) {
-                                mentioned.frame(maxHeight: .infinity)
-                                recent.frame(maxHeight: .infinity)
-                            }
-                            .fixedSize(horizontal: false, vertical: true)
+                            HStack(alignment: .top, spacing: Gap.section) { kinds; recent }
+                            if timelineIsUseful { timeline }
+                            Label("Everything here was worked out on this Mac. No file content has left it.", systemImage: "lock.shield")
+                                .font(.note).foregroundStyle(.secondary)
                         }
-                        Label("Everything here was worked out on this Mac. No file content has left it.", systemImage: "lock.shield")
-                            .font(.caption).foregroundStyle(.secondary)
+                        .padding(.horizontal, Gap.page).padding(.vertical, Gap.page)
+                        .frame(maxWidth: 1240, alignment: .leading)
                     }
-                    .padding(20)
-                    .frame(maxWidth: 1100, alignment: .leading)
-                    .frame(maxWidth: .infinity)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
         }
         .onAppear { if let b = state.graphBundleIfCached() { insights = b.insights; bubbles = b.bubbles } }
         .navigationTitle("Overview")
         .task(id: "\(state.files.count)-\(state.relationships.count)-\(state.clusters.count)-\(state.selectedRoot ?? 0)-\(state.graphRevision)") {
-            let store = state.store, root = state.selectedRoot
-            let (d, n) = await Task.detached { (store.duplicates(rootID: root), store.topNames(rootID: root)) }.value
-            duplicates = d; names = n
             let b = await state.graphBundle()
             guard !Task.isCancelled else { return }
             insights = b.insights; bubbles = b.bubbles
@@ -110,63 +89,45 @@ struct OverviewView: View {
 
     var nextSteps: some View {
         let next = steps.firstIndex { !$0.done }
-        return VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("Getting started").font(.headline)
-                Text("\(steps.filter(\.done).count) of \(steps.count)").font(.callout).foregroundStyle(.secondary)
+        return VStack(alignment: .leading, spacing: Gap.item) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Getting started").font(.blockTitle).foregroundStyle(Theme.ink)
+                Text("\(steps.filter(\.done).count) of \(steps.count)").font(.line).foregroundStyle(.secondary)
                 Spacer()
                 Button { hideSteps = true } label: { SIcon("xmark") }.buttonStyle(.plain).foregroundStyle(.secondary).focusEffectDisabled()
                     .help("Hide this guide")
             }
-            HStack(alignment: .top, spacing: 10) {
+            HStack(alignment: .top, spacing: Gap.panel) {
                 ForEach(Array(steps.enumerated()), id: \.offset) { i, st in
                     VStack(alignment: .leading, spacing: 6) {
+                        Rectangle().fill(st.done || i == next ? Theme.accent : Theme.hairline).frame(height: 2)
                         HStack(spacing: 6) {
-                            if st.done { SIcon("checkmark.circle.fill").foregroundStyle(.green) }
-                            Text("\(i + 1). \(st.title)").font(.callout.weight(.semibold))
-                                .foregroundStyle(st.done ? Color.secondary : Color.primary)
+                            Text("\(i + 1). \(st.title)").font(.lineStrong).foregroundStyle(st.done ? Color.secondary : Theme.ink)
+                            if st.done { SIcon("checkmark").font(.caption.weight(.bold)).foregroundStyle(Theme.accent) }
                         }
-                        Text(st.detail).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        Text(st.detail).font(.note).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                         if i == next {
-                            Button(st.action, action: st.run).buttonStyle(.sheafPrimary).controlSize(.small)
+                            Button(st.action, action: st.run).buttonStyle(.sheafPrimary).controlSize(.small).padding(.top, 2)
                         }
                     }
-                    .padding(12)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(i == next ? Theme.sage.opacity(0.6) : Theme.page))
-                    .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).stroke(i == next ? Theme.accent.opacity(0.45) : Color.clear))
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
                 }
             }
-            .fixedSize(horizontal: false, vertical: true)   // every step card as tall as the tallest
         }
-        .padding(16)
-        .sheafCard()
     }
 
     // MARK: Headline numbers
-
-    var tiles: some View {
-        HStack(spacing: 12) {
-            Tile(title: "Files", value: "\(files.count)",
-                 detail: "\(read.count) read · \(bytes(totalBytes))", icon: "doc.on.doc.fill", iconTint: .cyan) { state.section = .library }
-            Tile(title: "Collections", value: "\(state.clusters.count)",
-                 detail: read.isEmpty ? "None yet" : "\(percent(grouped, read.count)) of read files are in one collection", icon: "square.stack.3d.up.fill", iconTint: .orange) { state.section = .groups }
-            Tile(title: "Identical copies", value: "\(duplicates.extraCopies)",
-                 detail: duplicates.extraCopies == 0 ? "No duplicates found" : "\(bytes(duplicates.bytes)) taken by extra copies", icon: "plus.square.on.square", iconTint: .pink) { state.section = .library }
-            Tile(title: "Need a look", value: "\(attentionCount)",
-                 detail: attentionCount == 0 ? "All clear" : "See Needs attention", icon: "exclamationmark",
-                 tint: attentionCount > 0 ? .orange : .green) { state.graphPath = []; state.section = .graph }
-        }
-    }
 
     var attentionCount: Int { pending + failed + (insights?.misplaced.count ?? 0) + (insights?.unconnected.count ?? 0) + (proposed > 0 ? 1 : 0) }
 
     // MARK: Needs attention
 
+    /// A yellow slip: everything on it is a question for you.
     var attention: some View {
-        Card(title: "Needs attention") {
+        VStack(alignment: .leading, spacing: Gap.small) {
+            Text("Needs attention").font(.blockTitle).padding(.bottom, Gap.hair)
             if attentionCount == 0 {
-                Text("Nothing waiting.").foregroundStyle(.secondary)
+                Text("Nothing waiting.").font(.line)
             }
             if pending > 0 {
                 ActionRow(icon: "clock", text: pending == 1 ? "1 file not read yet" : "\(pending) files not read yet", action: "Read Now") { state.understand() }
@@ -185,6 +146,29 @@ struct OverviewView: View {
             } else if !state.clusters.isEmpty {
                 ActionRow(icon: "folder.badge.plus", text: "Turn the collections into folders. You approve every move and can undo it.", action: "Organise") { state.section = .organise }
             }
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(Theme.markText)
+        .padding(Gap.panel)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Theme.mark)
+        .environment(\.colorScheme, .light)
+    }
+
+    /// The largest collections, standing in a row.
+    var shelf: some View {
+        let ranked = state.clusters.sorted { ($0.memberIDs.count, $1.label) > ($1.memberIDs.count, $0.label) }
+        return VStack(alignment: .leading, spacing: Gap.inside) {
+            BlockTitle(title: "Largest collections", link: ranked.count > 12 ? "Open all \(ranked.count)" : "Open Collections") { state.section = .groups }
+            ScrollView(.horizontal) {
+                HStack(alignment: .top, spacing: Gap.item) {
+                    ForEach(ranked.prefix(12)) { c in
+                        ShelfBook(cluster: c, cloth: state.cloth(c.id), photo: Book.photo(of: c, in: state)) { state.showGroup(c.id) }
+                    }
+                }
+                .padding(.top, 8).padding(.bottom, 4)
+            }
+            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
         }
     }
 
@@ -204,76 +188,57 @@ struct OverviewView: View {
         return .other
     }
 
-    struct KindSlice: Identifiable { let kind: Kind; let count: Int; let bytes: Int64; var id: String { kind.rawValue } }
-    /// A calm, earthy palette that sits with the green of the app, not the system rainbow.
-    static let kindColors: [Kind: Color] = [
-        .documents: Theme.accent,
-        .images: Color(red: 0.86, green: 0.56, blue: 0.40),
-        .data: Color(red: 0.62, green: 0.73, blue: 0.47),
-        .media: Color(red: 0.55, green: 0.50, blue: 0.72),
-        .archives: Color(red: 0.66, green: 0.63, blue: 0.57),
-        .other: Color(red: 0.82, green: 0.74, blue: 0.56)]
+    /// The cloth each kind of file is shown in.
+    static let kindCloth: [Kind: Int] = [.documents: 0, .images: 4, .data: 2, .media: 5, .archives: 1, .other: 8]
 
-    /// A ring of what the folder holds, with the numbers beside it.
+    /// What the folder holds, as a stack of cloths with the numbers beside them.
     var kinds: some View {
-        return Card(title: "What's in this folder") {
-            KindBreakdown(files: files).frame(maxHeight: .infinity)
+        VStack(alignment: .leading, spacing: Gap.inside) {
+            BlockTitle(title: "What’s in this folder", note: "\(files.count) files")
+            KindBreakdown(files: files)
         }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 
-    /// A small picture of the Graph: each group a bubble, related groups joined. Opens the Graph.
+    /// A small picture of the Graph: the largest collections as books, tied where they have things in common.
     var map: some View {
-        Card(title: "Map of your files", trailing: "Open Graph", onTrailing: { state.graphPath = []; state.section = .graph }) {
+        VStack(alignment: .leading, spacing: Gap.item) {
+            BlockTitle(title: "Map of your files", link: "Open Graph") { state.graphPath = []; state.section = .graph }
             if bubbles.isEmpty {
-                Text("Appears once files are read.").foregroundStyle(.secondary)
+                Text("Appears once files are read.").font(.line).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, minHeight: 300, alignment: .topLeading)
             } else {
                 Canvas { ctx, size in
-                    // Fit the bubbles' own bounds to the card, so the map fills it instead of sitting small in the middle.
-                    let all = Array(bubbles.values)
-                    let minX = all.map { $0.centre.x - $0.radius }.min() ?? 0, maxX = all.map { $0.centre.x + $0.radius }.max() ?? 1
-                    let minY = all.map { $0.centre.y - $0.radius }.min() ?? 0, maxY = all.map { $0.centre.y + $0.radius }.max() ?? 1
-                    let side = min((size.width - 16) / max(maxX - minX, 0.01), (size.height - 16) / max(maxY - minY, 0.01))
-                    let ox = (size.width - (maxX - minX) * side) / 2 - minX * side
-                    let oy = (size.height - (maxY - minY) * side) / 2 - minY * side
-                    func at(_ b: BubbleLayout.Bubble) -> CGPoint { CGPoint(x: ox + b.centre.x * side, y: oy + b.centre.y * side) }
-                    let strongest = max(insights?.groupLinks.first?.strength ?? 1, 1e-6)
-                    for l in (insights?.groupLinks ?? []).prefix(40) {
-                        guard let a = bubbles[l.a], let b = bubbles[l.b] else { continue }
-                        var p = Path(); p.move(to: at(a)); p.addLine(to: at(b))
-                        ctx.stroke(p, with: .color(Color.secondary.opacity(0.35)), lineWidth: 0.8 + 3 * CGFloat(l.strength / strongest))
+                    let sizes = mapSizes
+                    let ids = sizes.keys.sorted { (sizes[$0] ?? 0, $1) > (sizes[$1] ?? 0, $0) }
+                    let plan = BookMap.overview(ids: ids, sizes: sizes, links: insights?.groupLinks ?? [], loose: GraphView.looseID, in: size, maxWidth: 84)
+                    let at = Dictionary(plan.books.map { ($0.id, $0.at) }, uniquingKeysWith: { a, _ in a })
+                    let top = max(plan.ties.map(\.strength).max() ?? 1, 1e-9)
+                    for t in plan.ties { if let a = at[t.a], let b = at[t.b] { ctx.twine(stringPath(a, b), strength: t.strength / top * 0.6) } }
+                    let labels = Dictionary(state.clusters.map { ($0.id, $0.label) }, uniquingKeysWith: { a, _ in a })
+                    for b in plan.books {
+                        if b.id == GraphView.looseID { ctx.looseSheets(at: b.at, width: b.width, count: sizes[b.id] ?? 0) }
+                        else { ctx.book(at: b.at, width: b.width, cloth: state.cloth(b.id), label: labels[b.id] ?? "", count: sizes[b.id] ?? 0) }
                     }
-                    for (id, b) in bubbles {
-                        let c = at(b), r = max(5, b.radius * side)
-                        let rect = CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r)
-                        let tint = id == GraphView.looseID ? Color.gray : state.groupColor(id)
-                        ctx.fill(Path(ellipseIn: rect), with: .color(Theme.card))
-                        ctx.fill(Path(ellipseIn: rect), with: .color(tint.opacity(0.3)))
-                        ctx.stroke(Path(ellipseIn: rect), with: .color(tint), lineWidth: 1.2)
-                        if r > 20, let name = state.clusters.first(where: { $0.id == id })?.label, !name.isEmpty {
-                            // The largest size at which every word fits on its own line and the whole name fits the bubble.
-                            let box = rect.insetBy(dx: r * 0.18, dy: r * 0.26)
-                            let words: [String] = name.components(separatedBy: " ")
-                            let longest = words.max { $0.count < $1.count } ?? name
-                            for pt in [11.0, 10.0, 9.0, 8.0] {
-                                let font = Font.system(size: pt, weight: .medium)
-                                let word = ctx.resolve(Text(longest).font(font)).measure(in: CGSize(width: 1000, height: 100))
-                                let text = ctx.resolve(Text(name).font(font))
-                                let fit = text.measure(in: CGSize(width: box.width, height: 1000))
-                                guard word.width <= box.width, fit.height <= box.height else { continue }
-                                ctx.draw(text, in: CGRect(x: box.midX - fit.width / 2, y: box.midY - fit.height / 2, width: fit.width, height: fit.height))
-                                break
-                            }
-                        } else if id == GraphView.looseID, r > 16 {
-                            ctx.draw(Text("Loose").font(.system(size: 9)).foregroundStyle(.secondary), at: c)
-                        }
-                    }
+                    ctx.shelf(plan, width: size.width, cloth: { state.cloth($0) }, lit: nil)
                 }
-                .frame(minHeight: 260, maxHeight: .infinity)
+                .frame(minHeight: 320, maxHeight: .infinity)
                 .contentShape(Rectangle())
                 .onTapGesture { state.graphPath = []; state.section = .graph }
                 .help("Open the Graph")
+                .accessibilityLabel("Map of your collections. Opens the Graph.")
             }
         }
+        .padding(Gap.panel)
+        .background(Theme.board)
+    }
+
+    /// Files per collection, with the loose ones under their own number.
+    var mapSizes: [Int64: Int] {
+        var out = insights?.groupSize ?? [:]
+        let loose = read.count - grouped
+        if loose > 0, bubbles[GraphView.looseID] != nil { out[GraphView.looseID] = loose }
+        return out
     }
 
     /// A month chart only says something when files span more than one month.
@@ -299,7 +264,8 @@ struct OverviewView: View {
         let months = (0..<12).compactMap { cal.date(byAdding: .month, value: $0, to: first) }.map { Month(start: $0, count: counts[$0] ?? 0) }
         let older = files.filter { Date(timeIntervalSince1970: $0.mtime) < first }.count
         let busy = months.filter { $0.count > 0 }
-        return Card(title: "Files by month", trailing: older > 0 ? "\(older) older" : nil) {
+        return VStack(alignment: .leading, spacing: Gap.inside) {
+          BlockTitle(title: "Files by month", note: older > 0 ? "\(older) older" : nil)
           if busy.count <= 1 && older == 0 {
             // Everything changed in one month: a chart of one bar says nothing, a sentence does.
             VStack(alignment: .leading, spacing: 6) {
@@ -311,8 +277,8 @@ struct OverviewView: View {
           } else {
             Chart(months) { m in
                 BarMark(x: .value("Month", m.start, unit: .month), y: .value("Files", m.count))
-                    .foregroundStyle(Theme.accent.gradient)
-                    .cornerRadius(3)
+                    .foregroundStyle(Theme.accent)
+                    .cornerRadius(1)
             }
             .chartXAxis { AxisMarks(values: .stride(by: .month, count: 2)) { _ in AxisValueLabel(format: .dateTime.month(.abbreviated)) } }
             .frame(height: 170)
@@ -321,133 +287,81 @@ struct OverviewView: View {
         }
     }
 
-    // MARK: Groups, names, recent files
-
-    struct GroupBar: Identifiable { let id: Int64; let label: String; let count: Int }
-
-    /// The biggest groups as bars in their own colours. Click a bar to open the collection.
-    var largestGroups: some View {
-        let ranked = state.clusters.sorted { ($0.memberIDs.count, $1.label) > ($1.memberIDs.count, $0.label) }
-            .prefix(8).map { GroupBar(id: $0.id, label: $0.label.isEmpty ? "Naming" : $0.label, count: $0.memberIDs.count) }
-        return Card(title: "Largest collections", trailing: state.clusters.count > 8 ? "All \(state.clusters.count)" : nil, onTrailing: { state.section = .groups }) {
-            if ranked.isEmpty {
-                Text("Collections appear once files are read.").foregroundStyle(.secondary)
-            } else {
-                Chart(ranked) { g in
-                    BarMark(x: .value("Files", g.count), y: .value("Collection", g.label))
-                        .foregroundStyle(state.groupColor(g.id))
-                        .cornerRadius(3)
-                        .opacity(pickedGroup == nil || pickedGroup == g.label ? 1 : 0.45)
-                        .annotation(position: .trailing) { Text("\(g.count)").font(.caption).foregroundStyle(.secondary) }
-                }
-                .chartXAxis(.hidden)
-                // Hovering only highlights a bar; a click opens the group. (Selection that follows the
-                // pointer must never navigate on its own.)
-                .chartOverlay { proxy in
-                    GeometryReader { geo in
-                        let origin = proxy.plotFrame.map { geo[$0].origin } ?? .zero
-                        Rectangle().fill(.clear).contentShape(Rectangle())
-                            .onContinuousHover { phase in
-                                if case .active(let p) = phase { pickedGroup = proxy.value(atY: p.y - origin.y) } else { pickedGroup = nil }
-                            }
-                            .gesture(SpatialTapGesture().onEnded { v in
-                                if let label: String = proxy.value(atY: v.location.y - origin.y),
-                                   let g = ranked.first(where: { $0.label == label }) { state.showGroup(g.id) }
-                            })
-                    }
-                }
-                .frame(height: CGFloat(ranked.count) * 26 + 10)
-                Text("Click a bar to open the collection.").font(.caption).foregroundStyle(.secondary)
-            }
-        }
-    }
-
-    var mentioned: some View {
-        Card(title: "Most mentioned") {
-            if names.isEmpty {
-                Text("People, places and organisations named in your files appear here.").foregroundStyle(.secondary)
-            } else {
-                FlowLayout(spacing: 6) {
-                    ForEach(names, id: \.entity.id) { n in
-                        TagButton(text: n.entity.name, icon: nameIcon(n.entity.type), count: n.files,
-                                  help: "Every file that mentions \(n.entity.name)") { state.show(entity: n.entity) }
-                    }
-                }
-            }
-        }
-    }
+    // MARK: Recent files
 
     var recent: some View {
         let week = Date().timeIntervalSince1970 - 7 * 86_400
         let newest = files.sorted { max($0.ctime, $0.mtime) > max($1.ctime, $1.mtime) }
         let thisWeek = files.filter { max($0.ctime, $0.mtime) >= week }.count
-        return Card(title: "Recently added", trailing: thisWeek > 0 ? "\(thisWeek) this week" : nil) {
+        return VStack(alignment: .leading, spacing: 0) {
+            BlockTitle(title: "Recently added", note: thisWeek > 0 ? "\(thisWeek) this week" : nil).padding(.bottom, Gap.item)
             ForEach(newest.prefix(5), id: \.id) { f in
+                Rule()
                 Button { state.selectedFileID = f.id; state.section = .library } label: {
-                    HStack(spacing: 8) {
-                        FileIcon(path: f.path, size: 16)
-                        Text(f.name).lineLimit(1).truncationMode(.middle)
-                        Spacer()
+                    HStack(spacing: Gap.item) {
+                        FileIcon(path: f.path, size: 24)
+                        Text(f.name).font(.lineStrong).lineLimit(1).truncationMode(.middle)
+                        Spacer(minLength: Gap.small)
                         Text(Date(timeIntervalSince1970: max(f.ctime, f.mtime)), format: .relative(presentation: .named))
-                            .foregroundStyle(.secondary)
+                            .font(.note).foregroundStyle(.secondary).lineLimit(1).fixedSize()
                     }
-                    .font(.callout)
-                    .contentShape(Rectangle())
+                    .frame(height: 38).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).previewOnHover(f.id)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
     }
-
-    // MARK: Helpers
-
-    func bytes(_ n: Int64) -> String { ByteCountFormatter.string(fromByteCount: n, countStyle: .file) }
-    func percent(_ a: Int, _ b: Int) -> String { b == 0 ? "0%" : "\(Int((Double(a) / Double(b) * 100).rounded()))%" }
 }
 
-private struct Tile: View {
-    let title: String, value: String, detail: String, icon: String
-    var tint: Color = Theme.accent
-    var iconTint: Color = .blue
+/// A book on the Overview's shelf. It lifts a little under the pointer.
+struct ShelfBook: View {
+    let cluster: Cluster
+    let cloth: Int
+    var photo: String? = nil
+    var width: CGFloat = 132
+    let open: () -> Void
+    @State private var hover = false
+    var body: some View {
+        Button(action: open) {
+            Book(label: cluster.label, count: cluster.memberIDs.count, cloth: cloth, photo: photo, width: width, lifted: hover)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).focusEffectDisabled()
+        .onHover { hover = $0 }
+        .help(cluster.description.isEmpty ? "Open “\(cluster.label)”" : cluster.description)
+    }
+}
+
+extension Book {
+    /// A photo to put on the cover, for collections that are mostly photos.
+    @MainActor static func photo(of c: Cluster, in state: AppState) -> String? {
+        let files = c.memberIDs.prefix(40).compactMap { state.allFiles[$0] }.filter { !$0.missing }
+        let photos = files.filter { TextExtractor.isImage(path: $0.path, uti: $0.uti) }
+        return photos.count * 2 > files.count ? photos.first?.path : nil
+    }
+}
+
+/// One number under a strong line. Clicking it goes where the number comes from.
+private struct Figure: View {
+    let title: String, value: String, detail: String
     let action: () -> Void
+    @State private var hover = false
     var body: some View {
         Button(action: action) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(title).font(.callout).foregroundStyle(.secondary)
-                Text(value).font(.system(size: 28, weight: .semibold, design: .rounded)).monospacedDigit().foregroundStyle(tint == Theme.accent ? Theme.ink : tint)
+            VStack(alignment: .leading, spacing: 2) {
+                Rule(strong: true).padding(.bottom, Gap.small)
+                Text(value).font(.system(size: 34, weight: .semibold)).tracking(-0.6).monospacedDigit().foregroundStyle(Theme.ink)
+                    .lineLimit(1).minimumScaleFactor(0.7)
                     .contentTransition(.numericText()).animation(Motion.quick, value: value)
-                Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Text(title).font(.lineStrong).foregroundStyle(Theme.ink).underline(hover)
+                Text(detail).font(.note).foregroundStyle(.secondary).lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(14)
-            .sheafCard()
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .focusEffectDisabled()
-    }
-}
-
-private struct Card<Content: View>: View {
-    let title: String
-    var trailing: String? = nil
-    var onTrailing: (() -> Void)? = nil
-    @ViewBuilder let content: Content
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text(title).font(.headline).foregroundStyle(Theme.ink)
-                Spacer()
-                if let trailing {
-                    if let onTrailing { Button(trailing, action: onTrailing).buttonStyle(.sheafLink).font(.caption) }
-                    else { Text(trailing).font(.caption).foregroundStyle(.secondary) }
-                }
-            }
-            content
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .padding(16)
-        .sheafCard()
+        .buttonStyle(.plain).focusEffectDisabled()
+        .onHover { hover = $0 }
     }
 }
 
@@ -455,28 +369,16 @@ private struct ActionRow: View {
     let icon: String, text: String, action: String
     let perform: () -> Void
     var body: some View {
-        HStack(spacing: 10) {
-            Text(text).font(.callout).fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 8)
-            Button(action, action: perform).buttonStyle(.sheafSecondary).controlSize(.small)
-        }
-    }
-}
-
-private struct Bar: View {
-    let fraction: Double
-    let color: Color
-    var body: some View {
-        GeometryReader { g in
-            ZStack(alignment: .leading) {
-                Capsule().fill(Color.primary.opacity(0.07))
-                Capsule().fill(color.opacity(0.8)).frame(width: max(4, g.size.width * min(1, fraction)))
+        VStack(alignment: .leading, spacing: Gap.small) {
+            Rectangle().fill(Theme.markText.opacity(0.22)).frame(height: 1)
+            HStack(alignment: .center, spacing: Gap.item) {
+                Text(text).font(.line).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: Gap.small)
+                Button(action, action: perform).buttonStyle(.sheafSecondary).controlSize(.small).fixedSize()
             }
         }
-        .frame(height: 5)
     }
 }
-
 
 /// The four numbers people care about: what Sheaf found, freed, sorted, and can search right now.
 struct ValueTiles: View {
@@ -485,41 +387,61 @@ struct ValueTiles: View {
     let m: LibraryMetrics
     var sorted: Int { Set(state.clusters.flatMap(\.memberIDs)).count }
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 12) {
-                Tile(title: "Found with Sheaf", value: "\(usage.stats.found)", detail: usage.stats.found == 1 ? "file opened from search" : "files opened from search",
-                     icon: "magnifyingglass.circle.fill", iconTint: .green) { state.section = .search }
-                Tile(title: "Space freed", value: m.freedBytes == 0 ? "0 KB" : ByteCountFormatter.string(fromByteCount: m.freedBytes, countStyle: .file),
-                     detail: "in the Trash, can be put back", icon: "externaldrive.fill.badge.checkmark", iconTint: .orange) { state.section = .history }
-                Tile(title: "Collections made", value: "\(state.clusters.count)", detail: "\(sorted) files sorted",
-                     icon: "square.stack.3d.up.fill", iconTint: .purple) { state.section = .groups }
-                Tile(title: "Searchable now", value: "\(m.searchable)", detail: "of \(m.total) files",
-                     icon: "text.magnifyingglass", iconTint: .cyan) { state.section = .library }
+        VStack(alignment: .leading, spacing: Gap.item) {
+            HStack(alignment: .top, spacing: Gap.panel) {
+                Figure(title: "Found with Sheaf", value: "\(usage.stats.found)", detail: usage.stats.found == 1 ? "file opened from search" : "files opened from search") { state.section = .search }
+                Figure(title: "Space freed", value: m.freedBytes == 0 ? "0 KB" : ByteCountFormatter.string(fromByteCount: m.freedBytes, countStyle: .file),
+                       detail: "in the Trash, can be put back") { state.section = .history }
+                Figure(title: "Collections made", value: "\(state.clusters.count)", detail: "\(sorted) files sorted") { state.section = .groups }
+                Figure(title: "Searchable now", value: "\(m.searchable)", detail: "of \(m.total) files") { state.section = .library }
             }
             Text("\(m.undoableChanges == 0 ? "Nothing moved yet" : "\(m.undoableChanges) \(m.undoableChanges == 1 ? "change" : "changes"), all undoable") · \(m.newThisWeek) new \(m.newThisWeek == 1 ? "file" : "files") this week · 0 bytes sent off this Mac")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.note).foregroundStyle(.secondary)
         }
     }
 }
 
-/// The line people screenshot: messy folders in, tidy collections out, all on this Mac.
-struct Hook: View {
+/// The top of the Overview: messy folders in, tidy collections out, and the search that finds things in them.
+struct Hero: View {
     @EnvironmentObject var state: AppState
     let m: LibraryMetrics
+    @State private var words = ""
     /// Says only what is true now: right after setup nothing is read yet, so it must not say "read".
     var headline: String {
-        if !state.clusters.isEmpty { return "\(m.total) messy files. \(state.clusters.count) tidy collections." }
-        if m.searchable >= m.total && m.total > 0 { return "\(m.total) files, read and ready to search." }
-        if m.searchable > 0 { return "\(m.total) files found. \(m.searchable) searchable so far." }
-        return "\(m.total) files found. Sheaf is getting ready to read them."
+        if !state.clusters.isEmpty { return "\(m.total) messy files.\n\(state.clusters.count) tidy collections." }
+        if m.searchable >= m.total && m.total > 0 { return "\(m.total) files, read\nand ready to search." }
+        if m.searchable > 0 { return "\(m.total) files found.\n\(m.searchable) searchable so far." }
+        return "\(m.total) files found.\nGetting ready to read them."
+    }
+    func search() {
+        let q = words.trimmingCharacters(in: .whitespaces)
+        guard !q.isEmpty else { return }
+        state.query = q; state.runSearch(); state.section = .search
     }
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(headline).font(.title2.weight(.bold))
-            Text("Finder finds file names. Sheaf finds what's inside: search by who, where, what or why, without leaving this Mac.")
-                .font(.callout).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: Gap.item) {
+            Text(headline).font(.pageTitle).tracking(-0.8).lineSpacing(2).foregroundStyle(.white)
+                .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+            Text("Finder finds file names. Sheaf finds what’s inside, without leaving this Mac.")
+                .font(.line).foregroundStyle(Theme.onInk).fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 10) {
+                SheafIcons.sized("magnifyingglass", 17).foregroundStyle(Theme.leafGreen)
+                TextField("", text: $words, prompt: Text("A person, place, thing or idea").foregroundStyle(Theme.labelNote))
+                    .textFieldStyle(.plain).font(.system(size: 15)).foregroundStyle(Theme.markText).onSubmit(search)
+                    .accessibilityLabel("Search your files")
+            }
+            .padding(.horizontal, Gap.inside).frame(height: 44)
+            .background(RoundedRectangle(cornerRadius: 5).fill(Theme.cream))
+            .frame(maxWidth: 440)
+            .environment(\.colorScheme, .light)
+            .padding(.top, Gap.hair)
         }
+        .padding(.horizontal, Gap.page).padding(.top, Gap.small).padding(.bottom, Gap.page)
+        .frame(maxWidth: 560, alignment: .leading)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .background(alignment: .trailing) { LookPicture(name: "sheaf-lying").frame(width: 430) }
+        .background(Theme.deep)
+        .clipped()
     }
 }
 
@@ -529,46 +451,49 @@ struct NounsCard: View {
     @ObservedObject var usage = UsageTracker.shared
     let m: LibraryMetrics
     var body: some View {
-        Card(title: "Search by people, places, things and ideas") {
-            VStack(alignment: .leading, spacing: 10) {
-                Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 9) {
-                    GridRow {
-                        Text("").gridColumnAlignment(.leading)
-                        Text("In your files").font(.caption).foregroundStyle(.secondary)
-                        Text("You found").font(.caption).foregroundStyle(.secondary)
-                        Text("Top").font(.caption).foregroundStyle(.secondary)
-                    }
-                    row("People", "person.fill", "person", m.nameCounts["person"] ?? 0, m.topNames["person"] ?? [], usage.stats.searched["person"] ?? 0)
-                    row("Places", "map.fill", "place", m.nameCounts["place"] ?? 0, m.topNames["place"] ?? [], usage.stats.searched["place"] ?? 0)
-                    row("Things", "shippingbox.fill", "organisation", m.nameCounts["organisation"] ?? 0, m.topNames["organisation"] ?? [], usage.stats.searched["thing"] ?? 0)
-                    GridRow {
-                        link("Ideas", "lightbulb.fill", "Open Collections") { state.section = .groups }
-                        Text("\(state.clusters.count)").monospacedDigit()
-                        Text("\(usage.stats.searched["idea"] ?? 0)").monospacedDigit()
-                        HStack(spacing: 6) {
-                            ForEach(state.clusters.filter { !$0.label.isEmpty }.sorted { $0.memberIDs.count > $1.memberIDs.count }.prefix(3)) { c in
-                                TagButton(text: c.label, icon: "square.stack.3d.up", help: "Open this collection") { state.section = .groups }
-                            }
-                        }
-                    }
+        VStack(alignment: .leading, spacing: 0) {
+            BlockTitle(title: "Search by people, places, things and ideas").padding(.bottom, Gap.small)
+            line(first: Text(""), Text("In your files"), Text("You found")) { Text("Most mentioned") }
+                .font(.note).foregroundStyle(.secondary).frame(height: 24)
+            names("People", "person", "person", usage.stats.searched["person"] ?? 0)
+            names("Places", "mappin.and.ellipse", "place", usage.stats.searched["place"] ?? 0)
+            names("Things", "shippingbox", "organisation", usage.stats.searched["thing"] ?? 0)
+            Rule()
+            line(first: link("Ideas", "square.stack.3d.up", "Open Collections") { state.section = .groups },
+                 Text("\(state.clusters.count)"), Text("\(usage.stats.searched["idea"] ?? 0)")) {
+                ForEach(state.clusters.filter { !$0.label.isEmpty }.sorted { $0.memberIDs.count > $1.memberIDs.count }.prefix(3)) { c in
+                    BookName(label: c.label, cloth: state.cloth(c.id), count: c.memberIDs.count) { state.showGroup(c.id) }
                 }
             }
+            .frame(height: 46)
         }
+    }
+    func line<A: View, B: View>(first: A, _ inFiles: Text, _ found: Text, @ViewBuilder _ rest: () -> B) -> some View {
+        HStack(spacing: Gap.inside) {
+            first.frame(width: 96, alignment: .leading)
+            inFiles.monospacedDigit().lineLimit(1).frame(width: 74, alignment: .leading)
+            found.monospacedDigit().lineLimit(1).frame(width: 66, alignment: .leading)
+            HStack(spacing: Gap.panel) { rest() }.lineLimit(1)
+            Spacer(minLength: 0)
+        }
+        .font(.line)
     }
     func link(_ title: String, _ icon: String, _ help: String, _ go: @escaping () -> Void) -> some View {
-        Button(action: go) { Label(title, systemImage: icon).font(.callout.weight(.medium)) }.buttonStyle(.plain).help(help)
-    }
-    @ViewBuilder func row(_ title: String, _ icon: String, _ kind: String, _ n: Int, _ top: [(entity: Entity, files: Int)], _ found: Int) -> some View {
-        GridRow {
-            link(title, icon, "Open \(title)") { state.peopleKind = kind; state.section = .people }
-            Text("\(n)").monospacedDigit()
-            Text("\(found)").monospacedDigit()
-            HStack(spacing: 6) {
-                ForEach(top, id: \.entity.id) { t in
-                    TagButton(text: t.entity.name, icon: icon, help: "Every file that mentions \(t.entity.name)") { state.show(entity: t.entity) }
-                }
-                if top.isEmpty { Text("None yet").font(.caption).foregroundStyle(.tertiary) }
-            }
+        Button(action: go) {
+            HStack(spacing: 10) { SheafIcons.sized(icon, 17); Text(title).font(.lineStrong) }.foregroundStyle(Theme.ink).contentShape(Rectangle())
         }
+        .buttonStyle(.plain).help(help)
+    }
+    @ViewBuilder func names(_ title: String, _ icon: String, _ kind: String, _ found: Int) -> some View {
+        let top = m.topNames[kind] ?? []
+        Rule()
+        line(first: link(title, icon, "Open \(title)") { state.peopleKind = kind; state.section = .people },
+             Text("\(m.nameCounts[kind] ?? 0)"), Text("\(found)")) {
+            ForEach(top, id: \.entity.id) { t in
+                SealName(name: t.entity.name, type: t.entity.type, count: t.files) { state.show(entity: t.entity) }
+            }
+            if top.isEmpty { Text("None yet").foregroundStyle(.secondary) }
+        }
+        .frame(height: 46)
     }
 }

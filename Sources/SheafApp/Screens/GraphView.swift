@@ -5,8 +5,11 @@ import SheafCore
 
 /// Where the Graph is looking. The overview is the empty path.
 enum GraphPlace: Hashable {
-    /// One group's files. `GraphView.looseID` stands for the files that are in no group.
+    /// One collection in the middle, with the collections it is tied to around it.
+    /// `GraphView.looseID` stands for the files that are in no collection.
     case group(Int64)
+    /// The same collection opened: its files, and what joins them.
+    case files(Int64)
     /// One file, with what relates to it around it.
     case file(Int64)
     /// A person, place or organisation found in the files, with every file that mentions it.
@@ -151,7 +154,7 @@ final class GraphThumbnails: @unchecked Sendable {
 }
 
 /// The Graph: the shape of a library, explored by clicking.
-///   All groups (bubbles)  →  one group (its files)  →  one file (what relates to it, and why)
+///   All collections (books tied with string)  →  one book and what it is tied to  →  its files  →  one file (what relates to it, and why)
 /// and from any file to the people, places and organisations it mentions. Every step can be undone
 /// with Esc or the breadcrumb, every line explains itself on hover, and files can be dragged
 /// onto another group to move them. Nothing on disk changes here.
@@ -177,6 +180,7 @@ struct GraphView: View {
     @State private var keyIndex = -1
     @State private var findText = ""
     @State private var showLegend = false
+    @State private var allMisplaced = false
     @FocusState private var findFocused: Bool
     @FocusState private var canvasFocused: Bool
     /// Files exist but none has been read with the current model yet.
@@ -195,14 +199,14 @@ struct GraphView: View {
 
     func isValid(_ p: GraphPlace, _ g: GraphInsights) -> Bool {
         switch p {
-        case .group(let id): return id == GraphView.looseID ? g.scope.contains { g.groupOf[$0] == nil } : g.groupSize[id] != nil
+        case .group(let id), .files(let id): return id == GraphView.looseID ? g.scope.contains { g.groupOf[$0] == nil } : g.groupSize[id] != nil
         case .file(let id): return g.scope.contains(id)
         case .name(let id): return !(names.files[id] ?? []).isEmpty
         }
     }
 
     var groupName: [Int64: String] {
-        var m = Dictionary(state.clusters.map { ($0.id, $0.label.isEmpty ? "Naming…" : $0.label) }, uniquingKeysWith: { a, _ in a })
+        var m = Dictionary(state.clusters.map { ($0.id, $0.label.isEmpty ? "Naming" : $0.label) }, uniquingKeysWith: { a, _ in a })
         m[GraphView.looseID] = "Not in a collection"
         return m
     }
@@ -212,37 +216,68 @@ struct GraphView: View {
     func title(_ p: GraphPlace) -> String {
         switch p {
         case .group(let id): return groupName[id] ?? "Collection"
+        case .files(let id): return id == GraphView.looseID ? "Not in a collection" : "Files in \(groupName[id] ?? "it")"
         case .file(let id): return fileName(id)
         case .name(let id): return names.names[id] ?? "Name"
         }
     }
 
-    var body: some View {
-        HSplitView {
-            // Drag the divider to widen the list; the map keeps at least 400pt so it never gets cramped. Together
-            // with the open sidebar they fit the smallest window (1120pt); before, a widened list plus a 520pt map
-            // pushed the whole window wider than itself and cut off the sidebar.
-            panel.frame(minWidth: 260, idealWidth: 300, maxWidth: 380)
-            VStack(spacing: 0) {
-                topBar
-                Divider()
-                if rereading {
-                    // Every file is being read again (new search model, or Rescan Everything): the map needs
-                    // the new reading, so say so instead of showing an empty canvas.
-                    ContentUnavailableView {
-                        Label("Redrawing the map", systemImage: "point.3.connected.trianglepath.dotted")
-                    } description: {
-                        Text("Sheaf is reading your files again\(state.busy ? "" : " (choose Check for Changes to continue)"). The map comes back as soon as the first files are done. Your collections are kept.")
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else {
-                    canvas
+    /// The band's title, the line under it, and the button that leads out of the Graph, for where we are.
+    @ViewBuilder var band: some View {
+        let g = insights
+        switch place {
+        case .none:
+            let n = state.clusters.count
+            InkHeader("Graph", detail: n > BookMap.limit ? "The \(BookMap.limit) largest collections, and the strongest strings between them" : "Your collections, tied where they have things in common", small: true) { HighlightMenu() }
+        case .group(let id)?, .files(let id)?:
+            let ties = g?.groupLinks.filter { $0.a == id || $0.b == id }.count ?? 0
+            let count = g?.members(of: id == GraphView.looseID ? nil : id).count ?? 0
+            InkHeader(groupName[id] ?? "Collection", detail: "\(count) \(count == 1 ? "file" : "files")" + (ties > 0 ? ", tied to \(ties) other \(ties == 1 ? "collection" : "collections")" : ""), small: true) {
+                HStack(spacing: Gap.small) {
+                    HighlightMenu()
+                    Button("Open collection") { state.showGroup(id) }.buttonStyle(.sheafLight)
                 }
             }
-            .frame(minWidth: 400)
+        case .file(let id)?:
+            let ns = g?.neighbours(of: id).count ?? 0
+            InkHeader(fileName(id), detail: ns == 0 ? "Nothing else here shares meaning or names with this file" : "Related to \(ns) other \(ns == 1 ? "file" : "files")", small: true) {
+                Button("Open the file") { state.openFile(id) }.buttonStyle(.sheafLight)
+            }
+        case .name(let id)?:
+            let n = names.files[id]?.count ?? 0
+            InkHeader(names.names[id] ?? "Name", detail: "Mentioned in \(n) \(n == 1 ? "file" : "files")", small: true) {
+                Button("Show in Search") { state.showName(id) }.buttonStyle(.sheafLight)
+            }
+        }
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            band
+            HSplitView {
+                // Drag the divider to widen the list; the map keeps at least 400pt so it never gets cramped. Together
+                // with the open sidebar they fit the smallest window (1120pt).
+                panel.frame(minWidth: 260, idealWidth: 300, maxWidth: 380)
+                VStack(spacing: 0) {
+                    topBar.zIndex(1)
+                    if rereading {
+                        // Every file is being read again (new search model, or Rescan Everything): the map needs
+                        // the new reading, so say so instead of showing an empty canvas.
+                        ContentUnavailableView {
+                            Label("Redrawing the map", systemImage: "point.3.connected.trianglepath.dotted")
+                        } description: {
+                            Text("Sheaf is reading your files again\(state.busy ? "" : " (choose Check for Changes to continue)"). The map comes back as soon as the first files are done. Your collections are kept.")
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    } else {
+                        canvas
+                    }
+                }
+                .frame(minWidth: 400)
+                .background(Theme.board)
+            }
         }
         .navigationTitle("Graph")
-        .toolbar { ToolbarItem(placement: .automatic) { HighlightMenu() } }
         .task(id: "\(state.relationships.count)-\(state.files.count)-\(state.clusters.map { "\($0.id):\($0.memberIDs.count)" }.joined())-\(state.selectedRoot ?? 0)-\(state.graphRevision)") { await rebuild() }
         .onAppear { if let b = state.graphBundleIfCached() { insights = b.insights; names = b.names; bubbles = b.bubbles; publishOrder() } }
         .onChange(of: state.graphPath) { _, _ in keyIndex = -1; publishOrder() }
@@ -269,7 +304,7 @@ struct GraphView: View {
         startTransition(zoomIn: true, origin: origin)
         // The first-visit hints move on as each idea is used.
         switch p {
-        case .group: if hintStep == 0 { hintStep = 1 }
+        case .group, .files: if hintStep == 0 { hintStep = 1 }
         case .file: if hintStep <= 1 { hintStep = 2 }
         case .name: break
         }
@@ -333,21 +368,22 @@ struct GraphView: View {
                 crumb(title(p), depth: i + 1, current: i == path.count - 1)
             }
             Spacer(minLength: 12)
+            zoomControls
             findField
             Button { showLegend.toggle() } label: { SIcon("questionmark.circle") }
                 .accessibilityLabel("Help").help("How to read the graph")
                 .buttonStyle(.plain).foregroundStyle(.secondary).help("How to read the Graph")
                 .popover(isPresented: $showLegend, arrowEdge: .bottom) { legend }
         }
-        .font(.callout)
-        .padding(.horizontal, 12).padding(.vertical, 7)
+        .font(.line)
+        .padding(.horizontal, Gap.inside).padding(.vertical, Gap.small)
     }
 
     func crumb(_ text: String, depth: Int, current: Bool) -> some View {
         Button { jump(toDepth: depth) } label: {
             Text(text.count > 28 ? String(text.prefix(26)) + "…" : text)
                 .fontWeight(current ? .semibold : .regular)
-                .foregroundStyle(current ? Color.primary : Theme.accent)
+                .foregroundStyle(current ? Theme.ink : Theme.accent)
         }
         .buttonStyle(.plain)
         .disabled(current)
@@ -381,9 +417,8 @@ struct GraphView: View {
     }
 
     var findField: some View {
-        TextField("Find a file, collection or name", text: $findText)
-            .textFieldStyle(.roundedBorder)
-            .frame(width: 230)
+        SheafField(prompt: "Find a file, collection or name", text: $findText)
+            .frame(minWidth: 130, maxWidth: 240)
             .focused($findFocused)
             .onSubmit { if let m = matches.first { pick(m) } }
             .onKeyPress(.escape) { findText = ""; findFocused = false; return .handled }
@@ -393,7 +428,9 @@ struct GraphView: View {
                         ForEach(matches) { m in
                             Button { pick(m) } label: {
                                 HStack(spacing: 7) {
-                                    Circle().fill(m.tint).frame(width: 7, height: 7)
+                                    if case .group(let id) = m.place { SmallBook(cloth: state.cloth(id)) }
+                                    else if case .name(let id) = m.place { Seal(name: m.label, type: names.types[id] ?? "", size: 20) }
+                                    else { PageIcon(ext: (m.label as NSString).pathExtension, size: 18) }
                                     VStack(alignment: .leading, spacing: 0) {
                                         Text(m.label).lineLimit(1)
                                         Text(m.detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
@@ -408,9 +445,10 @@ struct GraphView: View {
                     }
                     .padding(4)
                     .frame(width: 280)
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
-                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.primary.opacity(0.12)))
-                    .offset(y: 26)
+                    .background(RoundedRectangle(cornerRadius: 5).fill(Theme.card))
+                    .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Theme.hairline))
+                    .shadow(color: .black.opacity(0.14), radius: 10, y: 4)
+                    .offset(y: 38)
                 }
             }
             .zIndex(2)
@@ -424,13 +462,13 @@ struct GraphView: View {
     var legend: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Reading the Graph").font(.headline)
-            Label("Each bubble is a group. Bigger means more files.", systemImage: "circle.circle")
-            Label("A line joins things that relate. Thicker means stronger.", systemImage: "line.diagonal")
+            Label("Each book is a collection. Thicker means more files.", systemImage: "square.stack.3d.up")
+            Label("String ties books that have things in common. Thicker means more.", systemImage: "line.diagonal")
             Label("Around a file, closer means more strongly related.", systemImage: "scope")
-            Label("Orange marks files that may be in the wrong group.", systemImage: "exclamationmark.circle")
+            Label("A yellow number is files that may be in the wrong collection.", systemImage: "questionmark.circle")
             Divider()
-            Label("Click to look inside. Esc or the path at the top goes back.", systemImage: "cursorarrow.click")
-            Label("Hover a line to see why two things are connected.", systemImage: "cursorarrow.rays")
+            Label("Click a book to see its ties, and again for its files. Esc goes back.", systemImage: "cursorarrow.click")
+            Label("Hover a string to see why two things are tied.", systemImage: "cursorarrow.rays")
             Label("Drag a file onto another collection to move it there.", systemImage: "hand.draw")
             Label("Space previews the file under the pointer. Arrow keys step through the list.", systemImage: "keyboard")
             Button("Show the tips again") { hintStep = 0; showLegend = false }.buttonStyle(.sheafLink)
@@ -447,7 +485,7 @@ struct GraphView: View {
             if let g = insights {
                 switch place {
                 case .none: findingsPanel(g)
-                case .group(let id)?: groupPanel(id, g)
+                case .group(let id)?, .files(let id)?: groupPanel(id, g)
                 case .file(let id)?: filePanel(id, g)
                 case .name(let id)?: namePanel(id, g)
                 }
@@ -455,42 +493,38 @@ struct GraphView: View {
                 Spacer()
             }
         }
-        .background(Color(nsColor: .windowBackgroundColor))
-    }
-
-    func panelHeader(_ title: String, subtitle: String? = nil) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(title).font(.headline).lineLimit(2)
-            if let subtitle { Text(subtitle).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 14).padding(.vertical, 10)
+        .background(Theme.page)
     }
 
     func sectionTitle(_ t: String, _ n: Int? = nil, help: String? = nil) -> some View {
         HStack {
-            Text(t).font(.subheadline.weight(.semibold))
-            if let n { Text("\(n)").font(.caption).monospacedDigit().foregroundStyle(.secondary) }
-            Spacer()
+            Text(t).font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: Gap.small)
+            if let n { Text("\(n)").font(.line).monospacedDigit().foregroundStyle(.secondary) }
             if let help { SIcon("info.circle").foregroundStyle(.secondary).help(help) }
         }
-        .padding(.horizontal, 14).padding(.top, 10).padding(.bottom, 2)
+        .padding(.horizontal, Gap.panel).padding(.top, Gap.inside).padding(.bottom, Gap.hair)
     }
 
     func findingsPanel(_ g: GraphInsights) -> some View {
         VStack(spacing: 0) {
-            panelHeader("Findings")
-            Divider()
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 4) {
                     if g.misplaced.isEmpty && g.unconnected.isEmpty {
                         Text("Nothing stands out.")
-                            .font(.callout).foregroundStyle(.secondary).padding(14)
+                            .font(.callout).foregroundStyle(.secondary).padding(Gap.panel)
                     }
                     if !g.misplaced.isEmpty {
                         sectionTitle("Possibly in the wrong collection", g.misplaced.count,
                                      help: "These files connect more strongly to another collection than to their own.")
-                        ForEach(g.misplaced) { m in misplacedRow(m) }
+                        VStack(alignment: .leading, spacing: Gap.small) {
+                            ForEach(g.misplaced.prefix(allMisplaced ? 200 : 4)) { m in misplacedRow(m) }
+                        }
+                        .padding(.horizontal, Gap.panel)
+                        if g.misplaced.count > 4 && !allMisplaced {
+                            Button("Go through all \(g.misplaced.count)") { allMisplaced = true }.buttonStyle(.sheafLink).font(.lineStrong)
+                                .padding(.horizontal, Gap.panel).padding(.top, Gap.hair)
+                        }
                     }
                     if !g.unconnected.isEmpty {
                         sectionTitle("Related to nothing else", g.unconnected.count,
@@ -503,18 +537,17 @@ struct GraphView: View {
                                 Button { state.askToTrash([id]) } label: { SIcon("trash") }
                                     .buttonStyle(.plain).foregroundStyle(.secondary).help("Move to the Trash. You can put it back.")
                             }
-                            .padding(.horizontal, 14).padding(.vertical, 3)
+                            .padding(.horizontal, Gap.panel).padding(.vertical, 3)
                         }
                     }
-                    let topNames = names.files.filter { $0.value.count >= 2 }.sorted { ($0.value.count, $1.key) > ($1.value.count, $0.key) }.prefix(12)
+                    let topNames = names.files.filter { $0.value.count >= 2 }.sorted { ($0.value.count, $1.key) > ($1.value.count, $0.key) }.prefix(8)
                     if !topNames.isEmpty {
-                        sectionTitle("People, places and organisations", help: "Names found in your files. Click one to see every file that mentions it.")
-                        FlowLayout(spacing: 6) {
-                            ForEach(Array(topNames), id: \.key) { entry in
-                                nameChip(entry.key, count: entry.value.count)
-                            }
+                        sectionTitle("Names in your files", names.files.count, help: "People, places and organisations. Click one to see every file that mentions it.")
+                        VStack(alignment: .leading, spacing: 6) {
+                            ForEach(Array(topNames), id: \.key) { entry in nameChip(entry.key, count: entry.value.count) }
+                            Button("See all names") { state.section = .people }.buttonStyle(.sheafLink).font(.lineStrong).padding(.top, Gap.hair)
                         }
-                        .padding(.horizontal, 14).padding(.vertical, 4)
+                        .padding(.horizontal, Gap.panel).padding(.vertical, Gap.hair)
                     }
                 }
                 .padding(.vertical, 6)
@@ -522,21 +555,23 @@ struct GraphView: View {
         }
     }
 
-    /// One compact row: the file, where it fits better, and two quiet actions.
+    /// One question on yellow: this file looks as if it belongs somewhere else. Yes moves it, no leaves it.
     func misplacedRow(_ m: GraphInsights.Misplaced) -> some View {
         let target = groupName[m.to] ?? "another collection"
-        return VStack(alignment: .leading, spacing: 1) {
-            HStack(spacing: 6) {
-                fileButton(m.fileID)
-                Spacer(minLength: 4)
-                Button { move(m.fileID, to: m.to) } label: { SIcon("arrow.right.circle") }
-                    .buttonStyle(.plain).foregroundStyle(Theme.accent).help("Move to \(target)")
-                Button { state.keepInGroup(fileID: m.fileID, notInto: target) } label: { SIcon("xmark.circle") }
-                    .buttonStyle(.plain).foregroundStyle(.secondary).help("Keep it where it is")
+        return HStack(spacing: Gap.small) {
+            VStack(alignment: .leading, spacing: 2) {
+                fileButton(m.fileID).fontWeight(.semibold)
+                Text("Move to \(target)").font(.note).lineLimit(1)
             }
-            Text("→ \(target)").font(.caption).foregroundStyle(.secondary).lineLimit(1).padding(.leading, 22)
+            Spacer(minLength: Gap.hair)
+            Button { move(m.fileID, to: m.to) } label: { SheafIcons.sized("checkmark", 17).frame(width: 26, height: 26).contentShape(Rectangle()) }
+                .buttonStyle(.plain).help("Move to \(target)").accessibilityLabel("Move to \(target)")
+            Button { state.keepInGroup(fileID: m.fileID, notInto: target) } label: { SheafIcons.sized("xmark", 15).frame(width: 24, height: 26).contentShape(Rectangle()) }
+                .buttonStyle(.plain).help("Keep it where it is").accessibilityLabel("Keep it where it is")
         }
-        .padding(.horizontal, 14).padding(.vertical, 3)
+        .foregroundStyle(Theme.markText)
+        .padding(.horizontal, Gap.item).padding(.vertical, Gap.small)
+        .background(Theme.mark)
     }
 
     func groupPanel(_ gid: Int64, _ g: GraphInsights) -> some View {
@@ -544,49 +579,39 @@ struct GraphView: View {
         let related = g.groupLinks.filter { $0.a == gid || $0.b == gid }.prefix(6)
         let wrong = Set(g.misplaced.filter { $0.from == gid }.map(\.fileID))
         return VStack(spacing: 0) {
-            panelHeader(groupName[gid] ?? "Collection", subtitle: "\(members.count) \(members.count == 1 ? "file" : "files"). Click one to see what relates to it, or drag it onto another group.")
-            if gid != GraphView.looseID {
-                HStack {
-                    Button("Open in Collections") { state.showGroup(gid) }.buttonStyle(.sheafLink)
-                    Spacer()
-                }
-                .font(.caption).padding(.horizontal, 14).padding(.bottom, 8)
-            }
-            Divider()
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 2) {
                     if !related.isEmpty {
-                        sectionTitle("Connected collections", related.count, help: "Collections whose files relate to this collection's files, strongest first.")
+                        sectionTitle("What ties them", related.count, help: "Collections whose files relate to this collection's files, strongest first.")
                         ForEach(Array(related), id: \.self) { l in
                             let other = l.a == gid ? l.b : l.a
                             Button { go(.group(other)) } label: {
                                 VStack(alignment: .leading, spacing: 2) {
                                     HStack(spacing: 8) {
-                                        Circle().fill(color(other)).frame(width: 9, height: 9)
-                                        Text(groupName[other] ?? "Collection").lineLimit(1)
-                                        Spacer()
-                                        SIcon("chevron.right").font(.caption).foregroundStyle(.tertiary)
+                                        SmallBook(cloth: state.cloth(other), size: 18)
+                                        Text(groupName[other] ?? "Collection").font(.lineStrong).foregroundStyle(Theme.ink).lineLimit(1)
+                                        Spacer(minLength: 0)
                                     }
                                     ForEach(g.whyLinked(gid, other), id: \.self) { w in
-                                        Text(w).font(.caption).foregroundStyle(.secondary).lineLimit(2).padding(.leading, 17)
+                                        Text(w).font(.note).foregroundStyle(.secondary).lineLimit(2).padding(.leading, 24)
                                     }
                                 }
                                 .font(.callout).contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain).padding(.horizontal, 14).padding(.vertical, 4)
+                            .buttonStyle(.plain).padding(.horizontal, Gap.panel).padding(.vertical, 4)
                         }
                     }
                     sectionTitle("Files", members.count, help: "Most connected first.")
                     ForEach(members, id: \.self) { id in
                         HStack(spacing: 6) {
-                            if wrong.contains(id) { SIcon("exclamationmark.circle.fill").foregroundStyle(.orange).help("May belong in another group. See Findings.") }
+                            if wrong.contains(id) { Text("?").font(.noteStrong).foregroundStyle(Theme.markText).frame(width: 16, height: 16).background(Theme.mark).help("May belong in another collection") }
                             fileButton(id)
                             Spacer()
                             Text("\((g.adjacency[id] ?? []).count) links").font(.caption).monospacedDigit().foregroundStyle(.secondary)
                                 .help("Related to \((g.adjacency[id] ?? []).count) other files")
                                 .help("Connections")
                         }
-                        .padding(.horizontal, 14).padding(.vertical, 3)
+                        .padding(.horizontal, Gap.panel).padding(.vertical, 3)
                     }
                 }
                 .padding(.vertical, 6)
@@ -598,13 +623,9 @@ struct GraphView: View {
         let ns = g.neighbours(of: id)
         let mentioned = names.files.filter { $0.value.contains(id) && $0.value.count >= 2 }.sorted { ($0.value.count, $1.key) > ($1.value.count, $0.key) }.prefix(10)
         return VStack(spacing: 0) {
-            panelHeader(fileName(id))
             HStack(spacing: 10) {
                 if let grp = g.groupOf[id] {
-                    Button { go(.group(grp)) } label: {
-                        HStack(spacing: 5) { Circle().fill(color(grp)).frame(width: 8, height: 8); Text(groupName[grp] ?? "").lineLimit(1) }
-                    }
-                    .buttonStyle(.plain).help("Show this collection")
+                    BookName(label: groupName[grp] ?? "", cloth: state.cloth(grp)) { go(.group(grp)) }
                 } else {
                     Text("Not in a collection").foregroundStyle(.secondary)
                 }
@@ -612,27 +633,28 @@ struct GraphView: View {
                 Button("Preview") { state.selectedFileID = id; state.hoveredFileID = id; state.togglePreview() }.buttonStyle(.sheafLink)
                 revealButton(id)
             }
-            .font(.caption)
-            .padding(.horizontal, 14).padding(.bottom, 8)
-            Divider()
+            .font(.note)
+            .padding(.horizontal, Gap.panel).padding(.vertical, Gap.item)
+            Rule()
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 4) {
                     if ns.isEmpty {
                         Text("Nothing else here shares meaning or names with this file.")
-                            .font(.callout).foregroundStyle(.secondary).padding(14)
+                            .font(.callout).foregroundStyle(.secondary).padding(Gap.panel)
                     } else {
                         sectionTitle("Related files", ns.count, help: "Strongest first. The reasons come from the file contents: similar meaning, or the same names mentioned.")
                         ForEach(Array(ns.enumerated()), id: \.element.id) { i, n in
                             VStack(alignment: .leading, spacing: 3) {
                                 HStack(spacing: 6) {
-                                    Circle().fill(color(g.groupOf[n.fileID])).frame(width: 7, height: 7)
                                     fileButton(n.fileID)
+                                    Spacer(minLength: 4)
+                                    if let grp = g.groupOf[n.fileID] { SmallBook(cloth: state.cloth(grp)).help(groupName[grp] ?? "") }
                                 }
                                 ForEach(n.reasons, id: \.self) { r in
-                                    Text(r).font(.caption).foregroundStyle(.secondary).padding(.leading, 13)
+                                    Text(r).font(.note).foregroundStyle(.secondary).padding(.leading, 27)
                                 }
                             }
-                            .padding(.horizontal, 14).padding(.vertical, 4)
+                            .padding(.horizontal, Gap.panel).padding(.vertical, 4)
                             .background(i == keyIndex ? Theme.accent.opacity(0.12) : Color.clear)
                         }
                     }
@@ -641,7 +663,7 @@ struct GraphView: View {
                         FlowLayout(spacing: 6) {
                             ForEach(Array(mentioned), id: \.key) { entry in nameChip(entry.key, count: entry.value.count) }
                         }
-                        .padding(.horizontal, 14).padding(.vertical, 4)
+                        .padding(.horizontal, Gap.panel).padding(.vertical, 4)
                     }
                 }
                 .padding(.vertical, 6)
@@ -653,23 +675,16 @@ struct GraphView: View {
         let files = (names.files[nid] ?? []).sorted { (g.groupOf[$0] ?? 0, fileName($0)) < (g.groupOf[$1] ?? 0, fileName($1)) }
         let groups = Set(files.compactMap { g.groupOf[$0] })
         return VStack(spacing: 0) {
-            panelHeader(names.names[nid] ?? "Name",
-                        subtitle: "Mentioned in \(files.count) \(files.count == 1 ? "file" : "files")" + (groups.count > 1 ? " across \(groups.count) collections." : "."))
-            HStack {
-                Button("Show in Search") { state.showName(nid) }.buttonStyle(.sheafLink)
-                Spacer()
-            }
-            .font(.caption).padding(.horizontal, 14).padding(.bottom, 8)
-            Divider()
+            sectionTitle(groups.count > 1 ? "Files, across \(groups.count) collections" : "Files", files.count)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 2) {
                     ForEach(Array(files.enumerated()), id: \.element) { i, id in
                         HStack(spacing: 6) {
-                            Circle().fill(color(g.groupOf[id])).frame(width: 7, height: 7)
                             fileButton(id)
-                            Spacer()
+                            Spacer(minLength: 4)
+                            if let grp = g.groupOf[id] { SmallBook(cloth: state.cloth(grp)).help(groupName[grp] ?? "") }
                         }
-                        .padding(.horizontal, 14).padding(.vertical, 3)
+                        .padding(.horizontal, Gap.panel).padding(.vertical, 3)
                         .background(i == keyIndex ? Theme.accent.opacity(0.12) : Color.clear)
                     }
                 }
@@ -686,7 +701,7 @@ struct GraphView: View {
     func fileButton(_ id: Int64) -> some View {
         Button { go(.file(id)) } label: {
             HStack(spacing: 7) {
-                if let f = state.allFiles[id] { FileIcon(path: f.path, size: 16) }
+                if let f = state.allFiles[id] { FileIcon(path: f.path, size: 20) }
                 Text(fileName(id)).lineLimit(1).truncationMode(.middle)
             }
             .font(.callout)
@@ -727,23 +742,29 @@ struct GraphView: View {
     // MARK: The picture
 
     struct Node {
-        enum Kind { case group, file, name, portal }
+        enum Kind { case group, spine, file, name, portal }
         let kind: Kind
         let id: Int64
         let at: CGPoint
         let r: CGFloat
         var centre = false
         var dimmed = false
+        /// Books are taller than they are wide; everything else is hit by its circle.
+        var box: CGRect? = nil
     }
     struct Link {
         let a: CGPoint, b: CGPoint
         let width: CGFloat
         let color: Color
         let why: [String]
+        /// How strong a piece of string it is, 0...1; nil for the plain thin lines between files.
+        var twine: Double? = nil
     }
     struct Scene {
         var nodes: [Node] = []
         var links: [Link] = []
+        /// The layout the books came from, for drawing the shelf.
+        var plan: BookMap.Plan? = nil
     }
 
     /// The things on screen, in the order of `listItems()` for keyboard use.
@@ -753,6 +774,9 @@ struct GraphView: View {
         case .none:
             return bubbles.keys.sorted { (g.groupSize[$0] ?? 0, $1) > (g.groupSize[$1] ?? 0, $0) }.map { GraphPlace.group($0) }
         case .group(let id)?:
+            let near = g.groupLinks.filter { $0.a == id || $0.b == id }.sorted { $0.strength > $1.strength }.prefix(6)
+            return near.map { GraphPlace.group($0.a == id ? $0.b : $0.a) } + [GraphPlace.files(id)]
+        case .files(let id)?:
             return g.members(of: id == GraphView.looseID ? nil : id).prefix(150).map { GraphPlace.file($0) }
         case .file(let id)?:
             return g.neighbours(of: id).map { GraphPlace.file($0.fileID) }
@@ -773,35 +797,60 @@ struct GraphView: View {
         return q
     }
 
+    /// Whether the smaller collections stand on a shelf along the bottom just now.
+    var shelfShown: Bool {
+        switch place {
+        case .none: return sizes.count > BookMap.limit
+        case .group?: return sizes.count > 8
+        default: return false
+        }
+    }
+
+    /// Files in each collection, with the loose ones under `looseID`.
+    var sizes: [Int64: Int] {
+        guard let g = insights else { return [:] }
+        var out = g.groupSize
+        let loose = g.scope.reduce(0) { $0 + (g.groupOf[$1] == nil ? 1 : 0) }
+        if loose > 0 { out[GraphView.looseID] = loose }
+        return out
+    }
+
+    /// Turns a layout of books into things on screen: strings first, then the shelf, then the books over them.
+    func lay(_ plan: BookMap.Plan, into s: inout Scene, _ size: CGSize, _ t: CGFloat, _ k: CGFloat, _ g: GraphInsights) {
+        var at: [Int64: CGPoint] = [:]
+        for b in plan.books { at[b.id] = view(b.at, size, t) }
+        let top = max(plan.ties.map(\.strength).max() ?? 1, 1e-9)
+        for l in plan.ties {
+            guard let a = at[l.a], let b = at[l.b] else { continue }
+            var why = g.whyLinked(l.a, l.b)
+            why.insert("\(groupName[l.a] ?? "") and \(groupName[l.b] ?? "")", at: 0)
+            s.links.append(Link(a: a, b: b, width: 4, color: Theme.twine, why: why, twine: l.strength / top))
+        }
+        for b in plan.shelf { s.nodes.append(Node(kind: .spine, id: b.id, at: CGPoint(x: b.rect.midX, y: b.rect.midY), r: b.rect.width / 2, box: b.rect)) }
+        for b in plan.books {
+            let p = view(b.at, size, t), w = b.width * k
+            s.nodes.append(Node(kind: .group, id: b.id, at: p, r: w * 0.6, box: CGRect(x: p.x - w / 2, y: p.y - w * 0.65, width: w * 1.08, height: w * 1.3)))
+        }
+        s.plan = plan
+    }
+
     func scene(_ size: CGSize, _ t: CGFloat = 1) -> Scene {
         guard let g = insights else { return Scene() }
         let k = (zoom > 0 ? zoom : 1) * (t < 1 ? (transitionIn ? 0.55 + 0.45 * t : 1.5 - 0.5 * t) : 1)
         var s = Scene()
         switch place {
         case .none:
-            let pad: CGFloat = 40
-            let side = max(10, min(size.width, size.height) - 2 * pad)
-            let ox = (size.width - side) / 2, oy = (size.height - side) / 2
-            var at: [Int64: CGPoint] = [:]
-            for (id, b) in bubbles {
-                let p = view(CGPoint(x: ox + b.centre.x * side, y: oy + b.centre.y * side), size, t)
-                at[id] = p
-                s.nodes.append(Node(kind: .group, id: id, at: p, r: max(9, b.radius * side * k)))
-            }
-            // Only the connections that matter: each collection keeps its two strongest, drawn faint, so the
-            // shape of the map reads at a glance. Hovering a bubble or a line still explains everything.
-            let strongest = max(g.groupLinks.first?.strength ?? 1, 1e-6)
-            var used: [Int64: Int] = [:]
-            for l in g.groupLinks where used[l.a, default: 0] < 2 || used[l.b, default: 0] < 2 {
-                used[l.a, default: 0] += 1; used[l.b, default: 0] += 1
-                guard let a = at[l.a], let b = at[l.b] else { continue }
-                var why = g.whyLinked(l.a, l.b)
-                why.insert("\(groupName[l.a] ?? "") ↔ \(groupName[l.b] ?? "")", at: 0)
-                let w = CGFloat(l.strength / strongest)
-                s.links.append(Link(a: a, b: b, width: 0.8 + 2.4 * w, color: Color.secondary.opacity(0.14 + 0.26 * Double(w)), why: why))
-            }
+            let plan = BookMap.overview(ids: sizes.keys.sorted { (sizes[$0] ?? 0, $1) > (sizes[$1] ?? 0, $0) }, sizes: sizes,
+                                        links: g.groupLinks, loose: GraphView.looseID, in: size)
+            lay(plan, into: &s, size, t, k, g)
 
         case .group(let gid)?:
+            let plan = BookMap.around(gid, ids: sizes.keys.sorted { (sizes[$0] ?? 0, $1) > (sizes[$1] ?? 0, $0) }, sizes: sizes,
+                                      links: g.groupLinks, loose: GraphView.looseID, in: size)
+            lay(plan, into: &s, size, t, k, g)
+            if let i = s.nodes.firstIndex(where: { $0.id == gid && $0.kind == .group }) { s.nodes[i].centre = true }
+
+        case .files(let gid)?:
             let members = Array(g.members(of: gid == GraphView.looseID ? nil : gid).prefix(150))
             let c = CGPoint(x: size.width / 2, y: size.height / 2)
             let R = max(80, min(size.width, size.height) / 2 - 80)
@@ -813,7 +862,7 @@ struct GraphView: View {
                 at[id] = p
                 // Small groups get bigger nodes, so photos are recognisable at a glance.
                 let photo = CGFloat(min(24, max(13, 28 - Double(members.count) / 2)))
-                s.nodes.append(Node(kind: .file, id: id, at: p, r: (isImage(id) ? photo : 7) * min(1.6, k)))
+                s.nodes.append(Node(kind: .file, id: id, at: p, r: (isImage(id) ? photo : max(9, photo * 0.8)) * min(1.6, k)))
             }
             // Only each file's two strongest links inside the group: every pair joined is a tangle
             // that says "they are all related", which the group already says.
@@ -826,7 +875,7 @@ struct GraphView: View {
             for (_, list) in perFile { for (p, _) in list.sorted(by: { $0.1 > $1.1 }).prefix(2) { keep.insert(p) } }
             for p in keep {
                 guard let a = at[p.a], let b = at[p.b], let w = g.edges[p] else { continue }
-                s.links.append(Link(a: a, b: b, width: 0.8 + 2 * CGFloat(min(1, w)), color: color(gid).opacity(0.5), why: g.reasons[p] ?? []))
+                s.links.append(Link(a: a, b: b, width: 0.8 + 2 * CGFloat(min(1, w)), color: Theme.twineEdge.opacity(0.55), why: g.reasons[p] ?? []))
             }
             // Doors to the connected groups, around the edge.
             let related = g.groupLinks.filter { $0.a == gid || $0.b == gid }.prefix(8)
@@ -834,10 +883,10 @@ struct GraphView: View {
                 let other = l.a == gid ? l.b : l.a
                 let a = -Double.pi / 2 + 2 * Double.pi * Double(i) / Double(max(related.count, 1))
                 let p = view(CGPoint(x: c.x + (R + 46) * CGFloat(cos(a)), y: c.y + (R + 46) * CGFloat(sin(a))), size, t)
-                s.nodes.append(Node(kind: .portal, id: other, at: p, r: 24 * min(1.4, k)))
+                s.nodes.append(Node(kind: .portal, id: other, at: p, r: 26 * min(1.4, k)))
                 // Faint lines from the files that link across to that group.
                 let across = members.filter { m in (g.adjacency[m] ?? []).contains { g.groupOf[$0.0] == other } }.prefix(2)
-                for m in across { if let q = at[m] { s.links.append(Link(a: q, b: p, width: 0.8, color: color(other).opacity(0.3), why: g.whyLinked(gid, other))) } }
+                for m in across { if let q = at[m] { s.links.append(Link(a: q, b: p, width: 0.8, color: Theme.twineEdge.opacity(0.4), why: g.whyLinked(gid, other))) } }
             }
 
         case .file(let fid)?:
@@ -852,8 +901,8 @@ struct GraphView: View {
                 let r = R * CGFloat(0.45 + 0.3 * (1 - n.strength / top))
                 let p = CGPoint(x: c.x + r * CGFloat(cos(a)), y: c.y + r * CGFloat(sin(a)))
                 at[n.fileID] = p; angle[n.fileID] = a
-                s.links.append(Link(a: c, b: p, width: 1 + 3 * CGFloat(n.strength / top), color: Theme.accent.opacity(0.3 + 0.45 * n.strength / top), why: n.reasons))
-                s.nodes.append(Node(kind: .file, id: n.fileID, at: p, r: isImage(n.fileID) ? 15 : 8))
+                s.links.append(Link(a: c, b: p, width: 1 + 3 * CGFloat(n.strength / top), color: Theme.twine, why: n.reasons, twine: 0.55 * n.strength / top))
+                s.nodes.append(Node(kind: .file, id: n.fileID, at: p, r: isImage(n.fileID) ? 18 : 15))
             }
             var perVia: [Int64: Int] = [:]
             for (f, via) in g.secondRing(of: fid, firstRing: ns.map(\.fileID)) {
@@ -862,10 +911,10 @@ struct GraphView: View {
                 let spread = 2 * Double.pi / Double(max(ns.count, 1)) * 0.28
                 let a = (angle[via] ?? 0) + (n == 0 ? -spread : spread)
                 let p = CGPoint(x: c.x + R * CGFloat(cos(a)), y: c.y + R * CGFloat(sin(a)))
-                s.links.append(Link(a: v, b: p, width: 0.8, color: Color.secondary.opacity(0.22), why: g.reasons[Pair(via, f)] ?? []))
-                s.nodes.append(Node(kind: .file, id: f, at: p, r: isImage(f) ? 10 : 4.5, dimmed: true))
+                s.links.append(Link(a: v, b: p, width: 0.8, color: Theme.twineEdge.opacity(0.4), why: g.reasons[Pair(via, f)] ?? []))
+                s.nodes.append(Node(kind: .file, id: f, at: p, r: 9, dimmed: true))
             }
-            s.nodes.append(Node(kind: .file, id: fid, at: c, r: isImage(fid) ? 26 : 13, centre: true))
+            s.nodes.append(Node(kind: .file, id: fid, at: c, r: 32, centre: true))
 
         case .name(let nid)?:
             let c = view(CGPoint(x: size.width / 2, y: size.height / 2), size, t)
@@ -874,10 +923,10 @@ struct GraphView: View {
             for (i, f) in files.enumerated() {
                 let a = -Double.pi / 2 + 2 * Double.pi * Double(i) / Double(max(files.count, 1))
                 let p = CGPoint(x: c.x + R * CGFloat(cos(a)), y: c.y + R * CGFloat(sin(a)))
-                s.links.append(Link(a: c, b: p, width: 1.4, color: Theme.accent.opacity(0.45), why: ["Mentions \(names.names[nid] ?? "")"]))
-                s.nodes.append(Node(kind: .file, id: f, at: p, r: isImage(f) ? 15 : 8))
+                s.links.append(Link(a: c, b: p, width: 1.4, color: Theme.twine, why: ["Mentions \(names.names[nid] ?? "")"], twine: 0.12))
+                s.nodes.append(Node(kind: .file, id: f, at: p, r: isImage(f) ? 18 : 15))
             }
-            s.nodes.append(Node(kind: .name, id: nid, at: c, r: 15, centre: true))
+            s.nodes.append(Node(kind: .name, id: nid, at: c, r: 34, centre: true))
         }
         return s
     }
@@ -888,7 +937,10 @@ struct GraphView: View {
 
     func hit(_ p: CGPoint, _ s: Scene) -> Hit? {
         // Nodes first, the topmost (last drawn) winning.
-        for n in s.nodes.reversed() where hypot(n.at.x - p.x, n.at.y - p.y) <= max(n.r + 3, 10) { return .node(n) }
+        for n in s.nodes.reversed() {
+            if let box = n.box { if box.contains(p) { return .node(n) } }
+            else if hypot(n.at.x - p.x, n.at.y - p.y) <= max(n.r + 3, 10) { return .node(n) }
+        }
         for l in s.links.reversed() where !l.why.isEmpty && distance(p, l.a, l.b) < 5 { return .link(l) }
         return nil
     }
@@ -947,8 +999,7 @@ struct GraphView: View {
             .onKeyPress(.rightArrow) { step(1) }
             .onKeyPress(.leftArrow) { step(-1) }
             .onKeyPress(.return) { openKeyed() }
-            .overlay(alignment: .bottomLeading) { hintCard }
-            .overlay(alignment: .bottomTrailing) { zoomControls }
+            .overlay(alignment: .bottomLeading) { hintCard.padding(.bottom, shelfShown ? BookMap.shelfHeight : 0) }
             .onAppear { canvasFocused = true }
         }
     }
@@ -996,7 +1047,7 @@ struct GraphView: View {
         guard let g = insights, let f = draggingFile, case .node(let n)? = hit(p, scene(size)) else { return nil }
         let target: Int64?
         switch n.kind {
-        case .group, .portal: target = n.id
+        case .group, .portal, .spine: target = n.id
         case .file: target = n.id == f ? nil : (g.groupOf[n.id] ?? GraphView.looseID)
         case .name: target = nil
         }
@@ -1009,7 +1060,8 @@ struct GraphView: View {
         guard let h = hit(at, scene(size)), case .node(let n) = h else { return }
         if (NSApp.currentEvent?.clickCount ?? 1) >= 2, case .file = n.kind { state.openFile(n.id); return }
         switch n.kind {
-        case .group, .portal: go(.group(n.id), from: n.at)
+        case .group where n.centre || n.id == GraphView.looseID: go(.files(n.id), from: n.at)
+        case .group, .portal, .spine: go(.group(n.id), from: n.at)
         case .file: if !n.centre { go(.file(n.id), from: n.at) }
         case .name: break
         }
@@ -1023,10 +1075,24 @@ struct GraphView: View {
         let keyedPlace = keyed()
         let hovered: Hit? = hover.flatMap { hit($0, s) }
         for l in s.links {
-            var path = Path(); path.move(to: l.a); path.addLine(to: l.b)
             var lit = false
             if case .link(let h)? = hovered, h.a == l.a, h.b == l.b { lit = true }
-            ctx.stroke(path, with: .color(lit ? Theme.accent : l.color), lineWidth: lit ? l.width + 1.5 : l.width)
+            if let strength = l.twine {
+                ctx.twine(stringPath(l.a, l.b), strength: strength, lit: lit)
+            } else {
+                var path = Path(); path.move(to: l.a); path.addLine(to: l.b)
+                ctx.stroke(path, with: .color(lit ? Theme.accent : l.color), lineWidth: lit ? l.width + 1.5 : l.width)
+            }
+        }
+        if let plan = s.plan {
+            var over: Int64?
+            if case .node(let n)? = hovered, n.kind == .spine { over = n.id }
+            ctx.shelf(plan, width: size.width, cloth: { self.state.cloth($0) }, lit: over)
+            if let y = plan.shelfY, !plan.shelf.isEmpty {
+                let n = plan.shelf.count
+                let words = place == nil ? "\(n) smaller \(n == 1 ? "collection" : "collections")" : "\(n) other \(n == 1 ? "collection" : "collections")"
+                ctx.draw(Text(words).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.ink), at: CGPoint(x: 24, y: y + 8), anchor: .topLeading)
+            }
         }
         let wrong = Dictionary(grouping: g.misplaced, by: { $0.fileID })
         let wrongFrom = Dictionary(grouping: g.misplaced.compactMap(\.from), by: { $0 }).mapValues(\.count)
@@ -1035,7 +1101,7 @@ struct GraphView: View {
             guard self.highlight.isOn else { return true }
             switch n.kind {
             case .file: return self.state.allFiles[n.id].map(self.highlight.matches) ?? false
-            case .group, .portal:
+            case .group, .portal, .spine:
                 return self.state.clusters.first { $0.id == n.id }?.memberIDs.contains { self.state.allFiles[$0].map(self.highlight.matches) ?? false } ?? true
             case .name: return true
             }
@@ -1055,40 +1121,22 @@ struct GraphView: View {
             }
             switch n.kind {
             case .group:
-                drawBubble(&ctx, n, rect, g, misplaced: wrongFrom[n.id] ?? 0, keyed: isKeyed)
+                drawBook(&ctx, n, g, misplaced: wrongFrom[n.id] ?? 0, keyed: isKeyed)
+            case .spine:
+                break   // drawn with the shelf
             case .portal:
-                ctx.fill(Path(ellipseIn: rect), with: .color(Color(nsColor: .windowBackgroundColor)))
-                ctx.fill(Path(ellipseIn: rect), with: .color(color(n.id).opacity(0.25)))
-                ctx.stroke(Path(ellipseIn: rect), with: .color(color(n.id)), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
-                ctx.drawIcon("arrow.up.right", in: CGRect(x: n.at.x - 6, y: n.at.y - 6, width: 12, height: 12), color: color(n.id))
+                ctx.book(at: n.at, width: n.r * 1.4, cloth: state.cloth(n.id), label: "", count: g.groupSize[n.id] ?? 1)
                 label(&ctx, groupName[n.id] ?? "", at: CGPoint(x: n.at.x, y: n.at.y + n.r + 4), width: 120, size: 10.5, weight: .medium, secondary: false)
             case .name:
-                ctx.fill(Path(ellipseIn: rect), with: .color(Theme.accent))
-                ctx.drawIcon(nameGlyph(names.types[n.id] ?? ""), in: rect.insetBy(dx: n.r * 0.45, dy: n.r * 0.45), color: .white)
+                drawSeal(&ctx, rect, name: names.names[n.id] ?? "", type: names.types[n.id] ?? "")
                 label(&ctx, names.names[n.id] ?? "", at: CGPoint(x: n.at.x, y: n.at.y + n.r + 6), width: 220, size: 13, weight: .semibold, secondary: false)
             case .file:
                 drawFile(&ctx, n, rect, g, centre: centre, flagged: wrong[n.id] != nil, keyed: isKeyed)
             }
         }
-        // Names of the small bubbles, largest first, each only where it has room: no label ever lies over
-        // another bubble or another label. The bubble under the pointer is always named.
-        var taken = s.nodes.filter { $0.kind == .group }.map { CGRect(x: $0.at.x - $0.r, y: $0.at.y - $0.r, width: 2 * $0.r, height: 2 * $0.r) }
-        var hoveredGroup: Int64?
-        if case .node(let hn)? = hovered, hn.kind == .group { hoveredGroup = hn.id }
-        for n in s.nodes.filter({ $0.kind == .group && $0.r <= 36 }).sorted(by: { $0.r > $1.r }) {
-            let t = ctx.resolve(Text(groupName[n.id] ?? "").font(.system(size: 10.5, weight: .semibold)))
-            let sz = t.measure(in: CGSize(width: 130, height: 30))
-            let box = CGRect(x: n.at.x - sz.width / 2 - 4, y: n.at.y + n.r + 2, width: sz.width + 8, height: sz.height + 3)
-            let free = !taken.contains { $0.intersects(box) }
-            guard free || hoveredGroup == n.id else { continue }
-            ctx.fill(Path(roundedRect: box, cornerRadius: 5), with: .color(Theme.page.opacity(0.88)))
-            ctx.draw(t, at: CGPoint(x: n.at.x, y: box.minY + 1.5), anchor: .top)
-            taken.append(box)
-        }
         // A file being dragged follows the pointer; its possible destination lights up.
         if let f = draggingFile {
-            let r: CGFloat = 9
-            ctx.fill(Path(ellipseIn: CGRect(x: dragPoint.x - r, y: dragPoint.y - r, width: 2 * r, height: 2 * r)), with: .color(color(g.groupOf[f]).opacity(0.85)))
+            ctx.sheet(CGRect(x: dragPoint.x - 14, y: dragPoint.y - 14, width: 28, height: 28), ext: (fileName(f) as NSString).pathExtension)
             if let target = dropTarget(dragPoint, size) {
                 tooltip(&ctx, ["Move to \(groupName[target] ?? "this group")"], at: dragPoint, bounds: size)
             } else {
@@ -1097,63 +1145,56 @@ struct GraphView: View {
         }
     }
 
-    func drawBubble(_ ctx: inout GraphicsContext, _ n: Node, _ rect: CGRect, _ g: GraphInsights, misplaced: Int, keyed: Bool) {
-        // Opaque, so links run between bubbles rather than through them.
-        ctx.fill(Path(ellipseIn: rect), with: .color(Color(nsColor: .windowBackgroundColor)))
-        ctx.fill(Path(ellipseIn: rect), with: .color(color(n.id).opacity(0.22)))
-        ctx.stroke(Path(ellipseIn: rect), with: .color(color(n.id).opacity(0.95)), lineWidth: keyed ? 3.5 : 1.5)
-        let count = g.groupSize[n.id] ?? g.scope.filter { g.groupOf[$0] == nil }.count
-        let name = groupName[n.id] ?? ""
-        if n.r > 36 {
-            // Title, count and (in big bubbles) a peek inside, stacked and centred as one block.
-            let titleSize: CGFloat = n.r > 70 ? 13 : 11.5
-            let title = ctx.resolve(Text(name).font(.system(size: titleSize, weight: .semibold)))
-            let tsz = title.measure(in: CGSize(width: n.r * 1.6, height: titleSize * 2.6))
-            let countText = ctx.resolve(Text(count == 1 ? "1 file" : "\(count) files").font(.system(size: 10)).foregroundStyle(.secondary))
-            let sample = n.r > 70 ? g.members(of: n.id == GraphView.looseID ? nil : n.id).prefix(3).map { f -> String in
-                let s = fileName(f); return s.count > 22 ? String(s.prefix(20)) + "…" : s } : []
-            let block = tsz.height + 3 + 13 + (sample.isEmpty ? 0 : 6 + CGFloat(sample.count) * 13)
-            var y = n.at.y - block / 2
-            ctx.draw(title, in: CGRect(x: n.at.x - tsz.width / 2, y: y, width: tsz.width, height: tsz.height))
-            y += tsz.height + 3
-            ctx.draw(countText, at: CGPoint(x: n.at.x, y: y), anchor: .top)
-            y += 13 + 6
-            for s in sample {
-                ctx.draw(Text(s).font(.system(size: 9.5)).foregroundStyle(.secondary), at: CGPoint(x: n.at.x, y: y), anchor: .top)
-                y += 13
-            }
-        }
+    func drawBook(_ ctx: inout GraphicsContext, _ n: Node, _ g: GraphInsights, misplaced: Int, keyed: Bool) {
+        guard let box = n.box else { return }
+        let count = sizes[n.id] ?? 0, w = box.width / 1.08
+        let ring: Color? = keyed ? Theme.ink : nil
+        if n.id == GraphView.looseID { ctx.looseSheets(at: n.at, width: w, count: count, ring: ring) }
+        else { ctx.book(at: n.at, width: w, cloth: state.cloth(n.id), label: groupName[n.id] ?? "", count: count, ring: ring) }
         if misplaced > 0 {
-            let at = CGPoint(x: n.at.x + n.r * 0.72, y: n.at.y - n.r * 0.72)
-            ctx.fill(Path(ellipseIn: CGRect(x: at.x - 9, y: at.y - 9, width: 18, height: 18)), with: .color(.orange))
-            ctx.draw(Text("\(misplaced)").font(.system(size: 10, weight: .bold)).foregroundStyle(.white), at: at)
+            // A yellow slip sticking out of the top: how many files may belong elsewhere.
+            let slip = CGRect(x: box.minX + w * 0.62, y: box.minY - 11, width: 20, height: 19)
+            ctx.fill(Path(slip), with: .color(Theme.mark))
+            ctx.draw(Text("\(misplaced)").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.markText), at: CGPoint(x: slip.midX, y: slip.midY))
+        }
+    }
+
+    func drawSeal(_ ctx: inout GraphicsContext, _ rect: CGRect, name: String, type: String) {
+        let kind = Seal.kind(type)
+        ctx.fill(Path(ellipseIn: rect), with: .color(kind == .person ? Color(red: 0.94, green: 0.965, blue: 0.94) : Color(red: 0.894, green: 0.835, blue: 0.655)))
+        ctx.stroke(Path(ellipseIn: rect.insetBy(dx: 0.5, dy: 0.5)), with: .color(Theme.deep.opacity(0.3)), lineWidth: 1)
+        ctx.stroke(Path(ellipseIn: rect.insetBy(dx: rect.width * 0.09, dy: rect.width * 0.09)), with: .color(Theme.deep.opacity(0.3)), lineWidth: 1)
+        if kind == .person {
+            ctx.draw(Text(Seal.initials(name)).font(.system(size: rect.width * 0.34, weight: .semibold)).foregroundStyle(Theme.deep), at: CGPoint(x: rect.midX, y: rect.midY))
+        } else {
+            ctx.drawIcon(kind == .place ? "mappin.circle" : "shippingbox", in: rect.insetBy(dx: rect.width * 0.27, dy: rect.width * 0.27), color: Theme.deep)
         }
     }
 
     func drawFile(_ ctx: inout GraphicsContext, _ n: Node, _ rect: CGRect, _ g: GraphInsights, centre c: CGPoint, flagged: Bool, keyed: Bool) {
-        let tint = color(g.groupOf[n.id])
         if let f = state.allFiles[n.id], n.r >= 10, TextExtractor.isImage(path: f.path, uti: f.uti), let img = GraphThumbnails.shared.cached(f.path) {
-            ctx.drawLayer { layer in
-                layer.clip(to: Path(ellipseIn: rect))
-                layer.draw(Image(nsImage: img), in: rect)
-            }
-            ctx.stroke(Path(ellipseIn: rect), with: .color(tint), lineWidth: 2.5)
+            ctx.draw(Image(nsImage: img), in: rect)
+            ctx.stroke(Path(rect), with: .color(.white), lineWidth: 2)
         } else {
             if let f = state.allFiles[n.id], n.r >= 10, TextExtractor.isImage(path: f.path, uti: f.uti) { GraphThumbnails.shared.request(f.path) }
-            ctx.fill(Path(ellipseIn: rect), with: .color(tint.opacity(n.dimmed ? 0.55 : 1)))
+            ctx.sheet(rect, ext: (fileName(n.id) as NSString).pathExtension, dimmed: n.dimmed)
         }
-        if flagged { ctx.stroke(Path(ellipseIn: rect.insetBy(dx: -3, dy: -3)), with: .color(.orange), lineWidth: 2) }
-        if n.centre || keyed { ctx.stroke(Path(ellipseIn: rect.insetBy(dx: -5, dy: -5)), with: .color(keyed ? Theme.accent : Color.primary), lineWidth: 2) }
+        if flagged {
+            let slip = CGRect(x: rect.maxX - 7, y: rect.minY - 5, width: 13, height: 13)
+            ctx.fill(Path(slip), with: .color(Theme.mark))
+            ctx.draw(Text("?").font(.system(size: 9, weight: .semibold)).foregroundStyle(Theme.markText), at: CGPoint(x: slip.midX, y: slip.midY))
+        }
+        if keyed { ctx.stroke(Path(rect.insetBy(dx: -4, dy: -4)), with: .color(Theme.ink), lineWidth: 2) }
         // Names: always around a file; in a group only while there are few enough to read.
         let showName: Bool
         switch place {
-        case .group(let gid)?: showName = keyed || g.members(of: gid == GraphView.looseID ? nil : gid).count <= 40
+        case .files(let gid)?: showName = keyed || g.members(of: gid == GraphView.looseID ? nil : gid).count <= 40
         default: showName = true
         }
         guard showName else { return }
         if n.centre {
             label(&ctx, fileName(n.id), at: CGPoint(x: n.at.x, y: n.at.y + n.r + 8), width: 220, size: 13, weight: .semibold, secondary: false)
-        } else if case .group? = place {
+        } else if case .files? = place {
             label(&ctx, fileName(n.id), at: CGPoint(x: n.at.x, y: n.at.y + n.r + 3), width: 110, size: 9.5, weight: .regular, secondary: true)
         } else {
             // Written outward from the centre, so names never cover the lines inside the ring.
@@ -1205,16 +1246,16 @@ struct GraphView: View {
             tooltip(&ctx, l.why, at: p, bounds: size)
         case .node(let n):
             switch n.kind {
-            case .group:
+            case .group, .spine:
                 let count = g.groupSize[n.id] ?? g.scope.filter { g.groupOf[$0] == nil }.count
-                var lines = [groupName[n.id] ?? "", "\(count) \(count == 1 ? "file" : "files") · click to look inside"]
+                var lines = [groupName[n.id] ?? "", "\(count) \(count == 1 ? "file" : "files") · click to \(n.centre ? "see its files" : "look closer")"]
                 lines += g.members(of: n.id == GraphView.looseID ? nil : n.id).prefix(3).map { "• " + fileName($0) }
                 let w = g.misplaced.filter { $0.from == n.id }.count
                 if w > 0 { lines.append("\(w) may belong elsewhere") }
                 tooltip(&ctx, lines, at: p, bounds: size)
             case .portal:
                 var lines = ["Go to \(groupName[n.id] ?? "this group")"]
-                if case .group(let here)? = place { lines += g.whyLinked(here, n.id) }
+                if case .files(let here)? = place { lines += g.whyLinked(here, n.id) }
                 tooltip(&ctx, lines, at: p, bounds: size)
             case .name:
                 tooltip(&ctx, [names.names[n.id] ?? "", "Mentioned in \(names.files[n.id]?.count ?? 0) files"], at: p, bounds: size)
@@ -1234,22 +1275,22 @@ struct GraphView: View {
     @ViewBuilder var hintCard: some View {
         let text: String? = {
             switch (hintStep, place) {
-            case (0, .none): return "Each bubble is a collection of related files. Click one to look inside."
-            case (1, .group?), (0, .group?): return "Click any file to see what relates to it, and why."
-            case (2, .file?), (2, .group?): return "Drag a file onto another collection to move it there. Esc goes back."
+            case (0, .none): return "Each book is a collection. String ties the ones with things in common. Click a book to look closer."
+            case (1, .group?), (0, .group?): return "Click the middle book again to see its files."
+            case (1, .files?), (0, .files?): return "Click any file to see what relates to it, and why."
+            case (2, .file?), (2, .files?): return "Drag a file onto another collection to move it there. Esc goes back."
             default: return nil
             }
         }()
         if let text {
             HStack(alignment: .top, spacing: 10) {
-                SIcon("lightbulb").foregroundStyle(.yellow)
                 Text(text).font(.callout).fixedSize(horizontal: false, vertical: true)
                 Button("Got it") { hintStep += 1 }.buttonStyle(.sheafSecondary).controlSize(.small)
             }
             .padding(12)
             .frame(maxWidth: 360, alignment: .leading)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
-            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.primary.opacity(0.1)))
+            .background(RoundedRectangle(cornerRadius: 5).fill(Theme.card))
+            .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Theme.hairline))
             .padding(12)
         }
     }
@@ -1261,8 +1302,8 @@ struct GraphView: View {
                 Button("Undo") { undoMove() }.buttonStyle(.sheafSecondary).controlSize(.small)
             }
             .padding(.horizontal, 12).padding(.vertical, 8)
-            .background(.regularMaterial, in: Capsule())
-            .overlay(Capsule().stroke(Color.primary.opacity(0.1)))
+            .background(RoundedRectangle(cornerRadius: 5).fill(Theme.card))
+            .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Theme.hairline))
             .padding(.bottom, 14)
         }
     }
@@ -1273,10 +1314,6 @@ struct GraphView: View {
             Button { zoom = 1; pan = .zero } label: { Text("\(Int(zoom * 100))%").font(.caption).monospacedDigit().frame(width: 44, height: 20) }.help("Fit to window")
             Button { zoom = min(4, zoom * 1.25) } label: { SIcon("plus").frame(width: 22, height: 20) }.help("Zoom in")
         }
-        .buttonStyle(.plain)
-        .padding(4)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 7))
-        .overlay(RoundedRectangle(cornerRadius: 7).stroke(Color.primary.opacity(0.1)))
-        .padding(12)
+        .buttonStyle(.plain).foregroundStyle(Theme.ink).fixedSize()
     }
 }

@@ -5,15 +5,13 @@ import SheafCore
 extension LinkKind {
     var color: Color {
         switch self {
-        case .amount: return .orange
-        case .name: return .blue
-        case .date: return .teal
-        case .topic: return .purple
-        case .agrees: return .green
-        case .differs: return .red
-        case .missing: return .orange
+        case .amount, .name, .date, .topic: return Theme.twineEdge
+        case .agrees: return Theme.accent
+        case .differs, .missing: return Theme.rustText
         }
     }
+    /// The string itself, on the green cloth: plain twine, or a reddened one where two files disagree.
+    var thread: Color { self == .differs ? Color(red: 0.94, green: 0.64, blue: 0.52) : Theme.twine }
     var icon: String {
         switch self {
         case .amount: return "indianrupeesign.circle"
@@ -43,15 +41,14 @@ struct CanvasRow: Identifiable {
     var marks: [(start: Int, length: Int, kind: LinkKind)]
 }
 
-/// The text of a line with its matched values marked in their thread's colour.
+/// The text of a line with its matched values marked in yellow.
 func markedText(_ line: String, _ marks: [(start: Int, length: Int, kind: LinkKind)], size: CGFloat) -> AttributedString {
     var a = AttributedString(line)
     let length = (line as NSString).length
     for m in marks where m.length > 0 && m.start + m.length <= length {
         guard let r = Range(NSRange(location: m.start, length: m.length), in: line), let ar = Range(r, in: a) else { continue }
-        a[ar].backgroundColor = m.kind.color.opacity(0.22)
-        a[ar].underlineStyle = .single
-        a[ar].underlineColor = NSColor(m.kind.color)
+        a[ar].backgroundColor = Theme.mark
+        a[ar].foregroundColor = Theme.markText
         a[ar].font = .system(size: size, weight: .semibold)
     }
     return a
@@ -125,9 +122,18 @@ struct CanvasView: View {
     }
 
     var body: some View {
-        HStack(spacing: 0) {
+        VStack(spacing: 0) {
+          InkHeader("Canvas", detail: "Where the files in one collection say the same thing", small: true) {
+              HStack(spacing: Gap.small) {
+                  Button { zoom = max(0.4, zoom - 0.1) } label: { SheafIcons.sized("minus", 17).frame(width: 26, height: 30).contentShape(Rectangle()) }.help("Zoom out").accessibilityLabel("Zoom out")
+                  Button { zoom = 1 } label: { Text("\(Int((zoom * 100).rounded()))%").monospacedDigit().frame(width: 44) }.help("Show sheets at their real size")
+                  Button { zoom = min(1.6, zoom + 0.1) } label: { SheafIcons.sized("plus", 17).frame(width: 26, height: 30).contentShape(Rectangle()) }.help("Zoom in").accessibilityLabel("Zoom in")
+                  Button("Fit") { fit() }.padding(.leading, Gap.small).help("Fit the whole collection in the window")
+              }
+              .buttonStyle(.plain).font(.lineStrong).foregroundStyle(.white)
+          }
+          HStack(spacing: 0) {
             sidebar
-            Divider()
             ZStack {
                 if state.clusters.isEmpty {
                     ContentUnavailableView("No collections yet", systemImage: "rectangle.connected.to.line.below",
@@ -143,13 +149,14 @@ struct CanvasView: View {
                                                 : "Pick a check on the right to see the lines behind it.")
                             .font(.callout).foregroundStyle(.secondary)
                             .padding(.horizontal, 16).padding(.vertical, 10)
-                            .background(Capsule().fill(Theme.card)).overlay(Capsule().stroke(.quaternary))
+                            .background(Theme.card)
                             .frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 24)
                     }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Theme.page)
+            .clipped()
+            .background { if state.clusters.isEmpty || loading || fileIDs.isEmpty { Theme.page } else { ClothFill(index: 1) } }
             .background(GeometryReader { g in Color.clear
                 .onAppear { viewport = g.size }
                 .onChange(of: g.size) { _, v in
@@ -157,17 +164,8 @@ struct CanvasView: View {
                     viewport = v
                     if wider, arrange != .free, !links.isEmpty { layout(); fit() }
                 } })
-            Divider()
             inspector
-        }
-        .toolbar {
-            ToolbarItemGroup {
-                Button { zoom = max(0.4, zoom - 0.1) } label: { SIcon("minus.magnifyingglass") }.help("Zoom out")
-                Text("\(Int((zoom * 100).rounded()))%").monospacedDigit().frame(width: 44)
-                Button { zoom = min(1.6, zoom + 0.1) } label: { SIcon("plus.magnifyingglass") }.help("Zoom in")
-                Button("Fit") { fit() }.help("Fit the whole collection in the window")
-                Button("Actual size") { zoom = 1 }.help("Show cards at their real size")
-            }
+          }
         }
         .sheet(item: $reader) { link in
             CanvasReader(start: link, links: visible.filter { Pair($0.a.fileID, $0.b.fileID) == Pair(link.a.fileID, link.b.fileID) },
@@ -310,8 +308,9 @@ struct CanvasView: View {
                         if let c = curve(link, anchors, g) {
                             let isSel = link.id == selected
                             let path = c.path
-                            path.stroke(link.kind.color.opacity(selected == nil || isSel ? 0.85 : 0.25),
-                                        style: StrokeStyle(lineWidth: isSel ? 3.2 : 1.8, lineCap: .round, dash: link.exact ? [] : [6, 5]))
+                            path.stroke(link.kind.thread.opacity(selected == nil || isSel ? 1 : 0.35),
+                                        style: StrokeStyle(lineWidth: isSel ? 5 : 3, lineCap: .round, dash: link.exact ? [] : [8, 6]))
+                                .shadow(color: .black.opacity(0.25), radius: 1, y: 1)
                                 .contentShape(path.strokedPath(StrokeStyle(lineWidth: 14)))
                                 .onTapGesture(count: 2) { selected = link.id; reader = link }
                                 .onTapGesture { selected = link.id }
@@ -329,14 +328,13 @@ struct CanvasView: View {
                         if let c = curve(link, anchors, g) {
                             let isSel = link.id == selected
                             ZStack {
-                                port(c.from, link.kind.color)
-                                port(c.to, link.kind.color)
+                                port(c.from)
+                                port(c.to)
                                 if isSel {
                                     Text(LinkKind.layers.contains(link.kind) ? "\(link.kind.title) · \(link.exact ? "exact" : link.kind == .topic ? "close meaning" : "same month")" : "\(link.kind.title) · \(link.label)")
                                         .font(.system(size: 11.5, weight: .semibold))
                                         .padding(.horizontal, 10).padding(.vertical, 4)
-                                        .background(Capsule().fill(Theme.card))
-                                        .overlay(Capsule().stroke(link.kind.color, lineWidth: 1.5))
+                                        .background(Theme.card)
                                         .fixedSize()
                                         .position(c.middle)
                                 }
@@ -350,7 +348,6 @@ struct CanvasView: View {
             .scaleEffect(zoom, anchor: .topLeading)
             .frame(width: size.width * zoom, height: size.height * zoom, alignment: .topLeading)
         }
-        .background(dotGrid)
         .simultaneousGesture(MagnifyGesture()
             .onChanged { v in
                 if zoomStart == nil { zoomStart = zoom }
@@ -371,20 +368,8 @@ struct CanvasView: View {
         sv.reflectScrolledClipView(clip)
     }
 
-    func port(_ p: CGPoint, _ c: Color) -> some View {
-        Circle().fill(Theme.card).overlay(Circle().stroke(c, lineWidth: 2)).frame(width: 10, height: 10).position(p)
-    }
-
-    var dotGrid: some View {
-        Canvas { ctx, size in
-            let step: CGFloat = 22 * zoom
-            guard step > 4 else { return }
-            var x: CGFloat = 0
-            while x < size.width { var y: CGFloat = 0
-                while y < size.height { ctx.fill(Path(ellipseIn: CGRect(x: x, y: y, width: 1.6, height: 1.6)), with: .color(.secondary.opacity(0.28))); y += step }
-                x += step }
-        }
-        .allowsHitTesting(false)
+    func port(_ p: CGPoint) -> some View {
+        Circle().fill(Theme.mark).overlay(Circle().stroke(Theme.deep, lineWidth: 2)).frame(width: 12, height: 12).position(p)
     }
 
     struct Curve { var path: Path; var from: CGPoint; var to: CGPoint; var middle: CGPoint }
@@ -424,11 +409,24 @@ struct CanvasView: View {
             VStack(alignment: .leading, spacing: 22) {
                 VStack(alignment: .leading, spacing: 8) {
                     label("Showing")
-                    Picker("Collection", selection: $clusterID) {
-                        ForEach(state.clusters) { c in Text("\(c.label) (\(c.memberIDs.count))").tag(Optional(c.id)) }
+                    Menu {
+                        Picker("Collection", selection: $clusterID) {
+                            ForEach(state.clusters) { c in Text("\(c.label) (\(c.memberIDs.count))").tag(Optional(c.id)) }
+                        }
+                        .pickerStyle(.inline).labelsHidden()
+                    } label: {
+                        HStack(spacing: Gap.small) {
+                            if let c = cluster { SmallBook(cloth: state.cloth(c.id), size: 18) }
+                            Text(cluster?.label ?? "Pick a collection").font(.lineStrong).lineLimit(1)
+                            Spacer(minLength: 4)
+                            SheafIcons.sized("chevron.down", 13)
+                        }
+                        .foregroundStyle(Theme.ink).padding(.horizontal, 10).frame(width: 200, height: 36)
+                        .background(RoundedRectangle(cornerRadius: 5).fill(Theme.card))
+                        .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Theme.ink.opacity(0.4)))
+                        .contentShape(Rectangle())
                     }
-                    .labelsHidden()
-                    Text("\(fileIDs.count) files").font(.caption).foregroundStyle(.secondary)
+                    .plainMenu()
                 }
                 VStack(alignment: .leading, spacing: 6) {
                     label("Checks")
@@ -453,7 +451,6 @@ struct CanvasView: View {
                     ForEach(LinkKind.layers, id: \.self) { k in
                         Toggle(isOn: Binding(get: { kinds.contains(k) }, set: { on in if on { kinds.insert(k) } else { kinds.remove(k) } })) {
                             HStack(spacing: 8) {
-                                RoundedRectangle(cornerRadius: 3).fill(k.color).frame(width: 12, height: 12)
                                 Text(k.title)
                                 Spacer()
                                 Text("\(count(k))").foregroundStyle(.secondary).monospacedDigit()
@@ -468,11 +465,8 @@ struct CanvasView: View {
                 }
                 VStack(alignment: .leading, spacing: 8) {
                     label("Arrange")
-                    Picker("Arrange", selection: $arrange) {
-                        ForEach(Arrange.allCases) { a in Text(a.rawValue).tag(a) }
-                    }
-                    .pickerStyle(.segmented).labelsHidden()
-                    Text("Drag a card to move it, or the background to look around.").font(.caption).foregroundStyle(.secondary)
+                    SheafTabs(options: Arrange.allCases.map { (value: $0, title: $0.rawValue) }, selection: $arrange)
+                    Text("Drag a sheet to move it, or the cloth to look around.").font(.caption).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if !hidden.isEmpty || !dismissed.isEmpty {
@@ -485,14 +479,15 @@ struct CanvasView: View {
                 Text("Files are read and checked on your Mac. Nothing is uploaded.")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
-            .padding(18)
+            .padding(Gap.inside)
         }
-        .frame(width: 236)
+        .font(.line)
+        .frame(width: 232)
         .background(Theme.page)
     }
 
     func label(_ s: String) -> some View {
-        Text(s.uppercased()).font(.system(size: 11, weight: .semibold)).tracking(0.6).foregroundStyle(.secondary)
+        Text(s).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
     }
 
     func dismiss(_ c: CanvasCheck) {
@@ -515,18 +510,16 @@ struct CanvasView: View {
             Spacer(minLength: 0)
             if let c = cluster, fileIDs.count >= 2, activeCheck == nil {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(c.label).font(.headline)
-                    Text("These \(fileIDs.count) files belong together. Plan a folder for them in Organise, where nothing moves until you approve it.")
+                    Text("These \(fileIDs.count) files belong together").font(.lineStrong).foregroundStyle(Theme.ink)
+                    Text("Plan a folder for them in Organise, where nothing moves until you approve it.")
                         .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     Button("Plan in Organise") { state.section = .organise }.buttonStyle(.sheafSecondary)
                 }
-                .padding(14)
-                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.card))
-                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(.quaternary))
+                .padding(.top, Gap.item).overlay(alignment: .top) { Rule(strong: true) }
             }
         }
-        .padding(18)
-        .frame(width: 320)
+        .padding(Gap.inside)
+        .frame(width: 300)
         .frame(maxHeight: .infinity, alignment: .top)
         .background(Theme.page)
     }
@@ -569,13 +562,13 @@ struct CanvasView: View {
                     Text(c.title).font(.callout.weight(.medium)).multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                     Text(c.fileIDs.map(name).sorted().joined(separator: " · "))
-                        .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                        .font(.caption).opacity(0.75).lineLimit(1).truncationMode(.middle)
                 }
                 Spacer(minLength: 0)
             }
-            .padding(10)
-            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.card))
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(.quaternary))
+            .foregroundStyle(c.verdict == .agrees ? Color.primary : Theme.markText)
+            .padding(Gap.item)
+            .background(c.verdict == .agrees ? Color.clear : Theme.mark)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -587,7 +580,7 @@ struct CanvasView: View {
                 .buttonStyle(.sheafLink)
             HStack(spacing: 6) {
                 SIcon(c.verdict.icon).foregroundStyle(c.verdict.kind.color)
-                Text(c.verdict.heading.uppercased()).font(.system(size: 11, weight: .semibold)).tracking(0.6).foregroundStyle(c.verdict.kind.color)
+                Text(c.verdict.heading).font(.noteStrong).foregroundStyle(c.verdict.kind.color)
             }
             Text(c.title).font(.title3.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
             Text(c.detail).font(.callout).fixedSize(horizontal: false, vertical: true)
@@ -609,7 +602,6 @@ struct CanvasView: View {
         VStack(alignment: .leading, spacing: 14) {
             label("Selected thread")
             HStack(spacing: 8) {
-                RoundedRectangle(cornerRadius: 4).fill(l.kind.color).frame(width: 14, height: 14)
                 Text(l.kind.title).font(.title3.weight(.semibold))
             }
             Text(l.kind == .topic ? "Two passages, worded differently" :
@@ -649,8 +641,7 @@ struct CanvasView: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.card))
-        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(.quaternary))
+        .background(Theme.card).overlay(Rectangle().stroke(Theme.hairline))
     }
 }
 
@@ -680,7 +671,7 @@ struct CanvasCard: View {
                 }
                 Spacer(minLength: 0)
                 Button(action: open) { SIcon("arrow.up.forward.square") }
-                    .buttonStyle(.plain).foregroundStyle(.secondary).help("Open \(file.name)")
+                    .buttonStyle(.plain).foregroundStyle(.secondary).help("Open \(file.name)").padding(.trailing, 14)
             }
             .padding(.horizontal, 12).frame(height: 52)
             Divider()
@@ -696,7 +687,7 @@ struct CanvasCard: View {
                         .lineLimit(2)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 6).padding(.vertical, 4)
-                        .background(RoundedRectangle(cornerRadius: 6).fill(sel ? Color.accentColor.opacity(0.10) : .clear))
+                        .background(sel ? Theme.sage.opacity(0.6) : .clear)
                         .contentShape(Rectangle())
                         .onTapGesture { tapRow(r.id) }
                         .transformAnchorPreference(key: CanvasAnchorKey.self, value: .bounds) { $0[r.id] = $1 }
@@ -709,10 +700,24 @@ struct CanvasCard: View {
             .padding(8)
         }
         .frame(width: CanvasView.cardWidth, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.card)
-            .shadow(color: .black.opacity(0.06), radius: 8, y: 3))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(.quaternary))
+        .background(SheetShape(fold: 20).fill(Theme.card).shadow(color: .black.opacity(0.22), radius: 3, y: 2))
+        .overlay(alignment: .topTrailing) {
+            // The corner, folded over.
+            Path { p in p.move(to: .zero); p.addLine(to: CGPoint(x: 0, y: 20)); p.addLine(to: CGPoint(x: 20, y: 20)); p.closeSubpath() }
+                .fill(Theme.sage).frame(width: 20, height: 20).allowsHitTesting(false)
+        }
         .transformAnchorPreference(key: CanvasAnchorKey.self, value: .bounds) { $0["card|\(file.id)"] = $1 }
+    }
+}
+
+/// A sheet of paper with its top right corner cut away for the fold.
+struct SheetShape: Shape {
+    var fold: CGFloat
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        p.move(to: r.origin); p.addLine(to: CGPoint(x: r.maxX - fold, y: r.minY)); p.addLine(to: CGPoint(x: r.maxX, y: r.minY + fold))
+        p.addLine(to: CGPoint(x: r.maxX, y: r.maxY)); p.addLine(to: CGPoint(x: r.minX, y: r.maxY)); p.closeSubpath()
+        return p
     }
 }
 
@@ -765,7 +770,7 @@ struct CanvasReader: View {
                             .stroke(link.kind.color, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, dash: link.exact ? [] : [6, 5]))
                         Text(link.kind.title).font(.system(size: 11.5, weight: .semibold))
                             .padding(.horizontal, 10).padding(.vertical, 4)
-                            .background(Capsule().fill(Theme.card)).overlay(Capsule().stroke(link.kind.color, lineWidth: 1.5))
+                            .background(Theme.card).overlay(Rectangle().stroke(link.kind.color, lineWidth: 1.5))
                             .fixedSize().position(mid)
                     }
                 }
@@ -775,7 +780,7 @@ struct CanvasReader: View {
             Divider()
             HStack(alignment: .top, spacing: 18) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("WHY THEY ARE JOINED").font(.system(size: 11, weight: .semibold)).tracking(0.6).foregroundStyle(.secondary)
+                    Text("Why they are joined").font(.noteStrong).foregroundStyle(.secondary)
                     Text(link.why).font(.callout).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer()
@@ -810,14 +815,14 @@ struct CanvasReader: View {
                         Text(markedText(l.text, marks, size: 14)).font(.system(size: 14))
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, 6).padding(.vertical, 3)
-                            .background(RoundedRectangle(cornerRadius: 6).fill(key == current.key ? link.kind.color.opacity(0.10) : .clear))
+                            .background(RoundedRectangle(cornerRadius: 6).fill(key == current.key ? Theme.sage.opacity(0.6) : .clear))
                             .id(key)
                             .transformAnchorPreference(key: CanvasAnchorKey.self, value: .bounds) { $0["\(tag)|\(key)"] = $1 }
                     }
                 }
                 .padding(20)
             }
-            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.card))
+            .background(Theme.card)
             .padding(16)
             .onAppear { DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { proxy.scrollTo(current.key, anchor: .center) } }
             .onChange(of: index) { _, _ in withAnimation(Motion.standard) { proxy.scrollTo(side(link, id).key, anchor: .center) } }

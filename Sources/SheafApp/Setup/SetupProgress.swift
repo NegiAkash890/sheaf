@@ -25,7 +25,7 @@ struct SetupPill: View {
     var body: some View {
         HStack(spacing: 10) {
             if let message = state.setupError {
-                SIcon("exclamationmark.triangle.fill").foregroundStyle(.orange)
+                SIcon("exclamationmark.triangle.fill").foregroundStyle(Theme.rustText)
                 Text("AI setup stopped").font(.callout).help(message)
                 Button("Try Again") { state.startSetup() }.controlSize(.small)
             } else {
@@ -38,17 +38,16 @@ struct SetupPill: View {
             }
         }
         .padding(.horizontal, 14).padding(.vertical, 8)
-        .background(.regularMaterial, in: Capsule())
-        .overlay(Capsule().stroke(Color.primary.opacity(0.1)))
-        .shadow(color: .black.opacity(0.15), radius: 8, y: 3)
+        .background(RoundedRectangle(cornerRadius: 5).fill(Theme.card))
+        .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Theme.hairline))
+        .shadow(color: .black.opacity(0.12), radius: 8, y: 3)
     }
 }
 
-/// A ring of what a folder holds, with the numbers beside it. Beside when there is room, below when not,
-/// so the labels never wrap letter by letter in a narrow card.
+/// What a folder holds as a stack of cloths: the more files of a kind, the thicker its band.
 struct KindBreakdown: View {
     let files: [FileRecord]
-    var ringSize: CGFloat = 156
+    var height: CGFloat = 190
 
     struct Slice: Identifiable { let kind: OverviewView.Kind; let count: Int; let bytes: Int64; var id: String { kind.rawValue } }
 
@@ -58,40 +57,31 @@ struct KindBreakdown: View {
             guard let l = groups[k], !l.isEmpty else { return nil }
             return Slice(kind: k, count: l.count, bytes: l.reduce(Int64(0)) { $0 + $1.size })
         }
+        .sorted { $0.count > $1.count }
     }
 
     var body: some View {
-        let s = slices
-        let ring = Chart(s) { slice in
-            SectorMark(angle: .value("Files", slice.count), innerRadius: .ratio(0.72), angularInset: 2.5)
-                .cornerRadius(5)
-                .foregroundStyle(OverviewView.kindColors[slice.kind] ?? .gray)
-        }
-        .chartLegend(.hidden)
-        .frame(width: ringSize, height: ringSize)
-        .overlay {
-            VStack(spacing: 0) {
-                Text("\(files.count)").font(.system(size: ringSize * 0.19, weight: .semibold, design: .rounded)).monospacedDigit().foregroundStyle(Theme.ink)
-                Text("files").font(.caption).foregroundStyle(.secondary)
-            }
-        }
-        let legend = VStack(alignment: .leading, spacing: 9) {
-            ForEach(s) { slice in
-                HStack(spacing: 9) {
-                    RoundedRectangle(cornerRadius: 3, style: .continuous).fill(OverviewView.kindColors[slice.kind] ?? .gray).frame(width: 10, height: 10)
-                    Text(slice.kind.rawValue).lineLimit(1).truncationMode(.tail)
-                    Spacer(minLength: 8)
-                    Text("\(slice.count)").monospacedDigit().fontWeight(.medium)
-                    Text(ByteCountFormatter.string(fromByteCount: slice.bytes, countStyle: .file))
-                        .foregroundStyle(.secondary).monospacedDigit().lineLimit(1)
-                        .frame(width: 72, alignment: .trailing)
+        let all = slices
+        let total = CGFloat(max(1, all.reduce(0) { $0 + $1.count }))
+        // Every band is tall enough for its words; what is left is shared out by the number of files.
+        let row: CGFloat = 24, spare = max(0, height - row * CGFloat(all.count))
+        VStack(spacing: 4) {
+            ForEach(all) { slice in
+                HStack(spacing: Gap.inside) {
+                    ClothFill(index: OverviewView.kindCloth[slice.kind] ?? 0)
+                        .frame(maxWidth: .infinity)
+                    HStack(spacing: Gap.small) {
+                        Text(slice.kind.rawValue).lineLimit(1)
+                        Spacer(minLength: Gap.hair)
+                        Text("\(slice.count)").monospacedDigit().fontWeight(.semibold)
+                        Text(ByteCountFormatter.string(fromByteCount: slice.bytes, countStyle: .file))
+                            .foregroundStyle(.secondary).monospacedDigit().lineLimit(1).frame(width: 68, alignment: .trailing)
+                    }
+                    .font(.system(size: 13)).frame(width: 236)
                 }
-                .font(.callout)
+                .frame(height: row + spare * CGFloat(slice.count) / total)
+                .accessibilityElement(children: .combine)
             }
-        }
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .center, spacing: 28) { ring; legend.frame(minWidth: 280, maxWidth: 380) }
-            VStack(alignment: .center, spacing: 18) { ring; legend.frame(maxWidth: 380) }
         }
         .frame(maxWidth: .infinity)
     }

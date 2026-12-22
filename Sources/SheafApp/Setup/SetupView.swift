@@ -23,7 +23,7 @@ struct ModelRow: View {
                 if let p { ProgressView(value: p).progressViewStyle(.sheafBar).frame(width: 90); Text("\(Int(p * 100))%").font(.caption).monospacedDigit().frame(width: 34, alignment: .trailing) }
                 else { ProgressView().controlSize(.small) }
             } else if installed {
-                Label("Installed", systemImage: "checkmark.circle.fill").foregroundStyle(.green).font(.callout)
+                Label("Installed", systemImage: "checkmark.circle.fill").foregroundStyle(Theme.accent).font(.callout)
             } else {
                 Button("Download") { state.download([model.name], useChat: useWhenDone ? model.name : nil) }.buttonStyle(.sheafSecondary).controlSize(.small)
             }
@@ -48,7 +48,7 @@ struct TierPicker: View {
                 } label: {
                     HStack(spacing: 10) {
                         SIcon(selected(t) ? "largecircle.fill.circle" : "circle")
-                            .foregroundStyle(selected(t) ? Color.accentColor : .secondary).font(.title3)
+                            .foregroundStyle(selected(t) ? Theme.accent : .secondary).font(.title3)
                         VStack(alignment: .leading, spacing: 2) {
                             HStack(spacing: 6) {
                                 Text(t.label).fontWeight(.medium)
@@ -60,11 +60,11 @@ struct TierPicker: View {
                         if let entry = state.pulls[t.model] {
                             if let f = entry { ProgressView(value: f).progressViewStyle(.sheafBar).frame(width: 80) } else { ProgressView().controlSize(.small) }
                         } else if immediate, OllamaClient.has(t.model, in: state.installedModels) {
-                            SIcon("checkmark.circle.fill").foregroundStyle(.green)
+                            SIcon("checkmark.circle.fill").foregroundStyle(Theme.accent)
                         }
                     }
                     .padding(10)
-                    .background(RoundedRectangle(cornerRadius: 8).stroke(selected(t) ? Color.accentColor : Color.secondary.opacity(0.25), lineWidth: selected(t) ? 1.5 : 1))
+                    .background(RoundedRectangle(cornerRadius: 5).stroke(selected(t) ? Theme.accent : Color.secondary.opacity(0.25), lineWidth: selected(t) ? 1.5 : 1))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -93,7 +93,7 @@ struct SetupView: View {
 
             GroupBox {
                 HStack(spacing: 10) {
-                    SIcon(state.ollamaRunning ? "checkmark.circle.fill" : "1.circle").foregroundStyle(state.ollamaRunning ? .green : .secondary).font(.title3)
+                    SIcon(state.ollamaRunning ? "checkmark.circle.fill" : "1.circle").foregroundStyle(state.ollamaRunning ? Theme.accent : Color.secondary).font(.title3)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Ollama, the local model runner").fontWeight(.medium)
                         Text(state.ollamaRunning ? "Running on this Mac." : "Free and open source. Choose Install Ollama, or install it yourself and choose Check Again.")
@@ -116,7 +116,7 @@ struct SetupView: View {
                         if let f = fraction { ProgressView(value: f) } else { ProgressView().controlSize(.small) }
                         Text(message).font(.caption).foregroundStyle(.secondary)
                     case .failed(let error):
-                        Text(error).font(.callout).foregroundStyle(.orange)
+                        Text(error).font(.callout).foregroundStyle(Theme.rustText)
                     case .idle:
                         EmptyView()
                     }
@@ -129,7 +129,7 @@ struct SetupView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(spacing: 10) {
                         SIcon(embedReady && chatReady ? "checkmark.circle.fill" : "2.circle")
-                            .foregroundStyle(embedReady && chatReady ? .green : .secondary).font(.title3)
+                            .foregroundStyle(embedReady && chatReady ? Theme.accent : Color.secondary).font(.title3)
                         Text("Models").fontWeight(.medium)
                     }
                     ModelRow(model: OllamaClient.embedChoice)
@@ -148,7 +148,7 @@ struct SetupView: View {
                             HStack { if let p { ProgressView(value: p).progressViewStyle(.sheafBar); Text("\(Int(p * 100))%").font(.caption).monospacedDigit() } else { ProgressView().controlSize(.small); Text("Starting").font(.caption) } }
                         }
                     }
-                    if let e = state.pullError { Text(e).font(.callout).foregroundStyle(.orange) }
+                    if let e = state.pullError { Text(e).font(.callout).foregroundStyle(Theme.rustText) }
                 }
                 .padding(4)
             }

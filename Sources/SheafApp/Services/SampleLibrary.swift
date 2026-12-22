@@ -100,7 +100,7 @@ struct SampleGuide: View {
              action: "Open the Overview names") { $0.section = .overview },
         Step(title: "Collections", text: "Files grouped by what they are about. Drag one collection onto another to merge them, or a file onto a collection to move it. Undo is always one click away.",
              action: "Open Collections") { $0.section = .groups },
-        Step(title: "The map", text: "Every file and how it connects. Click a collection to step inside, a file to see what relates to it. Back or Esc goes up.",
+        Step(title: "The map", text: "Every file and how it connects. Click a book to see what it is tied to, a file to see what relates to it. Back or Esc goes up.",
              action: "Open the Graph") { $0.graphPath = []; $0.section = .graph },
         Step(title: "Make it real", text: "Organise turns collections into folders. Go ahead: move them, then press Undo and watch everything go back.",
              action: "Open Organise") { $0.section = .organise },
@@ -129,7 +129,7 @@ struct SampleGuide: View {
                     ForEach(Array(Self.steps.enumerated()), id: \.offset) { j, st in
                         Button { step = j; st.go(state) } label: {
                             HStack(spacing: 8) {
-                                Circle().fill(j < i ? Color.green : (j == i ? Theme.accent : Color.secondary.opacity(0.3))).frame(width: 7, height: 7)
+                                Circle().fill(j < i ? Theme.sage : (j == i ? Theme.accent : Color.secondary.opacity(0.3))).frame(width: 7, height: 7)
                                 Text(st.title).font(.callout.weight(j == i ? .semibold : .regular))
                                     .foregroundStyle(j == i ? Color.primary : Color.secondary)
                             }
@@ -153,9 +153,9 @@ struct SampleGuide: View {
         }
         .padding(14)
         .frame(width: 290)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.primary.opacity(0.1)))
-        .shadow(color: .black.opacity(0.2), radius: 12, y: 4)
+        .background(RoundedRectangle(cornerRadius: 5).fill(Theme.card))
+        .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Theme.hairline))
+        .shadow(color: .black.opacity(0.14), radius: 12, y: 4)
         .onAppear { if !SampleLibrary.available { step = 0 } }
     }
 }

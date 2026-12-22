@@ -63,10 +63,9 @@ struct HighlightMenu: View {
             Divider()
             Toggle("Hide Others", isOn: $h.hideOthers).disabled(!h.isOn)
         } label: {
-            Label { Text(h.kind.map { "Highlight: \($0)" } ?? "Highlight") } icon: {
-                SheafIcons.solid(h.isOn ? "highlighter" : "line.3.horizontal.decrease.circle", 17)
-            }
+            InkMenuLabel(text: h.kind ?? "Highlight")
         }
+        .plainMenu()
         .help("Light up one kind of file, such as images or PDFs; the rest dim or hide")
     }
 }

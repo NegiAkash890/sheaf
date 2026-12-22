@@ -829,6 +829,9 @@ final class AppState: ObservableObject {
         reload()
     }
 
+    /// Which cloth a collection is bound in, the same on every screen.
+    func cloth(_ id: Int64) -> Int { allClusters.firstIndex { $0.id == id } ?? 0 }
+
     /// The same colour for a group on every screen, whichever folder is selected.
     func groupColor(_ id: Int64) -> Color {
         Palette.color(allClusters.firstIndex { $0.id == id } ?? 0)

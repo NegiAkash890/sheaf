@@ -47,7 +47,7 @@ struct DetailExtras: View {
                     Divider()
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Collection").font(.caption).foregroundStyle(.secondary)
-                        Text(c.label.isEmpty ? "Not named yet" : c.label).font(.headline)
+                        BookName(label: c.label, cloth: state.cloth(c.id), count: c.memberIDs.count) { state.showGroup(c.id) }
                     }
                     if let why = state.membershipReason(file.id) {
                         Text(why).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)

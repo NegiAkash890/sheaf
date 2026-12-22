@@ -65,16 +65,11 @@ struct OrganiseView: View {
     var body: some View {
         VStack(spacing: 0) {
             if let tx = state.lastApplied {
-                Banner(icon: "checkmark.circle.fill", tint: .green, text: "Files were organised. You can put everything back exactly as it was.",
+                Banner(icon: "checkmark.circle.fill", tint: Theme.accent, text: "Files were organised. You can put everything back exactly as it was.",
                        action: "Undo") { state.rollback(tx) }
             }
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(state.organiseRoot.map { "Organise “\($0.name)”" } ?? "Organise").font(.title3).bold()
-                    Text("Nothing moves until you approve.")
-                        .font(.callout).foregroundStyle(.secondary)
-                }
-                Spacer()
+            InkHeader(state.organiseRoot.map { "Organise “\($0.name)”" } ?? "Organise", detail: "Nothing moves until you approve. Every move can be undone.") {
+              HStack(spacing: Gap.inside) {
                 if !layout.clashes.isEmpty {
                     let n = layout.clashes.count, same = layout.clashes.values.filter(\.identical).count
                     Menu {
@@ -86,23 +81,21 @@ struct OrganiseView: View {
                         Button("Select all numbered files") { state.setApproved(layout.clashes.keys.compactMap { layout.byID[$0] }, true) }
                         Button("Leave all numbered files where they are") { state.setApproved(layout.clashes.keys.compactMap { layout.byID[$0] }, false) }
                     } label: {
-                        HStack(spacing: 4) {
-                            Text("\(n) with the same name").font(.system(size: 12, weight: .medium))
-                            SheafIcons.sized("chevron.down", 10)
+                        HStack(spacing: 6) {
+                            Text("\(n) with the same name").font(.lineStrong)
+                            SheafIcons.sized("chevron.down", 12)
                         }
-                        .foregroundStyle(.orange).padding(.horizontal, 10).padding(.vertical, 4)
-                        .background(Capsule().fill(Color.orange.opacity(0.16)))
+                        .foregroundStyle(Theme.markText).padding(.horizontal, Gap.item).frame(height: 34).background(Theme.mark)
                     }
-                    .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                    .plainMenu()
                     .help("Files that would share a name. Click to choose what to do.")
                 }
-                Toggle("Suggest clearer file names", isOn: $state.renameEnabled).toggleStyle(.checkbox)
+                Toggle("Suggest clearer file names", isOn: $state.renameEnabled).toggleStyle(.checkbox).font(.line).foregroundStyle(.white).fixedSize()
                 Button(state.planID == nil ? "Propose a Plan" : "Propose Again") { state.propose() }
-                    .buttonStyle(.sheafSecondary)
+                    .buttonStyle(.sheafInk).fixedSize()
                     .disabled(state.clusters.isEmpty || state.organiseRoot == nil || state.busy)
+              }
             }
-            .padding(14)
-            Divider()
             if proposed.isEmpty {
                 ContentUnavailableView {
                     Label(state.planID == nil ? "No plan yet" : "Nothing to move", systemImage: "folder.badge.gearshape")
@@ -122,9 +115,9 @@ struct OrganiseView: View {
                             SwiftUI.Section {
                                 ForEach(byFolder[folder] ?? []) { op in row(op, folder: folder) }
                             } header: {
-                                header(folder).padding(.horizontal, 24).padding(.top, 16).padding(.bottom, 6)
+                                header(folder).padding(.horizontal, Gap.page).padding(.top, Gap.panel).padding(.bottom, 6)
                                     .frame(maxWidth: .infinity, alignment: .leading)
-                                    .background(Color(nsColor: .windowBackgroundColor))
+                                    .background(Theme.page)
                             }
                         }
                     }
@@ -135,14 +128,17 @@ struct OrganiseView: View {
                 .onKeyPress(.upArrow) { step(-1) }
                 .onChange(of: selectedOp) { _, id in if let id { proxy.scrollTo(id) } }
                 }
-                Divider()
-                HStack {
-                    Spacer()
+                HStack(spacing: Gap.small) {
+                    Button("Select All") { state.setApproved(proposed, true) }.buttonStyle(.sheafSecondary)
+                    Button("Select None") { state.setApproved(proposed, false) }.buttonStyle(.sheafSecondary)
+                    Text("Drag a file onto another folder to send it there.").font(.line).lineLimit(1).padding(.leading, Gap.small)
+                    Spacer(minLength: Gap.small)
                     Button("Discard Plan") { state.discardPlan() }.buttonStyle(.sheafSecondary)
                     Button("Move \(approvedCount) Files") { confirm = true }
                         .buttonStyle(.sheafPrimary).disabled(approvedCount == 0)
                 }
-                .padding(12)
+                .padding(.horizontal, Gap.page).padding(.vertical, Gap.item)
+                .background(Theme.board)
             }
         }
         .navigationTitle("Organise")
@@ -198,20 +194,35 @@ struct OrganiseView: View {
 
     func header(_ folder: String) -> some View {
         let existing = layout.existing[folder] ?? true
-        return HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text(FolderTrail.tidy(rel(folder))).font(.system(size: 15, weight: .semibold))
-            Button { newName = (folder as NSString).lastPathComponent; renaming = folder } label: { SIcon("pencil") }
-                .buttonStyle(.plain).foregroundStyle(.secondary).help("Rename this folder").accessibilityLabel("Rename folder")
-            Text("\(existing ? "existing folder" : "new folder") · \(byFolder[folder]?.count ?? 0) files").font(.caption).foregroundStyle(.secondary)
-            Spacer()
+        return HStack(spacing: Gap.small) {
+            HStack(spacing: Gap.small) {
+                Text(FolderTrail.tidy(rel(folder))).font(.lineStrong).lineLimit(1)
+                Button { newName = (folder as NSString).lastPathComponent; renaming = folder } label: { SheafIcons.sized("pencil", 14) }
+                    .buttonStyle(.plain).help("Rename this folder").accessibilityLabel("Rename folder")
+            }
+            .foregroundStyle(Theme.deep).padding(.horizontal, Gap.item).frame(height: 30).background(Theme.cream)
+            let n = byFolder[folder]?.count ?? 0
+            Text("\(existing ? "Existing folder" : "New folder"), \(n) \(n == 1 ? "file" : "files")").font(.line).lineLimit(1)
+                .foregroundStyle(Theme.deep).padding(.horizontal, Gap.item).frame(height: 30).background(Theme.cream)
+            Spacer(minLength: Gap.small)
             let ops = byFolder[folder] ?? []
             let all = !ops.isEmpty && ops.allSatisfy { $0.approved }
-            Button(all ? "Deselect group" : "Approve group") { state.setApproved(ops, !all) }
-                .buttonStyle(.link).font(.caption).help("Approve or deselect every file in this folder")
+            Button { state.setApproved(ops, !all) } label: {
+                Text(all ? "Leave these" : "Move these").font(.lineStrong).foregroundStyle(Theme.deep).padding(.horizontal, Gap.item).frame(height: 30).background(Theme.cream)
+            }
+            .buttonStyle(.plain).help("Approve or deselect every file in this folder")
         }
-        .padding(.vertical, 2)
-        .background(dropTarget == folder ? Theme.accent.opacity(0.25) : .clear, in: RoundedRectangle(cornerRadius: 5))
+        .padding(.horizontal, 10).frame(height: 46)
+        .background { ClothFill(index: cloth(of: folder)) }
+        .overlay { if dropTarget == folder { Rectangle().strokeBorder(Theme.mark, lineWidth: 3) } }
         .dropDestination(for: String.self) { items, _ in drop(items, on: folder) } isTargeted: { dropTarget = $0 ? folder : (dropTarget == folder ? nil : dropTarget) }
+    }
+
+    /// A folder takes the cloth of the collection most of its files come from.
+    func cloth(of folder: String) -> Int {
+        let ids = Set((byFolder[folder] ?? []).map(\.fileID))
+        let best = state.clusters.max { a, b in a.memberIDs.filter(ids.contains).count < b.memberIDs.filter(ids.contains).count }
+        return best.map { state.cloth($0.id) } ?? 0
     }
 
     /// Two lines per file: its new name, then why it is going there and where it is now. Everything else is in the detail panel.
@@ -284,9 +295,10 @@ struct OrganiseView: View {
 
     func row(_ op: PlanOp, folder: String) -> some View {
         let oldName = (op.src as NSString).lastPathComponent, newName = (op.dst as NSString).lastPathComponent
-        return HStack(spacing: 14) {
+        return HStack(spacing: Gap.item) {
             Toggle("", isOn: Binding(get: { op.approved }, set: { state.setApproved(op, $0) })).labelsHidden()
-            VStack(alignment: .leading, spacing: 3) {
+            FileIcon(path: op.src, size: 28)
+            VStack(alignment: .leading, spacing: 2) {
                 Text(newName).font(.system(size: 14, weight: .semibold)).strikethrough(!op.approved)
                     .foregroundStyle(op.approved ? .primary : .secondary).lineLimit(1).truncationMode(.middle)
                 Text((selectedOp == op.id && oldName != newName ? "was \(oldName)  ·  " : "") + "from " + fromFolder(op))
@@ -307,12 +319,12 @@ struct OrganiseView: View {
             if let c = layout.clashes[op.id] {
                 Button { clashInfo = op.id } label: {
                     HStack(spacing: 4) {
-                        Text(c.identical ? "Exact copy" : "Same name").font(.system(size: 12, weight: .medium))
+                        Text(c.identical ? "Exact copy" : "Same name").font(.noteStrong)
                         SIcon("chevron.down").font(.system(size: 10, weight: .semibold))
                     }
-                    .foregroundStyle(.orange).padding(.horizontal, 10).padding(.vertical, 4)
-                    .background(Capsule().fill(Color.orange.opacity(0.16)))
-                    .contentShape(Capsule())
+                    .foregroundStyle(Theme.markText).padding(.horizontal, 10).padding(.vertical, 5)
+                    .background(Theme.mark)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .onHover { if $0 { NSCursor.pointingHand.push() } else { NSCursor.pop() } }
@@ -321,8 +333,10 @@ struct OrganiseView: View {
                 }
             }
         }
-        .padding(.vertical, 7).padding(.horizontal, 24)
-        .background(selectedOp == op.id ? Theme.accent.opacity(0.14) : .clear)
+        .padding(.vertical, 7).padding(.horizontal, Gap.small)
+        .background(selectedOp == op.id ? Theme.sage.opacity(0.6) : .clear)
+        .overlay(alignment: .bottom) { Rule() }
+        .padding(.horizontal, Gap.page - Gap.small)
         .contentShape(Rectangle())
         .onTapGesture(count: 2) { select(op); state.togglePreview() }
         .onTapGesture { select(op) }

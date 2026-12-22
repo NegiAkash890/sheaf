@@ -6,31 +6,10 @@ struct SearchView: View {
     @EnvironmentObject var state: AppState
 
     var body: some View {
-        HSplitView {
+        VStack(spacing: 0) {
+          band
+          HSplitView {
             VStack(spacing: 0) {
-                HStack(spacing: 8) {
-                    Text(state.scope ?? (state.searched && !state.hitsQuery.isEmpty ? "Results for “\(state.hitsQuery)”" : "Search")).font(.title3.weight(.semibold)).lineLimit(1).truncationMode(.middle)
-                    if state.searching { ProgressView().controlSize(.small) }
-                    Spacer()
-                }
-                .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 10)
-                if !state.things.isEmpty {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("Collections and names").font(.caption).foregroundStyle(.secondary)
-                        FlowLayout(spacing: 6) {
-                            ForEach(state.things) { t in
-                                TagButton(text: t.name, icon: t.kind == .group ? "square.stack.3d.up" : nameIcon(t.detail), count: t.fileCount,
-                                          tint: t.kind == .group ? state.groupColor(t.refID) : Theme.accent,
-                                          selected: state.activeThing == t.id,
-                                          help: t.kind == .group ? "Show the files in this collection" : "Show every file that mentions \(t.name)") {
-                                    state.show(t)
-                                }
-                            }
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 12).padding(.bottom, 10)
-                }
                 let understood = QueryFilters.parse(state.hitsQuery).filters
                 if !understood.isEmpty && state.scope == nil {
                     // What Sheaf took as a filter rather than as words to find; ✕ takes it back out.
@@ -47,11 +26,11 @@ struct SearchView: View {
                                 .buttonStyle(.plain).help("Remove this filter")
                             }
                             .padding(.horizontal, 8).padding(.vertical, 3)
-                            .background(Theme.accent.opacity(0.14), in: Capsule())
+                            .background(Theme.sage)
                         }
                         Spacer()
                     }
-                    .padding(.horizontal, 12).padding(.bottom, 8)
+                    .padding(.horizontal, Gap.page).padding(.top, Gap.item)
                 }
                 // The title already says what is shown ("Files that mention NGO"); this only offers the way back.
                 if state.scope != nil, !state.query.trimmingCharacters(in: .whitespaces).isEmpty {
@@ -60,15 +39,14 @@ struct SearchView: View {
                             .buttonStyle(.sheafSecondary).controlSize(.small)
                         Spacer()
                     }
-                    .padding(.horizontal, 12).padding(.bottom, 8)
+                    .padding(.horizontal, Gap.page).padding(.top, Gap.item)
                 }
-                Divider()
                 if state.hits.first?.wordsOnly == true {
                     Label(state.settingUp ? "Matching exact words for now. Search by meaning starts when the AI finishes downloading."
                           : "Matching exact words only. Set up the local AI in Settings to also search by meaning.", systemImage: "textformat.abc")
                         .font(.caption).foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 12).padding(.vertical, 6)
+                        .padding(.horizontal, Gap.page).padding(.top, Gap.item)
                 }
                 if state.visibleHits.isEmpty {
                     ContentUnavailableView {
@@ -87,24 +65,26 @@ struct SearchView: View {
                 } else {
                     List(selection: $state.selectedFileID) {
                       ForEach(state.visibleHits) { h in
-                        VStack(alignment: .leading, spacing: 4) {
-                            HStack(spacing: 6) {
-                                FileIcon(path: h.file.path, size: 16)
-                                Text(h.file.name).font(.headline).lineLimit(1)
-                                if let t = h.file.docType { Text(t).font(.caption).foregroundStyle(.secondary) }
-                                Spacer()
-                                if let p = h.page {
-                                    Button { state.openHit(h) } label: { Label("Page \(p)", systemImage: "doc.text.magnifyingglass") }
-                                        .buttonStyle(.sheafLink).font(.caption)
-                                        .help(h.file.ext.lowercased() == "pdf" ? "Open at page \(p) with the words highlighted" : "Open")
+                        HStack(alignment: .top, spacing: Gap.inside) {
+                            FileIcon(path: h.file.path, size: 40)
+                            VStack(alignment: .leading, spacing: 3) {
+                                HStack(spacing: Gap.small) {
+                                    Text(h.file.name).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(1).truncationMode(.middle)
+                                    Spacer(minLength: Gap.small)
+                                    if let p = h.page {
+                                        Button("Page \(p)") { state.openHit(h) }.buttonStyle(.sheafLink).font(.noteStrong)
+                                            .help(h.file.ext.lowercased() == "pdf" ? "Open at page \(p) with the words highlighted" : "Open")
+                                    }
                                 }
+                                Text(marked(h.passage.replacingOccurrences(of: "\n", with: " "), words: words)).font(.line).lineLimit(2)
+                                Text(h.why + " · in " + ((h.file.path as NSString).deletingLastPathComponent as NSString).lastPathComponent)
+                                    .font(.note).foregroundStyle(.secondary).lineLimit(1)
                             }
-                            Text(h.passage.replacingOccurrences(of: "\n", with: " ")).font(.callout).lineLimit(2).foregroundStyle(.secondary)
-                            Text(h.why + " · in " + ((h.file.path as NSString).deletingLastPathComponent as NSString).lastPathComponent)
-                                .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                         }
-                        .padding(.vertical, 4)
+                        .padding(.vertical, 10)
                         .contentShape(Rectangle()).previewOnHover(h.file.id)
+                        .listRowInsets(EdgeInsets(top: 0, leading: Gap.inside, bottom: 0, trailing: Gap.inside))
+                        .listRowSeparatorTint(Theme.hairline)
                         .tag(h.file.id)
                       }
                       if state.hiddenHitCount > 0 {
@@ -121,6 +101,7 @@ struct SearchView: View {
                         .buttonStyle(.sheafLink).padding(.vertical, 6)
                       }
                     }
+                    .listStyle(.plain).scrollContentBackground(.hidden).padding(.horizontal, Gap.item)
                     .contextMenu(forSelectionType: Int64.self) { ids in
                         FileMenu(ids: Array(ids))
                     } primaryAction: { ids in
@@ -135,7 +116,35 @@ struct SearchView: View {
             if state.showInspector, let f = state.selectedFile {
                 FileDetailView(file: f).frame(minWidth: 280, idealWidth: 340, maxWidth: 680)   // drag the divider to widen
             }
+          }
         }
         .navigationTitle("Search")
+    }
+
+    /// The words that were searched for, to mark in what was found. Short joining words are left alone.
+    var words: [String] {
+        guard state.scope == nil else { return [] }
+        let small: Set<String> = ["the", "and", "for", "with", "from", "that", "this", "does", "when", "what", "where", "who", "are", "was", "how", "did", "has", "have", "about"]
+        return state.hitsQuery.components(separatedBy: CharacterSet.alphanumerics.inverted).filter { $0.count > 2 && !small.contains($0.lowercased()) }
+    }
+
+    /// What was searched for, and the collections and names that match it.
+    var band: some View {
+        InkHeader(state.scope ?? (state.searched && !state.hitsQuery.isEmpty ? "“\(state.hitsQuery)”" : "Search"),
+                  detail: state.searched && state.things.isEmpty && !state.hits.isEmpty ? "\(state.hits.count) \(state.hits.count == 1 ? "file" : "files")" : "",
+                  below: {
+            if !state.things.isEmpty {
+                FlowLayout(spacing: Gap.inside) {
+                    ForEach(state.things) { t in
+                        if t.kind == .group {
+                            BookName(label: t.name, cloth: state.cloth(t.refID), count: t.fileCount, onInk: true) { state.show(t) }
+                        } else {
+                            SealName(name: t.name, type: t.detail, count: t.fileCount, onInk: true, size: 24) { state.show(t) }
+                        }
+                    }
+                }
+                .padding(.top, Gap.small)
+            }
+        }, actions: { if state.searching { ProgressView().controlSize(.small) } })
     }
 }

@@ -11,7 +11,9 @@ struct PeopleView: View {
     var kind: String { get { state.peopleKind } nonmutating set { state.peopleKind = newValue } }
     @State private var filter = ""
     @State private var chosen: Int64?
-    @AppStorage("viewMode.people") private var mode: ViewMode = .list
+    /// The line that mentions the chosen name, for each file where it is written out.
+    @State private var lines: [Int64: MentionLine] = [:]
+    @State private var openGroups: Set<Int64> = []
 
     static let kinds: [(id: String, label: String, icon: String)] = [
         ("person", "People", "person.2"), ("organisation", "Organisations", "building.2"), ("place", "Places", "mappin.and.ellipse")]
@@ -27,128 +29,168 @@ struct PeopleView: View {
     }
 
     var body: some View {
-        HSplitView {
-            VStack(spacing: 0) {
-                Picker("", selection: Binding(get: { kind }, set: { kind = $0 })) {
-                    ForEach(Self.kinds, id: \.id) { Label($0.label, systemImage: $0.icon).tag($0.id) }
-                }
-                .pickerStyle(.segmented).labelsHidden().padding(10)
-                TextField("Filter names", text: $filter).textFieldStyle(.roundedBorder).padding(.horizontal, 10).padding(.bottom, 8)
-                Divider()
+        HStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("People").font(.bigTitle).tracking(-0.3).foregroundStyle(Theme.ink).padding(.bottom, Gap.item).accessibilityAddTraits(.isHeader)
+                SheafTabs(options: Self.kinds.map { (value: $0.id, title: $0.label) }, selection: Binding(get: { kind }, set: { kind = $0 }))
+                SheafField(prompt: "Filter names", text: $filter).padding(.vertical, Gap.item)
                 if !loaded {
                     ProgressView().controlSize(.small).frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if entries.isEmpty {
                     ContentUnavailableView(names.files.isEmpty ? "No names yet" : "No matches", systemImage: "person.crop.circle.badge.questionmark",
                                            description: Text(names.files.isEmpty ? "Names appear once Sheaf has read your files." : "Try another spelling."))
                 } else {
-                    if mode == .grid {
+                    ScrollViewReader { proxy in
                         ScrollView {
-                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 104, maximum: 150), spacing: 10)], spacing: 10) {
-                                ForEach(entries, id: \.id) { e in nameTile(e) }
-                            }.padding(10)
+                            LazyVStack(spacing: 2) { ForEach(entries, id: \.id) { e in nameRow(e).id(e.id) } }.padding(.bottom, Gap.inside)
                         }
-                    } else {
-                    List(entries, id: \.id, selection: $chosen) { e in
-                        HStack { Text(e.name).lineLimit(1); Spacer(); Text("\(e.count)").foregroundStyle(.secondary).monospacedDigit() }
-                            .tag(e.id)
-                    }
+                        .focusable().focusEffectDisabled()
+                        .onKeyPress(.downArrow) { step(1, proxy) }
+                        .onKeyPress(.upArrow) { step(-1, proxy) }
                     }
                 }
             }
-            .frame(minWidth: 230, idealWidth: mode == .grid ? 330 : 270, maxWidth: 420, maxHeight: .infinity, alignment: .top)
-            detail.frame(minWidth: 380, maxWidth: .infinity, maxHeight: .infinity)
+            .padding(.horizontal, Gap.inside).padding(.top, Gap.panel)
+            .frame(width: 304).frame(maxHeight: .infinity, alignment: .top)
+            Rectangle().fill(Theme.hairline).frame(width: 1)
+            detail.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .navigationTitle("People")
-        .toolbar { ToolbarItem(placement: .automatic) { ViewModePicker(mode: $mode) } }
         .task(id: "\(state.files.count)-\(state.graphRevision)") {
             names = await state.confidentNames()
             loaded = true
             if chosen == nil || names.names[chosen ?? -1] == nil { chosen = entries.first?.id }
         }
-        .onChange(of: kind) { _, _ in chosen = entries.first?.id }
+        .task(id: "\(chosen ?? 0)-\(loaded)-\(state.graphRevision)") {
+            lines = [:]; openGroups = []
+            guard let id = chosen, let name = names.names[id], let files = names.files[id] else { return }
+            let store = state.store
+            let found = await Task.detached(priority: .userInitiated) { store.mentionLines(of: name, in: files) }.value
+            if !Task.isCancelled { lines = found }
+        }
+        .onChange(of: kind) { _, k in if names.types[chosen ?? -1] != k { chosen = entries.first?.id } }
         .onAppear {
             if !loaded, let c = state.cachedConfidentNames() { names = c; loaded = true }
             if chosen == nil { chosen = entries.first?.id }
         }
     }
 
+    func step(_ d: Int, _ proxy: ScrollViewProxy) -> KeyPress.Result {
+        let all = entries
+        guard !all.isEmpty else { return .ignored }
+        let i = all.firstIndex { $0.id == chosen } ?? (d > 0 ? -1 : all.count)
+        let next = all[min(max(i + d, 0), all.count - 1)].id
+        chosen = next; proxy.scrollTo(next)
+        return .handled
+    }
+
+    func nameRow(_ e: (id: Int64, name: String, count: Int)) -> some View {
+        let on = chosen == e.id
+        return Button { chosen = e.id } label: {
+            HStack(spacing: 10) {
+                Seal(name: e.name, type: names.types[e.id] ?? kind, size: 26)
+                Text(e.name).font(.system(size: 14, weight: on ? .semibold : .medium)).lineLimit(1)
+                Spacer(minLength: Gap.small)
+                Text("\(e.count)").font(.line).monospacedDigit().opacity(on ? 1 : 0.65)
+            }
+            .foregroundStyle(on ? Color.white : Theme.ink)
+            .padding(.horizontal, 10).frame(height: 38)
+            .background(RoundedRectangle(cornerRadius: 5).fill(on ? Theme.deep : .clear))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).focusEffectDisabled()
+        .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+    }
+
+    struct Part: Identifiable { let id: Int64; let group: Cluster?; let files: [FileRecord] }
+
+    /// The files that mention the name, under the collection each one is in; files in none come last.
+    func byCollection(_ files: [FileRecord]) -> [Part] {
+        var home: [Int64: Int64] = [:]
+        for c in state.clusters { for f in c.memberIDs where home[f] == nil { home[f] = c.id } }
+        let g = Dictionary(grouping: files) { home[$0.id] ?? 0 }
+        var out: [Part] = []
+        for c in state.clusters { if let list = g[c.id] { out.append(Part(id: c.id, group: c, files: list)) } }
+        out.sort { $0.files.count > $1.files.count }
+        if let rest = g[0] { out.append(Part(id: 0, group: nil, files: rest)) }
+        return out
+    }
+
     @ViewBuilder var detail: some View {
         if let id = chosen, let name = names.names[id], let ids = names.files[id] {
             let files = ids.compactMap { state.allFiles[$0] }.sorted { max($0.ctime, $0.mtime) > max($1.ctime, $1.mtime) }
             let together = alongside(id, files: Set(ids))
-            let groups = collections(of: Set(ids))
-            VStack(alignment: .leading, spacing: 0) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(name).font(.title.weight(.semibold)).textSelection(.enabled)
-                    Text("\(files.count) file\(files.count == 1 ? "" : "s") mention this \(["person": "person", "organisation": "organisation", "place": "place"][names.types[id] ?? ""] ?? "name")")
-                        .foregroundStyle(.secondary)
-                    if !groups.isEmpty {
-                        FlowRow(items: groups.prefix(6).map { ($0.label, "\($0.count)") }) { label in
-                            if let g = groups.first(where: { $0.label == label }) { state.showGroup(g.id) }
-                        }
-                    }
-                    if !together.isEmpty {
-                        HStack(spacing: 6) {
-                            Text("Often with").font(.caption).foregroundStyle(.secondary)
-                            ForEach(together.prefix(6), id: \.id) { t in
-                                Button(t.name) { kind = names.types[t.id] ?? kind; chosen = t.id }.buttonStyle(.sheafLink).font(.callout)
+            let type = names.types[id] ?? kind
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: Gap.page) {
+                    HStack(spacing: Gap.inside) {
+                        Seal(name: name, type: type, size: 76)
+                        VStack(alignment: .leading, spacing: Gap.hair) {
+                            Text(name).font(.pageTitle).tracking(-0.8).foregroundStyle(Theme.ink).textSelection(.enabled).lineLimit(2).minimumScaleFactor(0.7)
+                                .accessibilityAddTraits(.isHeader)
+                            HStack(spacing: 6) {
+                                Text("In \(files.count) \(files.count == 1 ? "file" : "files")" + (together.isEmpty ? "" : ", often with")).foregroundStyle(.secondary)
+                                ForEach(together.prefix(3), id: \.id) { t in
+                                    Button(t.name) { kind = names.types[t.id] ?? kind; chosen = t.id }.buttonStyle(.sheafLink).fontWeight(.semibold)
+                                }
                             }
+                            .font(.line).lineLimit(1)
                         }
                     }
+                    ForEach(byCollection(files)) { part in section(part.group, part.files) }
                 }
-                .padding(16)
-                Divider()
-                if mode == .grid {
-                    ScrollView {
-                        LazyVGrid(columns: gridColumns, spacing: 12) {
-                            ForEach(files) { f in
-                                FileCard(file: f, detail: [f.docType, f.source.map { "from \($0)" }].compactMap { $0 }.joined(separator: " · "))
-                            }
-                        }.padding(14)
-                    }
-                } else {
-                List(files, selection: $state.selectedFileID) { f in
-                    HStack(spacing: 10) {
-                        FileIcon(path: f.path, size: 26)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(f.name).lineLimit(1).truncationMode(.middle)
-                            Text([f.docType, f.source.map { "from \($0)" }].compactMap { $0 }.joined(separator: " · "))
-                                .font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                        }
-                        Spacer()
-                        Text(Date(timeIntervalSince1970: max(f.ctime, f.mtime)), format: .dateTime.day().month(.abbreviated).year())
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                    .tag(f.id)
-                }
-                }
+                .padding(Gap.page)
+                .frame(maxWidth: 1100, alignment: .topLeading)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
             }
+            .id(id)
         } else if !loaded {
             Color.clear
         } else {
             ContentUnavailableView("Pick a name", systemImage: "person.crop.rectangle.stack",
                                    description: Text("See every file that mentions them, across all your folders."))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
-    /// A name as a folder-style tile: a folder with the kind's icon on it, the name, and how many files mention it.
-    func nameTile(_ e: (id: Int64, name: String, count: Int)) -> some View {
-        let icon = Self.kinds.first { $0.id == kind }?.icon ?? "person"
-        let selected = chosen == e.id
-        return Button { chosen = e.id } label: {
-            VStack(spacing: 6) {
-                ZStack {
-                    Image(systemName: "folder.fill").resizable().scaledToFit().frame(width: 54, height: 46)
-                        .foregroundStyle(Theme.accent.opacity(selected ? 0.95 : 0.65))
-                    SIcon(icon).font(.system(size: 15, weight: .semibold)).foregroundStyle(.white).offset(y: 3)
-                }
-                Text(e.name).font(.callout).lineLimit(2).multilineTextAlignment(.center).truncationMode(.tail)
-                Text("\(e.count) file\(e.count == 1 ? "" : "s")").font(.caption).foregroundStyle(.secondary)
+    /// One collection as a book, with its files and the words that mention the name beside it.
+    func section(_ c: Cluster?, _ files: [FileRecord]) -> some View {
+        let key = c?.id ?? 0
+        let shown = openGroups.contains(key) ? files : Array(files.prefix(6))
+        return HStack(alignment: .top, spacing: Gap.panel) {
+            if let c {
+                ShelfBook(cluster: c, cloth: state.cloth(c.id), width: 92) { state.showGroup(c.id) }
+            } else {
+                LooseSheets(count: files.count, width: 92)
             }
-            .frame(maxWidth: .infinity).padding(.vertical, 10).padding(.horizontal, 6)
-            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.primary.opacity(selected ? 0.12 : 0.05)))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(selected ? Theme.accent : .clear, lineWidth: 2))
-        }.buttonStyle(.plain)
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(shown) { f in mention(f); Rule() }
+                if files.count > shown.count {
+                    Button("Show \(files.count - shown.count) more") { openGroups.insert(key) }.buttonStyle(.sheafLink).font(.lineStrong).padding(.top, Gap.item)
+                }
+            }
+        }
+    }
+
+    func mention(_ f: FileRecord) -> some View {
+        HStack(spacing: Gap.item) {
+            FileIcon(path: f.path, size: 26)
+            Text(f.name).font(.lineStrong).lineLimit(1).truncationMode(.middle).frame(width: 210, alignment: .leading)
+            Group {
+                if let m = lines[f.id] { Text(marked(m)) }
+                else { Text([f.docType, f.source.map { "from \($0)" }].compactMap { $0 }.joined(separator: " · ")) }
+            }
+            .font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(2)
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, 7).padding(.horizontal, Gap.small).frame(minHeight: 42)
+        .background(state.selectedFileID == f.id ? Theme.sage.opacity(0.6) : .clear)
+        .contentShape(Rectangle())
+        .onTapGesture(count: 2) { state.openFile(f.id) }
+        .onTapGesture { state.selectedFileID = f.id }
+        .previewOnHover(f.id)
+        .contextMenu { FileMenu(ids: [f.id]) }
+        .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton)
     }
 
     /// Other names found in the same files, most shared first.
@@ -159,31 +201,5 @@ struct PeopleView: View {
             if n >= 2 { score[other] = n }
         }
         return score.sorted { $0.value > $1.value }.prefix(8).compactMap { kv in names.names[kv.key].map { (id: kv.key, name: $0) } }
-    }
-
-    /// Collections that hold these files, with how many.
-    func collections(of ids: Set<Int64>) -> [(id: Int64, label: String, count: Int)] {
-        state.clusters.compactMap { c in
-            let n = c.memberIDs.reduce(0) { $0 + (ids.contains($1) ? 1 : 0) }
-            return n > 0 ? (c.id, c.label, n) : nil
-        }.sorted { $0.count > $1.count }
-    }
-}
-
-/// A wrapping row of small tappable labels with a count.
-struct FlowRow: View {
-    let items: [(String, String)]
-    let tap: (String) -> Void
-    var body: some View {
-        HStack(spacing: 6) {
-            ForEach(items, id: \.0) { item in
-                Button { tap(item.0) } label: {
-                    HStack(spacing: 4) { Text(item.0).lineLimit(1); Text(item.1).foregroundStyle(.secondary) }
-                        .font(.caption).padding(.horizontal, 8).padding(.vertical, 3)
-                        .background(Capsule().fill(Color.primary.opacity(0.07)))
-                }.buttonStyle(.plain)
-            }
-            Spacer(minLength: 0)
-        }
     }
 }

@@ -90,31 +90,24 @@ struct WishlistCard: View {
     @EnvironmentObject var state: AppState
     var body: some View {
         if !state.wishResults.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("You asked Sheaf to find").font(.headline).foregroundStyle(Theme.ink)
+            VStack(alignment: .leading, spacing: 0) {
+                BlockTitle(title: "You asked Sheaf to find").padding(.bottom, Gap.small)
                 ForEach(state.wishResults) { w in
+                    Rule()
                     Button { state.openWish(w) } label: {
-                        HStack(spacing: 8) {
-                            SIcon(w.fileName == nil ? "questionmark.circle" : "checkmark.circle.fill")
-                                .foregroundStyle(w.fileName == nil ? Color.secondary : Color.green)
-                            Text(w.query).fontWeight(.medium)
-                            SIcon("arrow.right").font(.caption).foregroundStyle(.tertiary)
-                            Text(w.fileName ?? "No clear match yet").foregroundStyle(w.fileName == nil ? .secondary : .primary)
-                                .lineLimit(1).truncationMode(.middle)
+                        HStack(spacing: Gap.item) {
+                            if let n = w.fileName { PageIcon(ext: (n as NSString).pathExtension, size: 24) } else { SheafIcons.sized("questionmark.circle", 19).foregroundStyle(.secondary).frame(width: 24) }
+                            Text(w.query).font(.lineStrong).foregroundStyle(Theme.ink)
+                            Text(w.fileName ?? "No clear match yet").foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                             Spacer(minLength: 0)
-                            if w.count > 1 { Text("+\(w.count - 1) more").font(.caption).foregroundStyle(.secondary) }
+                            if w.count > 1 { Text("+\(w.count - 1) more").font(.note).foregroundStyle(.secondary) }
                         }
-                        .font(.callout)
-                        .padding(.horizontal, 10).padding(.vertical, 6)
-                        .background(RoundedRectangle(cornerRadius: 8).fill(Color.primary.opacity(0.04)))
-                        .contentShape(Rectangle())
+                        .font(.line).frame(height: 40).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }
             }
-            .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .sheafCard()
         }
     }
 }
@@ -126,14 +119,13 @@ struct WishesStep: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 6) {
-                Text("What do you look for most?").font(.title2.weight(.semibold))
+                Text("What do you look for most?").font(.bigTitle).tracking(-0.3).foregroundStyle(Theme.ink)
                 Text("Add up to three. Sheaf tells you when it finds them.")
                     .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             VStack(spacing: 8) {
                 ForEach(0..<3, id: \.self) { i in
-                    TextField(i == 0 ? "For example: passport" : "Another one (optional)", text: $draft[i])
-                        .textFieldStyle(.roundedBorder)
+                    SheafField(prompt: i == 0 ? "For example: passport" : "Another one (optional)", text: $draft[i])
                 }
             }
             Text("Or tap one").font(.caption).foregroundStyle(.secondary)
@@ -143,7 +135,7 @@ struct WishesStep: View {
                     Button { if !used, let i = draft.firstIndex(where: { $0.trimmingCharacters(in: .whitespaces).isEmpty }) { draft[i] = idea } } label: {
                         Text(idea).font(.callout)
                             .padding(.horizontal, 10).padding(.vertical, 4)
-                            .background(Capsule().fill(used ? Theme.accent.opacity(0.18) : Color.primary.opacity(0.06)))
+                            .background(RoundedRectangle(cornerRadius: 5).fill(used ? Theme.sage : Theme.card)).overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Theme.hairline))
                     }
                     .buttonStyle(.plain)
                 }
@@ -199,7 +191,7 @@ struct ShortcutRecorder: View {
                 if state.quickShortcutLabel != "⌃⌥Space" && !recording { Button("Reset") { state.resetQuickShortcut() }.buttonStyle(.sheafLink) }
             }
             if let m = message ?? (state.shortcutTaken ? "Another app already uses \(state.quickShortcutLabel), so it does not work. Choose a different one." : nil) {
-                Text(m).font(.caption).foregroundStyle(.orange)
+                Text(m).font(.caption).foregroundStyle(Theme.rustText)
             }
         }
         .onDisappear { stop() }

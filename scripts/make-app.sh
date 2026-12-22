@@ -29,6 +29,8 @@ fi
 ICONSET="$(mktemp -d)/Sheaf.iconset"
 swift scripts/make-icon.swift "$ICONSET" && iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/Sheaf.icns"
 cp LICENSE THIRD_PARTY_NOTICES.md "$APP/Contents/Resources/" 2>/dev/null || true
+# The cloth, paper and wheat the screens are drawn with.
+cp -R Resources/Look "$APP/Contents/Resources/Look"
 # The sample library (invented files, already read) for "Explore Sheaf with Sample Files".
 if [ -f Resources/Sample/sample.sqlite ]; then
   mkdir -p "$APP/Contents/Resources/Sample"

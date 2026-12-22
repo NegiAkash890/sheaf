@@ -24,18 +24,38 @@ enum Theme {
     }
     /// Warm off-white page, sage sidebar, white cards: the Quiet Botanical look of the website.
     static let page = adaptive((0.980, 0.969, 0.941), (0.110, 0.122, 0.118))
-    static let sidebar = adaptive((0.914, 0.941, 0.906), (0.133, 0.157, 0.145))
+    static let sidebar = adaptive((0.882, 0.918, 0.875), (0.133, 0.157, 0.145))
     static let card = adaptive((1, 1, 1), (0.153, 0.173, 0.165))
+    /// The table the books of the Graph lie on.
+    static let board = adaptive((0.812, 0.878, 0.827), (0.137, 0.184, 0.165))
     /// Selected sidebar row and other soft green fills.
     static let sage = adaptive((0.812, 0.878, 0.827), (0.20, 0.30, 0.26))
     /// Deep green for titles and selected text.
     static let ink = adaptive((0.055, 0.231, 0.188), (0.78, 0.90, 0.84))
 
+    /// The dark green of the band at the top of every screen, and of whatever is chosen. The same in light and dark.
+    static let deep = Color(red: 0.055, green: 0.231, blue: 0.188)
+    /// A line of text on the dark green.
+    static let onInk = Color(red: 0.780, green: 0.855, blue: 0.812)
+    /// Book labels, and the filled button on the dark green.
+    static let cream = Color(red: 0.984, green: 0.969, blue: 0.925)
+    static let labelNote = Color(red: 0.306, green: 0.361, blue: 0.333)
+    static let hairline = adaptive((0.863, 0.847, 0.792), (0.24, 0.27, 0.255))
+    /// Yellow means a question for you, or the words that were found. Nothing else is yellow.
+    static let mark = Color(red: 0.965, green: 0.890, blue: 0.651)
+    static let markText = Color(red: 0.122, green: 0.169, blue: 0.149)
+    /// Rust means the date has passed.
+    static let rust = Color(red: 0.639, green: 0.231, blue: 0.122)
+    static let rustText = adaptive((0.639, 0.231, 0.122), (0.90, 0.53, 0.42))
+    static let leafGreen = Color(red: 0.161, green: 0.431, blue: 0.341)
+    static let twine = Color(red: 0.851, green: 0.796, blue: 0.639)
+    static let twineEdge = Color(red: 0.549, green: 0.498, blue: 0.369)
+
     /// The menu bar icon: the app icon's three circles in full colour.
     static var menuBarIcon: NSImage { MenuBarMark.image }
 }
 
-/// The real Finder icon for a file.
+/// A file: photos show themselves, apps keep their own icon, everything else is a sheet with its kind on it.
 struct FileIcon: View {
     let path: String
     var size: CGFloat = 18
@@ -48,9 +68,11 @@ struct FileIcon: View {
             if isPhoto, let thumb = loaded ?? GraphThumbnails.shared.cached(path) {
                 Image(nsImage: thumb).resizable().interpolation(.high).aspectRatio(contentMode: .fill)
                     .frame(width: size, height: size)
-                    .clipShape(RoundedRectangle(cornerRadius: max(2, size * 0.18)))
-            } else {
+                    .clipShape(RoundedRectangle(cornerRadius: max(1, size * 0.04)))
+            } else if IconCache.keepsOwnIcon(path) {
                 Image(nsImage: IconCache.icon(path)).resizable().interpolation(.high).frame(width: size, height: size)
+            } else {
+                PageIcon(ext: (path as NSString).pathExtension, size: size)
             }
         }
         .task(id: path) {
@@ -64,6 +86,8 @@ struct FileIcon: View {
 enum IconCache {
     private static let cache = NSCache<NSString, NSImage>()
     private static let own: Set<String> = ["app", "bundle", "framework", "pkg", "prefpane", "appex", "xpc", "plugin", "saver", "workflow"]
+    /// Apps, disk images and the like are known by their own icons.
+    static func keepsOwnIcon(_ path: String) -> Bool { own.contains((path as NSString).pathExtension.lowercased()) }
     static func icon(_ path: String) -> NSImage {
         let ext = (path as NSString).pathExtension.lowercased()
         // Folders, apps and files with no extension can carry their own icon; the rest share their type's.
@@ -91,27 +115,21 @@ struct PreviewOnHover: ViewModifier {
 }
 extension View { func previewOnHover(_ id: Int64) -> some View { modifier(PreviewOnHover(id: id)) } }
 
-/// A group's colour dot and name, as plain text.
+/// A collection's small book and name, as plain text.
 struct GroupPill: View {
     let label: String
     let color: Color
     var body: some View {
         HStack(spacing: 6) {
-            Circle().fill(color).frame(width: 8, height: 8)
+            SmallBook(color: color, size: 16)
             Text(label.isEmpty ? "Naming" : label).lineLimit(1).foregroundStyle(label.isEmpty ? .secondary : .primary)
         }
     }
 }
 
 enum Palette {
-    /// A distinct, even-toned colour for every group, however many there are.
-    /// Hues picked by eye so neighbours never look alike: red, sky, amber, violet, green, magenta,
-    /// orange, teal, blue, lime. Beyond ten, a quieter tone so the first ten stay the clearest.
-    private static let hues: [Double] = [0.0, 0.57, 0.12, 0.76, 0.36, 0.89, 0.06, 0.48, 0.64, 0.22]
-    static func color(_ i: Int) -> Color {
-        if i < hues.count { return Color(hue: hues[i], saturation: 0.6, brightness: 0.88) }
-        return Color(hue: (Double(i) * 0.6180339887).truncatingRemainder(dividingBy: 1), saturation: 0.42, brightness: 0.74)
-    }
+    /// The cloth a collection is bound in: twelve of them, then round again. The name is always beside it.
+    static func color(_ i: Int) -> Color { Look.cloth(i) }
 }
 
 
@@ -136,8 +154,8 @@ func nameGlyph(_ type: String) -> String {
     }
 }
 
-/// A clickable tag (a name, a group). It takes its colour when the pointer is over it, and is
-/// filled with it while it is the one being shown, so it is always clear what was clicked.
+/// A name that leads somewhere: a collection with its small book, or a person, place or thing with its seal.
+/// The one being shown is underlined.
 struct TagButton: View {
     let text: String
     var icon: String? = nil
@@ -145,30 +163,31 @@ struct TagButton: View {
     var tint: Color = Theme.accent
     var selected = false
     var help: String? = nil
-    var font: Font = .caption
+    var font: Font = .callout
     let action: () -> Void
     @State private var hovering = false
 
+    private static let seals: [String: String] = ["person.crop.circle": "person", "person.fill": "person", "mappin.circle": "place", "map.fill": "place",
+                                                  "building.2": "organisation", "shippingbox": "product", "shippingbox.fill": "product", "tag": "thing"]
+
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 4) {
-                if icon == "circle.fill" {
-                    Circle().fill(selected ? Color.white : tint).frame(width: 7, height: 7)
-                } else if let icon { SIcon(icon).font(.caption2).foregroundStyle(selected ? Color.white : tint) }
-                Text(text).lineLimit(1)
-                if let count { Text("\(count)").monospacedDigit().opacity(0.7) }
+            HStack(spacing: 6) {
+                if icon == "circle.fill" || icon == "square.stack.3d.up" {
+                    SmallBook(color: tint, size: 16)
+                } else if let icon, let kind = Self.seals[icon] {
+                    Seal(name: text, type: kind, size: 22)
+                } else if let icon { SIcon(icon).font(.caption).foregroundStyle(.secondary) }
+                Text(text).fontWeight(.medium).lineLimit(1).underline(hovering || selected)
+                if let count { Text("\(count)").monospacedDigit().foregroundStyle(.secondary) }
             }
             .font(font)
-            .foregroundStyle(selected ? Color.white : (hovering ? tint : Color.primary))
-            .padding(.horizontal, 9).padding(.vertical, 4)
-            .background(Capsule().fill(selected ? tint : tint.opacity(hovering ? 0.2 : 0.09)))
-            .overlay(Capsule().stroke(tint.opacity(selected ? 0 : (hovering ? 0.7 : 0.28)), lineWidth: 1))
-            .contentShape(Capsule())
+            .foregroundStyle(Theme.ink)
+            .padding(.trailing, Gap.small).padding(.vertical, 2)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-        .animation(.easeOut(duration: 0.12), value: hovering)
-        .animation(.easeOut(duration: 0.12), value: selected)
         .help(help ?? text)
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
     }
@@ -190,17 +209,16 @@ struct TintedIcon: View {
 }
 
 
-/// A white, softly shadowed, rounded panel, as in the website mockup.
+/// A plain sheet to put things on: a thin line around it, no shadow.
 struct SheafCard: ViewModifier {
-    var radius: CGFloat = 14
+    var radius: CGFloat = 4
     func body(content: Content) -> some View {
         content
             .background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(Theme.card))
-            .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).stroke(Color.primary.opacity(0.06)))
-            .shadow(color: .black.opacity(0.05), radius: 8, y: 2)
+            .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).stroke(Theme.hairline))
     }
 }
-extension View { func sheafCard(radius: CGFloat = 14) -> some View { modifier(SheafCard(radius: radius)) } }
+extension View { func sheafCard(radius: CGFloat = 4) -> some View { modifier(SheafCard(radius: radius)) } }
 
 
 /// Every animation in the app comes from here, so they stay short, match each other, and switch off
@@ -239,7 +257,7 @@ struct SheafPrimaryStyle: ButtonStyle {
         configuration.label.fontWeight(.medium).foregroundStyle(.white)
             .font(small ? .callout : .body)
             .padding(.horizontal, small ? 11 : 16).padding(.vertical, small ? 4 : 7)
-            .background(Capsule().fill(Theme.accent.opacity(enabled ? (configuration.isPressed ? 0.8 : 1) : 0.35)))
+            .background(RoundedRectangle(cornerRadius: 5).fill(Theme.accent.opacity(enabled ? (configuration.isPressed ? 0.8 : 1) : 0.35)))
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .animation(Motion.quick, value: configuration.isPressed)
     }
@@ -253,8 +271,8 @@ struct SheafSecondaryStyle: ButtonStyle {
         configuration.label.foregroundStyle(Theme.ink.opacity(enabled ? 1 : 0.4))
             .font(small ? .callout : .body)
             .padding(.horizontal, small ? 11 : 14).padding(.vertical, small ? 4 : 7)
-            .background(Capsule().fill(Theme.card))
-            .overlay(Capsule().stroke(Color.primary.opacity(0.12)))
+            .background(RoundedRectangle(cornerRadius: 5).fill(Theme.card))
+            .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Theme.ink.opacity(0.4)))
             .opacity(configuration.isPressed ? 0.7 : 1)
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .animation(Motion.quick, value: configuration.isPressed)
@@ -271,8 +289,8 @@ struct SheafBarStyle: ProgressViewStyle {
             if let f = configuration.fractionCompleted {
                 GeometryReader { g in
                     ZStack(alignment: .leading) {
-                        Capsule().fill(Theme.sage.opacity(0.75))
-                        Capsule().fill(Theme.accent).frame(width: max(6, g.size.width * min(max(f, 0), 1)))
+                        Rectangle().fill(Theme.sage.opacity(0.75))
+                        Rectangle().fill(Theme.accent).frame(width: max(6, g.size.width * min(max(f, 0), 1)))
                             .animation(.easeOut(duration: 0.3), value: f)
                     }
                 }
@@ -282,10 +300,10 @@ struct SheafBarStyle: ProgressViewStyle {
                         let phase = tl.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.4) / 1.4
                         let w = g.size.width * 0.3
                         ZStack(alignment: .leading) {
-                            Capsule().fill(Theme.sage.opacity(0.75))
-                            Capsule().fill(Theme.accent).frame(width: w).offset(x: (g.size.width + w) * phase - w)
+                            Rectangle().fill(Theme.sage.opacity(0.75))
+                            Rectangle().fill(Theme.accent).frame(width: w).offset(x: (g.size.width + w) * phase - w)
                         }
-                        .clipShape(Capsule())
+                        .clipped()
                     }
                 }
             }

@@ -1,52 +1,81 @@
 import SwiftUI
 import SheafCore
 
-/// A plain logbook: what Sheaf moved or sent to the Trash, newest first, each with a way to put it back.
+/// The logbook: what Sheaf moved or sent to the Trash, newest day first, each with a way to put it back.
 struct HistoryView: View {
     @EnvironmentObject var state: AppState
 
-    private var days: [(title: String, txs: [FileTransaction])] {
+    private struct Day: Identifiable { let id: Date; let edits: [EditNote]; let txs: [FileTransaction] }
+    typealias EditNote = AppState.UndoNote
+
+    private var days: [Day] {
         let cal = Calendar.current
         let groups = Dictionary(grouping: state.transactions) { cal.startOfDay(for: Date(timeIntervalSince1970: $0.createdAt)) }
-        return groups.keys.sorted(by: >).map { day in
-            let title = cal.isDateInToday(day) ? "Today" : cal.isDateInYesterday(day) ? "Yesterday" : day.formatted(.dateTime.day().month(.wide).year())
-            return (title, (groups[day] ?? []).sorted { $0.createdAt > $1.createdAt })
+        let edits = Dictionary(grouping: state.editLog) { cal.startOfDay(for: $0.date) }
+        return Set(groups.keys).union(edits.keys).sorted(by: >).map { day in
+            Day(id: day, edits: edits[day] ?? [], txs: (groups[day] ?? []).sorted { $0.createdAt > $1.createdAt })
         }
+    }
+    private func name(_ day: Date) -> String {
+        let cal = Calendar.current
+        if cal.isDateInToday(day) { return "Today" }
+        if cal.isDateInYesterday(day) { return "Yesterday" }
+        return cal.isDate(day, equalTo: Date(), toGranularity: .year) ? day.formatted(.dateTime.month(.wide)) : day.formatted(.dateTime.month(.wide).year())
     }
 
     var body: some View {
-        Group {
+        VStack(spacing: 0) {
+            InkHeader("History", detail: "Everything Sheaf changed, and a way back")
             if state.transactions.isEmpty && state.editLog.isEmpty {
                 ContentUnavailableView("Nothing yet", systemImage: "clock.arrow.circlepath",
                                        description: Text("Files Sheaf moves are listed here."))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                List {
-                    if !state.editLog.isEmpty {
-                        SwiftUI.Section("This session") {
-                            ForEach(state.editLog) { e in
-                                HStack(spacing: 10) {
-                                    SIcon("square.stack.3d.up").foregroundStyle(e.undone ? Color.secondary : Theme.accent)
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(e.text).strikethrough(e.undone).lineLimit(1).truncationMode(.middle)
-                                        Text(e.date, format: .dateTime.hour().minute()).font(.caption).foregroundStyle(.secondary)
-                                    }
-                                    Spacer()
-                                    if e.undone { Text("Undone").font(.caption).foregroundStyle(.secondary) }
-                                    else if e.id == state.undoableEditID { Button(e.action) { state.undoEdit(e.id) } }
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        ForEach(days) { day in
+                            HStack(alignment: .top, spacing: Gap.panel) {
+                                VStack(alignment: .trailing, spacing: 0) {
+                                    Text(day.id, format: .dateTime.day()).font(.system(size: 34, weight: .semibold)).monospacedDigit().foregroundStyle(Theme.ink)
+                                    Text(name(day.id)).font(.lineStrong).foregroundStyle(Theme.ink)
                                 }
-                                .padding(.vertical, 2)
+                                .frame(width: 120, alignment: .trailing)
+                                .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+                                VStack(spacing: 0) {
+                                    ForEach(day.edits) { e in edit(e); Rule() }
+                                    ForEach(day.txs) { tx in LogRow(tx: tx) }
+                                }
+                                .frame(maxWidth: 820)
+                                .padding(.bottom, Gap.page)
+                            }
+                            .padding(.top, Gap.inside)
+                            // The margin line of a ledger, running on from day to day.
+                            .background(alignment: .leading) {
+                                HStack(spacing: 2) { Rectangle().frame(width: 1); Rectangle().frame(width: 1) }
+                                    .foregroundStyle(Theme.rustText.opacity(0.45)).padding(.leading, 130)
                             }
                         }
                     }
-                    ForEach(days, id: \.title) { day in
-                        SwiftUI.Section(day.title) {
-                            ForEach(day.txs) { tx in LogRow(tx: tx) }
-                        }
-                    }
+                    .padding(.horizontal, Gap.page)
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
                 }
             }
         }
         .navigationTitle("History")
+    }
+
+    private func edit(_ e: EditNote) -> some View {
+        HStack(spacing: Gap.item) {
+            SheafIcons.sized("square.stack.3d.up", 18).foregroundStyle(e.undone ? Color.secondary : Theme.accent).frame(width: 26)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(e.text).font(.lineStrong).strikethrough(e.undone).lineLimit(1).truncationMode(.middle)
+                Text("This session · \(e.date.formatted(.dateTime.hour().minute()))").font(.note).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: Gap.small)
+            if e.undone { Text("Undone").font(.note).foregroundStyle(.secondary) }
+            else if e.id == state.undoableEditID { Button(e.action) { state.undoEdit(e.id) }.buttonStyle(.sheafSecondary) }
+        }
+        .padding(.vertical, 9)
     }
 }
 
@@ -64,7 +93,7 @@ private struct LogRow: View {
     var body: some View {
         VStack(spacing: 0) {
             // Gives the row a body from the start, so it appears and loads its files.
-            if entries.isEmpty { Color.clear.frame(height: 30) }
+            if entries.isEmpty { Color.clear.frame(height: 48) }
             if entries.count == 1, let e = entries.first {
                 EntryRow(tx: tx.id, entry: e, canPutBack: available.contains(e.id), time: time)
             } else if !entries.isEmpty {
@@ -72,10 +101,10 @@ private struct LogRow: View {
                     HStack(spacing: 10) {
                         Button { withAnimation(Motion.spring) { open.toggle() } } label: {
                             HStack(spacing: 10) {
-                                SIcon("chevron.right").font(.caption.weight(.semibold)).rotationEffect(.degrees(open ? 90 : 0)).foregroundStyle(.secondary).frame(width: 12)
+                                SheafIcons.sized("chevron.right", 16).rotationEffect(.degrees(open ? 90 : 0)).foregroundStyle(Theme.accent).frame(width: 26)
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(entries.count == 1 ? "1 file" : "\(entries.count) files").font(.system(size: 14, weight: .semibold))
-                                    Text(time).font(.caption).foregroundStyle(.secondary)
+                                    Text("\(entries.count) files").font(.lineStrong)
+                                    Text(time).font(.note).foregroundStyle(.secondary)
                                 }
                                 Spacer()
                             }
@@ -88,12 +117,14 @@ private struct LogRow: View {
                             Button(availableEntries.count == entries.count ? "Put All Back" : "Put \(availableEntries.count) Back") {
                                 state.putBack(tx: tx.id, entries: availableEntries)
                             }
+                            .buttonStyle(.sheafSecondary)
                         }
                     }
-                    .padding(.vertical, 3)
+                    .padding(.vertical, 9)
+                    Rule()
                     if open {
                         ForEach(entries) { e in
-                            EntryRow(tx: tx.id, entry: e, canPutBack: available.contains(e.id), time: nil).padding(.leading, 22)
+                            EntryRow(tx: tx.id, entry: e, canPutBack: available.contains(e.id), time: nil).padding(.leading, 36)
                         }
                     }
                 }
@@ -132,19 +163,20 @@ private struct EntryRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            SIcon(entry.op == "trash" ? "trash" : "folder").foregroundStyle(.secondary).frame(width: 18)
+            FileIcon(path: entry.src, size: 26)
             VStack(alignment: .leading, spacing: 2) {
-                Text((entry.src as NSString).lastPathComponent).font(.system(size: 14, weight: .medium)).lineLimit(1).truncationMode(.middle)
-                Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                Text((entry.src as NSString).lastPathComponent).font(.lineStrong).lineLimit(1).truncationMode(.middle)
+                Text(detail).font(.note).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
             }
             Spacer()
             if canPutBack {
-                Button("Put Back") { state.putBack(tx: tx, entries: [entry]) }
+                Button("Put Back") { state.putBack(tx: tx, entries: [entry]) }.buttonStyle(.sheafSecondary)
             } else {
-                Text(note).font(.caption).foregroundStyle(.tertiary)
+                Text(note).font(.note).foregroundStyle(.secondary)
             }
         }
-        .opacity(canPutBack ? 1 : 0.5)
-        .padding(.vertical, 3)
+        .opacity(canPutBack ? 1 : 0.6)
+        .padding(.vertical, 9)
+        .overlay(alignment: .bottom) { Rule() }
     }
 }

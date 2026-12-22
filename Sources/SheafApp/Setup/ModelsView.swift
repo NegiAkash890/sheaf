@@ -20,7 +20,7 @@ struct ModelsView: View {
     @ViewBuilder var customModelRow: some View {
         if customModel.isEmpty {
             HStack {
-                TextField("Your own model", text: $other, prompt: Text("Any Ollama model name, e.g. qwen2.5:3b")).textFieldStyle(.roundedBorder)
+                TextField("Your own model", text: $other, prompt: Text("Any Ollama model name, e.g. qwen2.5:3b")).textFieldStyle(.roundedBorder).labelsHidden()
                 Button("Add") { add(other.trimmingCharacters(in: .whitespaces)); other = "" }
                     .buttonStyle(.sheafSecondary).controlSize(.small)
                     .disabled(other.trimmingCharacters(in: .whitespaces).isEmpty)
@@ -54,89 +54,149 @@ struct ModelsView: View {
 
     /// Models, grouping and speed: things most people never need to touch.
     @ViewBuilder var advanced: some View {
-        LabeledContent("Writing model size") { TierPicker(immediate: true) }
-        Picker("Search model", selection: Binding(get: { state.embedModel }, set: { state.setEmbedModel($0) })) {
-            if !embedChoices.contains(where: { $0.hasPrefix(state.embedModel) }) { Text("\(state.embedModel) (not installed)").tag(state.embedModel) }
-            ForEach(embedChoices, id: \.self) { Text($0).tag($0.replacingOccurrences(of: ":latest", with: "")) }
+        VStack(alignment: .leading, spacing: Gap.small) { Text("Writing model size"); TierPicker(immediate: true) }.padding(.vertical, 10)
+        Rule()
+        SettingRow("Search model") {
+            Picker("", selection: Binding(get: { state.embedModel }, set: { state.setEmbedModel($0) })) {
+                if !embedChoices.contains(where: { $0.hasPrefix(state.embedModel) }) { Text("\(state.embedModel) (not installed)").tag(state.embedModel) }
+                ForEach(embedChoices, id: \.self) { Text($0).tag($0.replacingOccurrences(of: ":latest", with: "")) }
+            }.labelsHidden().fixedSize()
         }
-        Picker("Writing model", selection: Binding(get: { state.chatModel }, set: { state.setChatModel($0) })) {
-            if !chatChoices.contains(state.chatModel) { Text("\(state.chatModel) (not installed)").tag(state.chatModel) }
-            ForEach(chatChoices, id: \.self) { Text($0).tag($0) }
+        SettingRow("Writing model") {
+            Picker("", selection: Binding(get: { state.chatModel }, set: { state.setChatModel($0) })) {
+                if !chatChoices.contains(state.chatModel) { Text("\(state.chatModel) (not installed)").tag(state.chatModel) }
+                ForEach(chatChoices, id: \.self) { Text($0).tag($0) }
+            }.labelsHidden().fixedSize()
         }
         if state.visionModels.count > 1, let current = state.visionModel {
-            Picker("Photo model", selection: Binding(get: { current }, set: { state.setVisionModel($0) })) {
-                ForEach(state.visionModels, id: \.self) { Text($0).tag($0) }
+            SettingRow("Photo model") {
+                Picker("", selection: Binding(get: { current }, set: { state.setVisionModel($0) })) {
+                    ForEach(state.visionModels, id: \.self) { Text($0).tag($0) }
+                }.labelsHidden().fixedSize()
             }
         }
         if state.ollamaRunning {
-            ForEach(missingRequired) { m in ModelRow(model: m) }
-            customModelRow
+            ForEach(missingRequired) { m in ModelRow(model: m).padding(.vertical, 10); Rule() }
+            customModelRow.padding(.vertical, 10)
+            Rule()
         }
-        if let e = state.pullError { Text(e).font(.callout).foregroundStyle(.orange) }
-        Picker("Collections", selection: Binding(get: { state.collectionDetail }, set: { state.collectionDetail = $0 })) {
-            Text("Fewer, larger").tag("broad")
-            Text("More, smaller").tag("detailed")
+        if let e = state.pullError { Text(e).foregroundStyle(Theme.rustText).padding(.vertical, 10) }
+        SettingRow("Collections") {
+            Picker("", selection: Binding(get: { state.collectionDetail }, set: { state.collectionDetail = $0 })) {
+                Text("Fewer, larger").tag("broad")
+                Text("More, smaller").tag("detailed")
+            }.labelsHidden().fixedSize()
         }
-        HStack { Text("Sort the collections again"); Spacer()
-            Button("Regroup") { state.regroup() }.disabled(state.busy || state.files.isEmpty) }
-        Toggle("Summarise every file (slower)", isOn: Binding(get: { state.summariseEverything }, set: { state.summariseEverything = $0 }))
-        Toggle("Look inside software projects", isOn: Binding(get: { state.lookInsideProjects }, set: { state.lookInsideProjects = $0 }))
-        LabeledContent("Database") { Text(ProcessInfo.processInfo.environment["SHEAF_DB"] ?? Store.defaultPath()).font(.caption).foregroundStyle(.secondary).textSelection(.enabled).lineLimit(1).truncationMode(.middle) }
+        SettingRow("Sort the collections again") { Button("Regroup") { state.regroup() }.disabled(state.busy || state.files.isEmpty) }
+        SettingSwitch("Summarise every file (slower)", isOn: Binding(get: { state.summariseEverything }, set: { state.summariseEverything = $0 }))
+        SettingSwitch("Look inside software projects", isOn: Binding(get: { state.lookInsideProjects }, set: { state.lookInsideProjects = $0 }))
+        SettingRow("Database") { Text(ProcessInfo.processInfo.environment["SHEAF_DB"] ?? Store.defaultPath()).font(.note).foregroundStyle(.secondary).textSelection(.enabled).lineLimit(1).truncationMode(.middle) }
     }
 
     @State private var advancedOpen = false
 
     var body: some View {
-        Form {
-            // Only shown when something needs attention.
-            if !state.ollamaRunning {
-                SwiftUI.Section {
-                    HStack {
-                        Label("Sheaf's models are not running", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-                        Spacer()
-                        Button("Start") { state.startOllama() }.buttonStyle(.sheafPrimary).controlSize(.small)
+        ScrollView {
+            HStack(alignment: .top, spacing: Gap.section) {
+                VStack(alignment: .leading, spacing: Gap.page) {
+                    VStack(alignment: .leading, spacing: Gap.hair) {
+                        Text("Settings").font(.pageTitle).tracking(-0.8).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
+                        Text("Your files never leave this Mac.").font(.line).foregroundStyle(.secondary)
+                    }
+                    // Only shown when something needs attention.
+                    if !state.ollamaRunning {
+                        HStack {
+                            Text("Sheaf’s models are not running").font(.lineStrong)
+                            Spacer()
+                            Button("Start") { state.startOllama() }.buttonStyle(.sheafPrimary)
+                        }
+                        .foregroundStyle(Theme.markText).padding(Gap.inside).background(Theme.mark)
+                    }
+                    SettingBlock("Reading") {
+                        SettingSwitch("Read new files automatically", isOn: Binding(get: { state.watchFolders }, set: { state.watchFolders = $0 }))
+                        SettingSwitch("Leave code files alone", isOn: Binding(get: { state.skipCodeFiles }, set: { state.skipCodeFiles = $0; state.understand() }))
+                        SettingSwitch("Search photos by what is in them", isOn: Binding(get: { state.describePhotos }, set: { state.describePhotos = $0 }))
+                            .disabled(state.visionModels.isEmpty)
+                        if state.undescribedPhotos > 0 && !state.visionModels.isEmpty {
+                            SettingRow("\(state.undescribedPhotos) photos not described yet") { Button("Describe Them") { state.queueUndescribedPhotos() } }
+                        }
+                        SettingRow("Read everything again") { Button("Rescan") { state.rescanEverything() }.disabled(state.busy || state.roots.isEmpty) }
+                    }
+                    SettingBlock("Shortcuts") {
+                        SettingSwitch("Show Sheaf in the menu bar", isOn: Binding(
+                            get: { UserDefaults.standard.object(forKey: "showMenuBarIcon") as? Bool ?? true },
+                            set: { UserDefaults.standard.set($0, forKey: "showMenuBarIcon"); state.objectWillChange.send(); MenuBarItem.shared.sync(state: state) }))
+                        SettingSwitch("Quick panel from any app", isOn: Binding(get: { state.quickPanelShortcut }, set: { state.quickPanelShortcut = $0 }))
+                        if state.quickPanelShortcut { ShortcutRecorder().padding(.vertical, 9); Rule() }
+                    }
+                    UpdateSettings()
+                    SettingBlock("Help") {
+                        SettingRow("Replay the welcome") { Button("Show") { onboarded = false } }
+                        SettingRow("Something wrong?") { Button("Report a Problem") { state.reportingProblem = true } }
+                        if let url = SupportLinks.buyMeACoffee {
+                            SettingRow("Sheaf is free") { Link("Buy Me a Coffee", destination: url) }
+                        }
+                    }
+                    SettingBlock("Advanced") {
+                        Button { withAnimation(Motion.quick) { advancedOpen.toggle() } } label: {
+                            HStack {
+                                Text("Models, collection size and database").foregroundStyle(.secondary)
+                                Spacer()
+                                SheafIcons.sized("chevron.down", 16).rotationEffect(.degrees(advancedOpen ? 180 : 0))
+                            }
+                            .frame(minHeight: 44).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        Rule()
+                        if advancedOpen { advanced }
                     }
                 }
+                .frame(maxWidth: 680, alignment: .leading)
+                LookPicture(name: "sprig").frame(width: 188, height: 210)
+                Spacer(minLength: 0)
             }
-            SwiftUI.Section("Reading") {
-                Toggle("Read new files automatically", isOn: Binding(get: { state.watchFolders }, set: { state.watchFolders = $0 }))
-                Toggle("Leave code files alone", isOn: Binding(get: { state.skipCodeFiles }, set: { state.skipCodeFiles = $0; state.understand() }))
-                Toggle("Search photos by what is in them", isOn: Binding(get: { state.describePhotos }, set: { state.describePhotos = $0 }))
-                    .disabled(state.visionModels.isEmpty)
-                if state.undescribedPhotos > 0 && !state.visionModels.isEmpty {
-                    HStack {
-                        Text("\(state.undescribedPhotos) photos not described yet").foregroundStyle(.secondary)
-                        Spacer()
-                        Button("Describe Them") { state.queueUndescribedPhotos() }
-                    }
-                }
-                HStack { Text("Read everything again"); Spacer()
-                    Button("Rescan") { state.rescanEverything() }.disabled(state.busy || state.roots.isEmpty) }
-            }
-            SwiftUI.Section("Shortcuts") {
-                Toggle("Show Sheaf in the menu bar", isOn: Binding(
-                    get: { UserDefaults.standard.object(forKey: "showMenuBarIcon") as? Bool ?? true },
-                    set: { UserDefaults.standard.set($0, forKey: "showMenuBarIcon"); state.objectWillChange.send(); MenuBarItem.shared.sync(state: state) }))
-                Toggle("Quick panel from any app", isOn: Binding(get: { state.quickPanelShortcut }, set: { state.quickPanelShortcut = $0 }))
-                if state.quickPanelShortcut { ShortcutRecorder() }
-            }
-            UpdateSettings()
-            SwiftUI.Section("Help") {
-                HStack { Text("Replay the welcome"); Spacer(); Button("Show") { onboarded = false } }
-                HStack { Text("Something wrong?"); Spacer(); Button("Report a Problem") { state.reportingProblem = true } }
-                if let url = SupportLinks.buyMeACoffee {
-                    HStack { Text("Sheaf is free"); Spacer(); Link("Buy Me a Coffee", destination: url).buttonStyle(.sheafSecondary) }
-                }
-            }
-            SwiftUI.Section {
-                DisclosureGroup("Advanced", isExpanded: $advancedOpen) { advanced }
-            } footer: {
-                Text("Your files never leave this Mac.")
-            }
+            .font(.line)
+            .padding(.horizontal, Gap.page).padding(.top, Gap.panel).padding(.bottom, Gap.section)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
         }
-        .formStyle(.grouped)
         .navigationTitle("Settings")
         .task { await state.refreshAI() }
+    }
+}
+
+/// A group of settings: its name on the left, its rows on the right.
+struct SettingBlock<Rows: View>: View {
+    let title: String
+    let rows: Rows
+    init(_ title: String, @ViewBuilder rows: () -> Rows) { self.title = title; self.rows = rows() }
+    var body: some View {
+        HStack(alignment: .top, spacing: Gap.inside) {
+            Text(title).font(.system(size: 17, weight: .semibold)).foregroundStyle(Theme.ink).frame(width: 118, alignment: .leading).padding(.top, 11)
+                .accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: 0) { rows }.frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+/// One setting with whatever changes it on the right.
+struct SettingRow<Control: View>: View {
+    let title: String
+    let control: Control
+    init(_ title: String, @ViewBuilder control: () -> Control) { self.title = title; self.control = control() }
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: Gap.inside) { Text(title); Spacer(minLength: Gap.small); control.buttonStyle(.sheafSecondary) }.frame(minHeight: 44)
+            Rule()
+        }
+    }
+}
+
+struct SettingSwitch: View {
+    let title: String
+    @Binding var isOn: Bool
+    init(_ title: String, isOn: Binding<Bool>) { self.title = title; self._isOn = isOn }
+    var body: some View {
+        SettingRow(title) { Toggle(title, isOn: $isOn).toggleStyle(.switch).labelsHidden() }
     }
 }
 

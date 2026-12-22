@@ -60,6 +60,9 @@ enum Snapshotter {
                             state.graphPath = [.group(big.id)]
                             try? await Task.sleep(nanoseconds: 1_500_000_000)
                             capture(to: dir.appendingPathComponent("graph-group.png"))
+                            state.graphPath = [.group(big.id), .files(big.id)]
+                            try? await Task.sleep(nanoseconds: 1_500_000_000)
+                            capture(to: dir.appendingPathComponent("graph-files.png"))
                         }
                         state.graphPath = [.file(top)]
                         try? await Task.sleep(nanoseconds: 1_500_000_000)
@@ -99,7 +102,7 @@ enum Snapshotter {
             for step in OnboardingView.Step.allCases {
                 if noModels { state.installedModels = []; state.ollamaRunning = true }
                 let h = NSHostingView(rootView: OnboardingView(start: step).environmentObject(state))
-                let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 500), styleMask: [.titled], backing: .buffered, defer: false)
+                let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 520), styleMask: [.titled], backing: .buffered, defer: false)
                 w.contentView = h; w.center(); w.orderFront(nil)
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
                 if let img = windowServerImage(w) {
@@ -137,6 +140,23 @@ enum Snapshotter {
             if let img = windowServerImage(panel) {
                 try? NSBitmapImageRep(cgImage: img).representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent("menubar-panel.png"))
             }
+            // The same panel at rest, while reading, and the wide one the shortcut opens.
+            state.query = ""
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            panel.setContentSize(host.fittingSize)
+            if let img = windowServerImage(panel) { try? NSBitmapImageRep(cgImage: img).representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent("menubar-rest.png")) }
+            state.busy = true; state.status = "Reading 41 of 64: rent receipts.csv"; state.progress = 0.64
+            try? await Task.sleep(nanoseconds: 900_000_000)
+            panel.setContentSize(host.fittingSize)
+            if let img = windowServerImage(panel) { try? NSBitmapImageRep(cgImage: img).representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent("menubar-reading.png")) }
+            state.busy = false; state.progress = nil
+            panel.orderOut(nil)
+            state.query = "rent agreement"; state.runSearch()
+            let wideHost = NSHostingView(rootView: MenuBarPanel(onDismiss: {}).environmentObject(state).tint(Theme.accent))
+            let widePanel = NSWindow(contentRect: NSRect(origin: .zero, size: wideHost.fittingSize), styleMask: [.titled], backing: .buffered, defer: false)
+            widePanel.contentView = wideHost; widePanel.center(); widePanel.orderFront(nil)
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            if let img = windowServerImage(widePanel) { try? NSBitmapImageRep(cgImage: img).representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent("quick-panel.png")) }
             let big = NSImage(size: NSSize(width: 144, height: 144), flipped: false) { r in
                 NSColor.white.setFill(); r.fill()
                 Theme.menuBarIcon.draw(in: r.insetBy(dx: 18, dy: 18)); return true
