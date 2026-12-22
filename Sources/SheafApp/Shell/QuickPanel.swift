@@ -102,13 +102,18 @@ final class QuickPanel {
         host.safeAreaRegions = []
         return host
     }
-    /// The quick panel sets its own height as its contents change (see WindowFit). The hosting view must then leave the
-    /// window's size alone: with both at it, AppKit's layout never settles and the app is stopped.
+    /// The quick panel sets its own height as its contents change (see WindowFit), so nothing else may size the window.
+    /// A hosting view that is the window's content view resizes the window itself during layout, whatever its sizing
+    /// options say; with both at it, layout never settles and AppKit stops the app. Inside a plain view it leaves the window alone.
     static func fitted<V: View>(_ view: V) -> NSView {
         let host = NSHostingView(rootView: view)
         host.safeAreaRegions = []
         host.sizingOptions = []
-        return host
+        let box = NSView(frame: NSRect(x: 0, y: 0, width: 360, height: 420))
+        host.frame = box.bounds
+        host.autoresizingMask = [.width, .height]
+        box.addSubview(host)
+        return box
     }
     static func width(fromMenuBar: Bool) -> CGFloat { fromMenuBar ? 360 : 700 }
     static func dress(_ w: NSWindow) {
