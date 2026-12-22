@@ -1429,7 +1429,7 @@ final class AppState: ObservableObject {
         // "@goa rent" looks for rent in one collection only. An "@" that names none is just left out.
         let mention = CollectionMention.parse(q, in: clusters)
         let members = mention.flatMap { m in clusters.first { $0.id == m.id }.map { Set($0.memberIDs) } }
-        let ask = mention?.rest ?? q.replacingOccurrences(of: "(^|\\s)@", with: "$1", options: .regularExpression).trimmingCharacters(in: .whitespaces)
+        let ask = CollectionMention.withoutQuestionMark(mention?.rest ?? q).replacingOccurrences(of: "(^|\\s)@", with: "$1", options: .regularExpression).trimmingCharacters(in: .whitespaces)
         if mention == nil && ask.isEmpty { hits = []; things = []; scope = nil; hitsQuery = q; return }
         searching = true
         let store = self.store, ai = self.ai

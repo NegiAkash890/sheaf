@@ -129,7 +129,12 @@ public struct QueryFilters: Equatable {
         take("\\b(?:in|on|from) (?:my |the )?(downloads|desktop|documents|pictures|movies|music)(?: folder)?\\b") { g in
             Filter(kind: .folder(g[1].capitalized), words: g[0].trimmed, label: "In \(g[1].capitalized)")
         }
-        let rest = text.split(separator: " ").map(String.init).filter { !fillers.contains($0) && !["from", "in", "with", "and", "about", "on"].contains($0) }
+        let joining: Set<String> = ["from", "in", "with", "and", "about", "on"]
+        var rest: [String] = []
+        for w in text.split(separator: " ").map(String.init) where !fillers.contains(w) && !joining.contains(w) {
+            // A "?" or a dash left over is nothing to look for.
+            if w.contains(where: { $0.isLetter || $0.isNumber }) { rest.append(w) }
+        }
         // "about" etc. only matter between words; keep the original wording for meaning search.
         out.rest = out.filters.isEmpty ? query : rest.joined(separator: " ")
         return out

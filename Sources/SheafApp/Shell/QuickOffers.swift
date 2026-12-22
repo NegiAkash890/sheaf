@@ -1,7 +1,7 @@
 import SwiftUI
 import SheafCore
 
-/// Something to choose under a search field instead of files: a collection after "@", an action after ">",
+/// Something to choose under a search field instead of files: a collection or a person after "@", an action after ">",
 /// or an example of what can be typed after "?".
 struct QuickOffer: Identifiable {
     enum Act {
@@ -86,9 +86,29 @@ extension AppState {
     func offers(for query: String) -> [QuickOffer] {
         if query.trimmingCharacters(in: .whitespaces) == "?" { return Self.examples }
         if let c = QuickCommand.parse(query) { return offers(for: c) }
-        return CollectionMention.suggestions(query, in: clusters).map {
-            QuickOffer(id: "c\($0.id)", title: $0.label, note: "\($0.memberIDs.count)", cluster: $0, act: .fill(CollectionMention.completing(query, with: $0.label)))
+        guard let at = CollectionMention.typed(query) else { return [] }
+        var books: [QuickOffer] = []
+        for c in CollectionMention.suggestions(query, in: clusters) {
+            let id: Int64 = c.id
+            let fill: String = CollectionMention.completing(query, with: c.label)
+            // Alone, it opens the collection; Tab puts the name in the field, to search inside it. After other words it can only be a place to search.
+            let act: QuickOffer.Act = at.alone ? .run { state in state.showGroup(id) } : .fill(fill)
+            books.append(QuickOffer(id: "c\(id)", title: c.label, note: String(c.memberIDs.count), cluster: c, more: fill, act: act))
         }
+        let typed = at.name.trimmingCharacters(in: .whitespaces)
+        // The whole name of a collection and a space: what comes next is what to look for in it.
+        let whole = at.name.last?.isWhitespace == true && clusters.contains { $0.label.caseInsensitiveCompare(typed) == .orderedSame }
+        guard at.alone, !typed.isEmpty, !whole else { return books }
+        let names: [QuickOffer] = targets(.people, typed)
+        return Array(books.prefix(names.isEmpty ? 8 : 5)) + Array(names.prefix(3))
+    }
+
+    /// "@goa" on its own opens the collection. True when it did.
+    func openMention(_ query: String) -> Bool {
+        guard CollectionMention.typed(query)?.alone == true, let m = CollectionMention.parse(query, in: clusters), m.rest.isEmpty else { return false }
+        self.query = ""
+        showGroup(m.id)
+        return true
     }
 
     private func offers(for c: QuickCommand) -> [QuickOffer] {
@@ -194,7 +214,7 @@ extension AppState {
         peopleKind = type; focusName = id; section = .people
     }
 
-    /// Names and dates take a moment to work out, so they are fetched once ">" is typed.
+    /// Names and dates take a moment to work out, so they are fetched once ">" or "@" is typed.
     func prepareOffers() async {
         quickNames = await confidentNames()
         let store = self.store
@@ -218,11 +238,11 @@ extension AppState {
     }()
 
     private static let examples: [QuickOffer] = [
-        QuickOffer(id: "e1", title: "@", note: "search one collection", icon: "square.stack.3d.up", act: .fill("@")),
+        QuickOffer(id: "e1", title: "@", note: "a collection or a person", icon: "square.stack.3d.up", act: .fill("@")),
         QuickOffer(id: "e2", title: ">", note: "jump or do something", icon: "chevron.right", act: .fill(">")),
         QuickOffer(id: "e7", title: "> people", note: "then a name", icon: "person.2", act: .fill("> people ")),
         QuickOffer(id: "e8", title: "> open", note: "then a file", icon: "doc", act: .fill("> open ")),
-        QuickOffer(id: "e3", title: "pdfs from last week", note: "kind and date", icon: "calendar", act: .fill("pdfs from last week")),
+        QuickOffer(id: "e3", title: "screenshots from today", note: "kind and date", icon: "calendar", act: .fill("screenshots from today")),
         QuickOffer(id: "e4", title: "from whatsapp", note: "where it came from", icon: "arrow.down.circle", act: .fill("from whatsapp")),
         QuickOffer(id: "e5", title: "larger than 100 MB", note: "size", icon: "tray.full", act: .fill("larger than 100 MB")),
         QuickOffer(id: "e6", title: "\"exact words\"", note: "word for word", icon: "text.quote", act: .fill("\"\"")),

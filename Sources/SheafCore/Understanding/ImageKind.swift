@@ -18,6 +18,12 @@ public enum ImageKind: String, CaseIterable {
         }
     }
 
+    /// "Photos", "Photos 2026", "Screenshots": names that say only what kind of picture the files are.
+    static func isPlainName(_ label: String) -> Bool {
+        let bare = label.replacingOccurrences(of: " +[0-9]+$", with: "", options: .regularExpression).lowercased()
+        return allCases.contains { $0.plural.lowercased() == bare }
+    }
+
     /// What the picture's header says. Reads only the header, not the pixels.
     public struct Header { public var camera = false, alpha = false, year: Int? }
 

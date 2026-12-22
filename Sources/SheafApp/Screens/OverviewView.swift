@@ -406,6 +406,7 @@ struct Hero: View {
     func search() {
         let q = words.trimmingCharacters(in: .whitespaces)
         guard !q.isEmpty else { return }
+        if state.openMention(q) { return }
         state.query = q; state.runSearch(); state.section = .search
     }
     var body: some View {

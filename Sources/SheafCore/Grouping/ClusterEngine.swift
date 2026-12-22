@@ -211,6 +211,50 @@ public final class ClusterEngine: @unchecked Sendable {
         return (out, tier, margin)
     }
 
+    /// Papers from the tax office and the payroll are personal, whatever the words in them are close to: a Form 16 reads much
+    /// like a tariff petition (financial years, sections, rupees) but is not one of its papers. When such a paper is the odd
+    /// one out in a collection, it joins a collection of its own kind, or starts one with the others like it. A single one
+    /// with nowhere to go is left out and stays loose.
+    static let ownPapers: Set<String> = ["form 16", "tax return", "payslip"]
+    /// Kinds these belong beside: a collection about a job may hold its payslips.
+    static let jobPapers: Set<String> = ["offer letter", "experience letter"]
+
+    static func separateOwnPapers(_ groups: [[Int64]], kinds: [Int64: String]) -> (groups: [[Int64]], moved: Set<Int64>, leftOut: Set<Int64>) {
+        var out = groups
+        var strays: [String: [(file: Int64, from: Int)]] = [:]
+        for (i, g) in groups.enumerated() {
+            let own = g.filter { f in kinds[f].map { ownPapers.contains($0) } ?? false }
+            guard !own.isEmpty else { continue }
+            let atHome = g.filter { f in kinds[f].map { ownPapers.contains($0) || jobPapers.contains($0) } ?? false }.count
+            // Several together may be up to half of it (the four parts of a Form 16 among a few petitions); one alone is a guest in a crowd.
+            guard own.count >= 2 ? atHome * 2 <= g.count : atHome * 10 < g.count * 3 else { continue }
+            for f in own { strays[kinds[f]!, default: []].append((f, i)) }
+        }
+        var moved = Set<Int64>(), leftOut = Set<Int64>()
+        for kind in strays.keys.sorted() {
+            let list = strays[kind]!
+            let files = list.map(\.file)
+            // A collection that is already mostly this kind takes them in.
+            let home = groups.indices.first { i in groups[i].filter { kinds[$0] == kind }.count * 2 > groups[i].count }
+            if home == nil && files.count < 2 { leftOut.formUnion(files); continue }
+            for (f, i) in list { out[i].removeAll { $0 == f } }
+            if let home { out[home] = (out[home] + files).sorted() } else { out.append(files.sorted()) }
+            moved.formUnion(files)
+        }
+        return (out.filter { $0.count >= 2 }, moved, leftOut)
+    }
+
+    /// In a collection that will be called "Photos", whatever is not a photo contradicts the name: notes, documents, and
+    /// pictures of a page (a photographed marksheet).
+    static func oddOnesOut(amongPictures g: [Int64], isPicture: (Int64) -> Bool, kinds: [Int64: String]) -> Set<Int64> {
+        let odd = Set(g.filter { f in
+            guard isPicture(f) else { return true }
+            guard let k = kinds[f] else { return false }
+            return k != "photo" && k != "portrait photo"
+        })
+        return g.count - odd.count >= 2 ? odd : []
+    }
+
     public static func communities(nodes: [Int64], edges: [Pair: Double]) -> [[Int64]] {
         var adj: [Int64: [(Int64, Double)]] = [:]
         var degree: [Int64: Double] = [:]
@@ -392,6 +436,7 @@ public final class ClusterEngine: @unchecked Sendable {
 
     /// A plain name from the kind of papers most of the group is ("ID Documents"), for when the model's
     /// name was only a person's name.
+    static let imageKinds: Set<String> = ["photo", "portrait photo"]
     static func kindLabel(_ ids: [Int64], kinds: [Int64: String]) -> String {
         let names = ["resume": "Resumes", "certificate": "Certificates", "marksheet": "Marksheets", "admit card": "Admit Cards",
                      "offer letter": "Offer Letters", "experience letter": "Experience Letters", "identity": "ID Documents",
@@ -403,6 +448,8 @@ public final class ClusterEngine: @unchecked Sendable {
                      "lab report": "Lab Reports", "ticket": "Tickets"]
         let counts = Dictionary(grouping: ids.compactMap { kinds[$0] }, by: { $0 }).mapValues(\.count)
         guard let top = counts.max(by: { $0.value < $1.value }), top.value * 2 >= ids.count else { return "Related Files" }
+        // "Photos" is only true of a collection that is nearly all photos.
+        if imageKinds.contains(top.key), top.value * 10 < ids.count * 7 { return "Related Files" }
         return names[top.key] ?? "Related Files"
     }
 
@@ -645,9 +692,19 @@ public final class ClusterEngine: @unchecked Sendable {
         let edges = inDataset.isEmpty ? allEdges : allEdges.filter { !inDataset.contains($0.key.a) && !inDataset.contains($0.key.b) }
         let graded = ClusterEngine.refine(ClusterEngine.communities(nodes: files.keys.filter { !inDataset.contains($0) }, edges: edges)
             .map { $0.filter { pins[$0] == nil } }.filter { $0.count >= 2 }, edges: edges, splitAbove: split, thin: thin, kinds: kinds)
-        let groups = ClusterEngine.mergeSameKind(graded.groups, key: { evidenceKey($0, files: files, kinds: kinds) }, limit: split)
+        let apart = ClusterEngine.separateOwnPapers(graded.groups, kinds: kinds)
+        let groups = ClusterEngine.mergeSameKind(apart.groups, key: { evidenceKey($0, files: files, kinds: kinds) }, limit: split)
+        var tier = graded.tier
+        for f in apart.moved { tier[f] = .strong }
+        for f in apart.leftOut { tier[f] = .veryWeak }
+        for g in groups where pictureName(g.compactMap { files[$0] }) != nil {
+            let odd = ClusterEngine.oddOnesOut(amongPictures: g, isPicture: { id in
+                files[id].map { TextExtractor.isImage(path: $0.path, uti: $0.uti) } ?? false
+            }, kinds: kinds)
+            for f in odd { tier[f] = .veryWeak }
+        }
         // Very weak members are not shown; name matching uses only the ones that are.
-        func shown(_ g: [Int64]) -> Set<Int64> { Set(g.filter { graded.tier[$0] != .veryWeak }) }
+        func shown(_ g: [Int64]) -> Set<Int64> { Set(g.filter { tier[$0] != .veryWeak }) }
         // Names written under older naming rules are dropped once, except the ones the user typed.
         let namingVersion = "4"
         // Names of groups the user moved files into count as theirs too.
@@ -663,7 +720,9 @@ public final class ClusterEngine: @unchecked Sendable {
         func keepable(_ old: Cluster, _ g: [Int64]) -> Bool {
             if userNamed.contains(old.label.lowercased()) { return true }
             if ClusterEngine.looksLikeFileName(old.label) { return false }
-            return evidenceName(g.compactMap { files[$0] }) == nil
+            if evidenceName(shown(g).sorted().compactMap { files[$0] }) != nil { return false }
+            // "Photos" or "Photos 2026" on files that are no longer mostly photos.
+            return !ImageKind.isPlainName(old.label)
         }
         for g in groups {
             let set = shown(g)
@@ -699,7 +758,7 @@ public final class ClusterEngine: @unchecked Sendable {
             out.append((label, "\(members.count) files a program generated in \((dir as NSString).lastPathComponent).",
                         "Folders that differ only by a number: output of a tool, kept together.", members))
         }
-        try store.replaceClusters(out, tiers: graded.tier.mapValues(\.rawValue))
+        try store.replaceClusters(out, tiers: tier.mapValues(\.rawValue))
         store.setSetting("namingVersion", namingVersion)
 
         return try await nameUnnamed(progress: progress, isCancelled: isCancelled)

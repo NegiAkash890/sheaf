@@ -71,7 +71,7 @@ struct MenuBarPanel: View {
         }
     }
 
-    var words: [String] { (CollectionMention.parse(typed, in: state.clusters)?.rest ?? typed).components(separatedBy: CharacterSet.alphanumerics.inverted) }
+    var words: [String] { (CollectionMention.parse(typed, in: state.clusters)?.rest ?? CollectionMention.withoutQuestionMark(typed)).components(separatedBy: CharacterSet.alphanumerics.inverted) }
 
     // MARK: Search
 
@@ -268,11 +268,11 @@ struct MenuBarPanel: View {
             VStack(spacing: Gap.inside) {
                 if let c = o.cluster {
                     Book(label: c.label, count: c.memberIDs.count, cloth: state.cloth(c.id), logo: state.coverStamp(c.label), width: 168)
-                    Text(state.query.hasPrefix(">") ? "Press ↵ to go there" : "Press ↵, then type what to find in it").font(.note).foregroundStyle(Theme.ink)
+                    Text(state.query.hasPrefix(">") ? "Press ↵ to go there" : CollectionMention.typed(state.query)?.alone == true ? "Press ↵ to open it, ⇥ to search inside it" : "Press ↵ to search inside it").font(.note).foregroundStyle(Theme.ink)
                 } else {
                     if let p = o.path { FileIcon(path: p, size: 120) } else { SheafIcons.sized(o.icon, 56).foregroundStyle(Theme.accent) }
                     Text(o.title).font(.blockTitle).foregroundStyle(Theme.ink).multilineTextAlignment(.center).lineLimit(3)
-                    if let more = o.more { Text("Press ⇥ to add a name: \(more)").font(.note).foregroundStyle(Theme.ink) }
+                    if let more = o.more, state.query.hasPrefix(">") { Text("Press ⇥ to add a name: \(more)").font(.note).foregroundStyle(Theme.ink) }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -435,7 +435,7 @@ struct MenuBarPanel: View {
         .onChange(of: state.hitsQuery) { _, _ in selected = 0 }
         .onChange(of: state.quickPanelTick) { _, _ in searching = true; selected = 0; refreshRecents() }
         .task(id: "\(state.quickPanelTick)-\(state.files.count)") { await refreshNext() }
-        .task(id: state.query.hasPrefix(">")) { if state.query.hasPrefix(">") { await state.prepareOffers() } }
+        .task(id: [">", "@"].contains(state.query.prefix(1))) { if [">", "@"].contains(state.query.prefix(1)) { await state.prepareOffers() } }
         // Searches as you type, a moment after you pause, so Return is rarely needed.
         .task(id: state.query) {
             guard !typed.isEmpty, picks.isEmpty else { return }

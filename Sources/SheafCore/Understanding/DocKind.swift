@@ -13,13 +13,13 @@ public enum DocKind {
         ("offer letter", ["offer letter", "offerletter", "appointment letter", " loa "], ["pleased to offer", "letter of appointment", "offer of employment", "we are pleased to"]),
         ("experience letter", ["experience letter", "exp letter", "relieving", "internship completion", "internship certificate"], ["relieving letter", "to whom it may concern", "worked with us"]),
         // Tax papers: before "identity", because a tax return also says "Income Tax Department".
-        ("form 16", ["form 16", "form16"], ["certificate under section 203", "form no. 16"]),
+        ("form 16", ["form 16", "form16"], ["certificate under section 203", "form no. 16", "tan of employer"]),
         ("tax return", [" itr ", "itrv", "income tax return"], ["itr-v", "income tax return"]),
         // A passport-size photo is a photo of a person, not a passport.
         ("portrait photo", ["passport size", "passport photo", "pp size", "headshot", "profile photo", "profile pic", "selfie"], []),
         ("identity", ["aadhar", "aadhaar", "pan card", "pancard", "e pan", "passport", "driving licen", "learner licen", "voter id"], ["aadhaar", "unique identification", "income tax department", "permanent account number", "driving licence", "republic of india passport"]),
         ("job description", [" jd ", "job description", "jobdescription"], ["job description", "key responsibilities", "roles and responsibilities", "what you will do", "what you'll do", "who we are looking for", "about the role", "desired candidate profile"]),
-        ("payslip", ["payslip", "pay slip", "salary slip"], ["net pay", "gross earnings", "earnings deductions"]),
+        ("payslip", ["payslip", "pay slip", "salary slip"], ["net pay:", "net pay ", "net pay\n", "gross earnings", "earnings deductions"]),
         ("utility bill", ["electricity bill", "water bill", "gas bill", "broadband bill", "internet bill", "mobile bill", "phone bill", "utility bill"], ["units consumed", "meter reading", "consumer number", "consumer no"]),
         ("rent agreement", ["rent agreement", "rental agreement", "lease agreement", "leave and licen", "rent deed"], ["rent agreement", "rental agreement", "lessor", "lessee", "leave and licence"]),
         ("receipt", ["receipt", "invoice"], ["tax invoice", "amount paid", "payment received", "receipt no", "invoice number"]),

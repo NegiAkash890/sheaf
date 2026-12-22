@@ -32,6 +32,17 @@ private let shelf: [Cluster] = [("Goa Trip Planning", 9), ("Bengaluru Rental", 1
     #expect(CollectionMention.completing("hotel @go", with: "Goa Trip Planning") == "hotel @Goa Trip Planning ")
 }
 
+@Test func aQuestionMarkInFrontIsNotSomethingToLookFor() {
+    #expect(CollectionMention.withoutQuestionMark("? screenshots from today") == "screenshots from today")
+    #expect(CollectionMention.withoutQuestionMark("?") == "")
+    for q in ["? screenshots from today", "screenshots from today?", "screenshots from today ?"] {
+        let f = QueryFilters.parse(q)
+        #expect(f.filters.count == 2 && f.rest.isEmpty)
+    }
+    #expect(CollectionMention.typed("hotel @go")?.alone == false)
+    #expect(CollectionMention.typed("@go")?.name == "go")
+}
+
 @Test func aCommandHasAVerbAndWhatItIsAbout() {
     func p(_ q: String) -> [String?]? { QuickCommand.parse(q).map { [$0.verb, $0.argument] } }
     #expect(p(">") == ["", nil])

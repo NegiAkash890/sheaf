@@ -717,6 +717,7 @@ struct TopSearch: View {
                     let list = picks
                     if !list.isEmpty { pick(list[min(chosen, list.count - 1)]); return }
                     guard !state.query.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+                    if state.openMention(state.query) { focused = false; return }
                     state.runSearch(); state.section = .search
                 }
                 .onExitCommand { state.query = ""; focused = false }
@@ -744,7 +745,7 @@ struct TopSearch: View {
             }
         }
         .onChange(of: state.query) { _, _ in chosen = 0 }
-        .task(id: focused && state.query.hasPrefix(">")) { if focused, state.query.hasPrefix(">") { await state.prepareOffers() } }
+        .task(id: focused && [">", "@"].contains(state.query.prefix(1))) { if focused, [">", "@"].contains(state.query.prefix(1)) { await state.prepareOffers() } }
         .onChange(of: state.searchTick) { _, _ in
             focused = false
             DispatchQueue.main.async { focused = true }

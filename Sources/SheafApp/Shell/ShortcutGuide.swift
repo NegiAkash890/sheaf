@@ -10,9 +10,9 @@ enum ShortcutGuide {
         case .preview: return "Preview"
         case .search: return "Search"
         case .panel: return "Quick panel"
-        case .collection: return "Collection"
+        case .collection: return "Open"
         case .jump: return "Jump"
-        case .tips: return "Tips"
+        case .tips: return "Ask"
         }
     }
     var title: String {
@@ -20,9 +20,9 @@ enum ShortcutGuide {
         case .preview: return "Look inside a file"
         case .search: return "Search by what you remember"
         case .panel: return "Search from any app"
-        case .collection: return "Search one collection"
+        case .collection: return "Open a collection or a person"
         case .jump: return "Jump straight there"
-        case .tips: return "See all you can type"
+        case .tips: return "Ask for what you need"
         }
     }
     var how: String {
@@ -30,9 +30,9 @@ enum ShortcutGuide {
         case .preview: return "Point at a file, or click it once, then press Space. Press Space again to close it. The arrow keys go to the next file."
         case .search: return "Use your own words, a name, a kind of file or a date. Put words in quotes to match them exactly."
         case .panel: return "It opens over whatever you are doing. Type, choose with the arrow keys, and press Return to open the file."
-        case .collection: return "Type @ and the start of its name, press Return, then type what to find in it."
+        case .collection: return "Type @ and the start of a name, then press Return to open it. To search inside a collection, press Tab instead and type what to find."
         case .jump: return "Type > and where to go. Add a name to land on that person, collection, file or date. Tab fills in the rest."
-        case .tips: return "Type ? in the search field for a list to choose from."
+        case .tips: return "Type ? and what you want to find, in plain words. A ? on its own shows what else you can type."
         }
     }
 }
@@ -58,11 +58,12 @@ struct ShortcutHint: View {
     var examples: [(type: String, does: String)] {
         let biggest = state.clusters.filter { !$0.label.isEmpty }.max { $0.memberIDs.count < $1.memberIDs.count }?.label
         switch guide {
-        case .preview, .panel, .tips: return []
+        case .preview, .panel: return []
+        case .tips: return [("? screenshots from today", "a kind and a day"), ("? rent agreement", "what it is about"), ("?", "everything you can type")]
         case .search: return [("pdfs from last week", "a kind and a date"), ("larger than 100 MB", "a size"), ("from whatsapp", "where it came from")]
         case .collection:
             guard let b = biggest else { return [("@", "choose a collection")] }
-            return [("@", "choose a collection"), ("@\(b) ", "then what to find in it")]
+            return [("@", "choose a collection"), ("@\(b) ", "then what to find inside")]
         case .jump:
             var list: [(type: String, does: String)] = [("> people ", "then a name"), ("> open ", "then a file"), ("> due ", "your next dates")]
             if let b = biggest { list.insert(("> graph \(b.lowercased())", "that collection in the Graph"), at: 2) }
@@ -123,7 +124,7 @@ struct ShortcutHint: View {
         open = false
         after {
             state.query = words
-            if let c = words.first, !"@>?".contains(c) { state.runSearch(); state.section = .search } else { state.searchTick &+= 1 }
+            if let c = words.first, !"@>".contains(c), words != "?" { state.runSearch(); state.section = .search } else { state.searchTick &+= 1 }
         }
     }
     /// Once the card has closed, so the cursor can go to the window.

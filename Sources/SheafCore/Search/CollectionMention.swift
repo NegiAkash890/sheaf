@@ -62,6 +62,18 @@ public struct CollectionMention: Equatable {
         return found.sorted { ($0.start, -$0.cluster.memberIDs.count, $0.cluster.label) < ($1.start, -$1.cluster.memberIDs.count, $1.cluster.label) }.map(\.cluster)
     }
 
+    /// The words typed so far after "@", and whether anything stands before it. Nil when there is no "@".
+    public static func typed(_ query: String) -> (name: String, alone: Bool)? {
+        guard let i = at(query) else { return nil }
+        return (String(query[query.index(after: i)...]), query[..<i].allSatisfy(\.isWhitespace))
+    }
+
+    /// "? screenshots from today" is the search "screenshots from today".
+    public static func withoutQuestionMark(_ query: String) -> String {
+        let q = query.trimmingCharacters(in: .whitespaces)
+        return q.hasPrefix("?") ? String(q.drop { $0 == "?" || $0.isWhitespace }) : q
+    }
+
     /// The query with the full name put in, ready for the words to look for.
     public static func completing(_ query: String, with label: String) -> String {
         guard let i = at(query) else { return "@\(label) " }
