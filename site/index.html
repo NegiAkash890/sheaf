@@ -14,7 +14,6 @@
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:image" content="https://sheaf-site-nine-rouge.vercel.app/img/og-book.png">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="preload" href="look/sheaf.webp" as="image">
 <link rel="stylesheet" href="style.css">
 <script defer src="/analytics.js"></script>
 </head>
@@ -25,8 +24,7 @@
   <a class="keep" href="https://github.com/NegiAkash890/sheaf/releases/latest">Download</a>
 </div></header>
 <main>
-<section class="hero on-ink"><div class="wrap">
-  <div class="art" aria-hidden="true"><img src="look/sheaf.webp" width="1100" height="1478" alt=""></div>
+<section class="hero on-ink"><canvas id="gather" aria-hidden="true"></canvas><noscript><div class="art"><img src="look/sheaf.webp" width="1100" height="1478" alt=""></div></noscript><div class="wrap">
   <div class="say">
     <h1>Messy folders, turned into tidy collections.</h1>
     <p class="lead">Sheaf reads what is inside your files, groups them by what they are about, and finds anything by person, place, thing or idea. It all happens on your Mac.</p>
@@ -37,6 +35,7 @@
     <p class="meta">macOS 14 or later, on Apple Silicon. No account.</p>
   </div>
 </div></section>
+<div class="rise"><div class="wrap"><img class="shot" src="img/home.webp" width="2000" height="1250" alt="Sheaf’s home screen while it reads a folder: the largest collections as cloth-bound books, and a card where loose wheat stalks gather into a sheaf"></div></div>
 
 <section class="tidy" id="tidy" aria-labelledby="tidy-h"><div class="wrap">
   <div class="top">
@@ -44,7 +43,7 @@
     <p class="lead">This is the sample folder that comes with Sheaf, and the collections Sheaf made from it.</p></div>
     <button type="button" class="btn fill" id="tidy-go" hidden>Tidy this folder</button>
   </div>
-  <div class="pile" id="pile"><div class="shelf"><button type="button" class="bk" style="--c:url(look/cloth-0.webp);--d:0.088" aria-pressed="false"><i></i><span>Birds &amp; Flowers<small>14 files</small></span><svg class="st" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5a3 3 0 1 1 3 3m-3-3a3 3 0 1 0-3 3m3-3v1M9 8a3 3 0 1 0 3 3M9 8h1m5 0a3 3 0 1 1-3 3m3-3h-1m-2 3v-1" /> <circle cx="12" cy="8" r="2" /> <path d="M12 10v12" /> <path d="M12 22c4.2 0 7-1.667 7-5-4.2 0-7 1.667-7 5Z" /> <path d="M12 22c-4.2 0-7-1.667-7-5 4.2 0 7 1.667 7 5Z" /></svg></button><button type="button" class="bk" style="--c:url(look/cloth-1.webp);--d:0.082" aria-pressed="false"><i></i><span>Bengaluru Rental<small>10 files</small></span><svg class="st gold" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /> <path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg></button><button type="button" class="bk" style="--c:url(look/cloth-2.webp);--d:0.079" aria-pressed="false"><i></i><span>Goa Trip Planning<small>9 files</small></span><svg class="st" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z" /></svg></button><button type="button" class="bk" style="--c:url(look/cloth-3.webp);--d:0.077" aria-pressed="false"><i></i><span>Kitebase Sync<small>8 files</small></span><svg class="st gold" viewBox="0 0 24 24" aria-hidden="true"><polyline points="16 18 22 12 16 6" /> <polyline points="8 6 2 12 8 18" /></svg></button><button type="button" class="bk" style="--c:url(look/cloth-4.webp);--d:0.074" aria-pressed="false"><i></i><span>Career Development<small>7 files</small></span><svg class="st" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" /> <rect width="20" height="14" x="2" y="6" rx="2" /></svg></button><button type="button" class="bk" style="--c:url(look/cloth-5.webp);--d:0.074" aria-pressed="false"><i></i><span>Food &amp; Groceries<small>7 files</small></span><svg class="st gold" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2" /> <path d="M7 2v20" /> <path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7" /></svg></button><button type="button" class="bk loose" style="--d:0.079" aria-pressed="false"><i></i><span>Not in a collection<small>9 files</small></span></button></div></div>
+  <div class="pile" id="pile"><div class="shelf"><button type="button" class="bk" style="--c:url(look/cloth-1.webp);--d:0.088" aria-pressed="false"><i></i><span>Birds &amp; Flowers<small>14 files</small></span><svg class="st gold" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5a3 3 0 1 1 3 3m-3-3a3 3 0 1 0-3 3m3-3v1M9 8a3 3 0 1 0 3 3M9 8h1m5 0a3 3 0 1 1-3 3m3-3h-1m-2 3v-1" /> <circle cx="12" cy="8" r="2" /> <path d="M12 10v12" /> <path d="M12 22c4.2 0 7-1.667 7-5-4.2 0-7 1.667-7 5Z" /> <path d="M12 22c-4.2 0-7-1.667-7-5 4.2 0 7 1.667 7 5Z" /></svg></button><button type="button" class="bk" style="--c:url(look/cloth-0.webp);--d:0.082" aria-pressed="false"><i></i><span>Bengaluru Rental<small>10 files</small></span><svg class="st" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /> <path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg></button><button type="button" class="bk" style="--c:url(look/cloth-4.webp);--d:0.079" aria-pressed="false"><i></i><span>Goa Trip Planning<small>9 files</small></span><svg class="st" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z" /></svg></button><button type="button" class="bk" style="--c:url(look/cloth-5.webp);--d:0.077" aria-pressed="false"><i></i><span>Kitebase Sync<small>8 files</small></span><svg class="st gold" viewBox="0 0 24 24" aria-hidden="true"><polyline points="16 18 22 12 16 6" /> <polyline points="8 6 2 12 8 18" /></svg></button><button type="button" class="bk" style="--c:url(look/cloth-2.webp);--d:0.074" aria-pressed="false"><i></i><span>Career Development<small>7 files</small></span><svg class="st" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" /> <rect width="20" height="14" x="2" y="6" rx="2" /></svg></button><button type="button" class="bk" style="--c:url(look/cloth-3.webp);--d:0.074" aria-pressed="false"><i></i><span>Food &amp; Groceries<small>7 files</small></span><svg class="st gold" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2" /> <path d="M7 2v20" /> <path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7" /></svg></button><button type="button" class="bk loose" style="--d:0.079" aria-pressed="false"><i></i><span>Not in a collection<small>9 files</small></span></button></div></div>
   <div class="inside" id="inside" aria-live="polite"><p>The lease, receipts and bills for a flat in Bengaluru, and a race number that is only a loose fit.</p><ul><li>itr notes.txt</li><li>rent receipts.csv</li><li>race_bib.png</li><li>scan_2211.png</li><li>kal ka plan.txt</li><li>80C proofs.csv</li><li>Scan 14-06-2026.pdf</li><li>agreement_final_FINAL.pdf</li><li>Re_ geyser.txt</li><li>moving checklist.txt</li></ul></div>
 </div></section>
 
@@ -60,8 +59,8 @@
 
 <section class="app" id="app"><div class="wrap">
   <div class="split"><h2>Every collection is a book you can open</h2>
-  <p class="lead">Named by what is in it, thicker when it holds more. Drag a file to another book, or one book onto another to merge them. Undo is one click.</p></div>
-  <img class="shot big" src="img/collections.webp" width="2000" height="1250" loading="lazy" alt="Sheaf’s Collections screen: six cloth-bound books on a shelf, with Bengaluru Rental open and its ten files listed below">
+  <p class="lead">Named by what is in it, thicker when it holds more. Drag a file to another book, or one book onto another to merge them. Rename it, and give it a logo.</p></div>
+  <div class="stage"><img class="shot big" src="img/collections.webp" width="2000" height="1250" loading="lazy" alt="Sheaf’s Collections screen: six cloth-bound books on a shelf, with Bengaluru Rental open and its ten files listed below"></div>
   <div class="pair">
     <div><div class="obj"><span class="seal" aria-hidden="true">RK</span></div>
       <h3>Everything about one person</h3>
@@ -147,6 +146,7 @@
   <a href="docs.html">Docs</a><a href="faq.html">FAQ</a><a href="privacy.html">Privacy</a><a href="changelog.html">Changelog</a><a href="roadmap.html">Roadmap</a><a href="https://github.com/NegiAkash890/sheaf">GitHub</a><a href="https://github.com/NegiAkash890/sheaf/issues/new/choose">Report a problem</a>
   <p>No sign-up. Visits are counted only if you agree to it.</p>
 </div></footer>
+<script src="gather.js"></script>
 <script>
 /* The pile that sorts itself: every sample file starts loose, flies into its book, and can be put back. */
 (function(){
