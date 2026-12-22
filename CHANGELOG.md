@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.7 (coming next)
+## 0.1.7 (2026-12-22)
 
 - A new look. Collections are cloth-bound books on a shelf, names are wax seals, and dates are calendar leaves.
 - A shorter welcome: pick a folder, see what is in it, watch it gather, open the first book.

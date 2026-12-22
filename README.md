@@ -1,4 +1,4 @@
-[![Sheaf for macOS. Messy folders, turned into tidy collections. Free, local and reversible.](site/img/og.png)](https://github.com/NegiAkash890/sheaf/releases/latest)
+[![Sheaf for macOS. Messy folders, turned into tidy collections. Free, local and reversible.](site/img/og-book.png)](https://github.com/NegiAkash890/sheaf/releases/latest)
 
 <p align="center">
   <strong><a href="https://github.com/NegiAkash890/sheaf/releases/latest">Download for Mac ↓</a></strong>
@@ -22,8 +22,8 @@ Open **Help → Interactive Demo** and search for **the flat rent agreement**. F
     <th width="50%" align="left">Collections</th>
   </tr>
   <tr>
-    <td align="center" width="50%"><a href="screenshots/search.png"><img src="screenshots/search.png" width="100%" alt="Results for the flat rent agreement, with matching passages"></a></td>
-    <td align="center" width="50%"><a href="screenshots/collections.png"><img src="screenshots/collections.png" width="100%" alt="Bengaluru Rental expanded to show related files"></a></td>
+    <td align="center" width="50%"><a href="screenshots/search.png"><img src="screenshots/search.png" width="100%" alt="Results for: when does my flight leave, with the matching lines marked"></a></td>
+    <td align="center" width="50%"><a href="screenshots/collections.png"><img src="screenshots/collections.png" width="100%" alt="Collections as books on a shelf, with Bengaluru Rental open"></a></td>
   </tr>
   <tr>
     <td valign="top">Describe what you remember and read the matching passage in the results.</td>
@@ -35,7 +35,7 @@ Open **Help → Interactive Demo** and search for **the flat rent agreement**. F
   </tr>
   <tr>
     <td align="center" width="50%"><a href="screenshots/people.png"><img src="screenshots/people.png" width="100%" alt="Files that mention a selected person"></a></td>
-    <td align="center" width="50%"><a href="screenshots/graph.png"><img src="screenshots/graph.png" width="100%" alt="A map of linked collections"></a></td>
+    <td align="center" width="50%"><a href="screenshots/graph.png"><img src="screenshots/graph.png" width="100%" alt="Collections as books, tied with string where they have names in common"></a></td>
   </tr>
   <tr>
     <td valign="top">Pick a name to find documents that mention that person.</td>
@@ -72,7 +72,7 @@ Sheaf reads PDFs, Word documents, plain text and text in images locally. No acco
 ## Get started
 
 1. [Download Sheaf](https://github.com/NegiAkash890/sheaf/releases/latest), [verify the download](docs/INSTALL.md#1-download-and-verify) and drag Sheaf to **Applications**. Sheaf isn’t signed with an Apple Developer ID or notarised. Follow the [first-launch guide](docs/INSTALL.md#3-first-launch-important).
-2. Choose **Light** (1.6 GB) or **Bigger** (2.4 GB) and select **Set Up**. Sheaf can install [Ollama](https://ollama.com) for you.
+2. Pick a folder, then choose **Get the AI** (2.4 GB, once) or the lighter one (1.6 GB). Sheaf gets [Ollama](https://ollama.com) for you if it isn’t there.
 3. Add a folder with **⌘O** and search with **⌘F**.
 
 <details>
