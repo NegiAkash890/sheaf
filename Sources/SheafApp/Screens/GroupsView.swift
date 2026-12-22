@@ -55,6 +55,14 @@ struct GroupsView: View {
     }
 
     static let looseID: Int64 = -1
+    /// How wide the shelf is, so its books can be as big as the room allows.
+    @State private var shelfRoom: CGFloat = 0
+    /// Books on the open shelf share the whole width between them, within reason. With many collections the row scrolls.
+    var shelfBook: CGFloat {
+        let n = CGFloat(max(1, shownClusters.count + (loose.isEmpty || !groupFilter.isEmpty ? 0 : 1)))
+        let fit = (shelfRoom - Gap.page * 2 - Gap.item * (n - 1)) / n / Book.outer(1)
+        return min(max(fit.rounded(.down), few ? 116 : 108), 172)
+    }
     /// Few enough collections to stand on one shelf: the first one is open from the start.
     var few: Bool { state.clusters.count <= 8 }
     var openCluster: Cluster? { opened.flatMap { id in state.clusters.first { $0.id == id } } }
@@ -210,9 +218,9 @@ struct GroupsView: View {
     /// Every collection, standing on as many shelves as it takes.
     var bookcase: some View {
         ScrollView {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 138, maximum: 170), spacing: 0, alignment: .bottomLeading)], alignment: .leading, spacing: Gap.page) {
-                ForEach(shownClusters) { c in onShelf(book(c, width: 116)) }
-                if !loose.isEmpty && groupFilter.isEmpty { onShelf(looseBook(width: 116)) }
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 180, maximum: 216), spacing: 0, alignment: .bottomLeading)], alignment: .leading, spacing: Gap.page) {
+                ForEach(shownClusters) { c in onShelf(book(c, width: 152)) }
+                if !loose.isEmpty && groupFilter.isEmpty { onShelf(looseBook(width: 152)) }
             }
             .padding(.horizontal, Gap.page).padding(.top, Gap.page).padding(.bottom, Gap.section)
         }
@@ -226,11 +234,12 @@ struct GroupsView: View {
 
     /// All the books in one row, the open one pulled out a little.
     func shelf(_ id: Int64) -> some View {
-        ScrollViewReader { proxy in
+        let width = shelfBook
+        return ScrollViewReader { proxy in
             ScrollView(.horizontal) {
                 HStack(alignment: .bottom, spacing: Gap.item) {
-                    ForEach(shownClusters) { c in book(c, width: few ? 104 : 78).id(c.id) }
-                    if !loose.isEmpty && groupFilter.isEmpty { looseBook(width: few ? 104 : 78).id(Self.looseID) }
+                    ForEach(shownClusters) { c in book(c, width: width).id(c.id) }
+                    if !loose.isEmpty && groupFilter.isEmpty { looseBook(width: width).id(Self.looseID) }
                 }
                 .padding(.horizontal, Gap.page).padding(.top, Gap.panel)
             }
@@ -240,6 +249,9 @@ struct GroupsView: View {
             .onChange(of: id) { _, new in withAnimation(Motion.standard) { proxy.scrollTo(new, anchor: .center) } }
         }
         .fixedSize(horizontal: false, vertical: true)
+        .background(GeometryReader { g in
+            Color.clear.onAppear { shelfRoom = g.size.width }.onChange(of: g.size.width) { _, w in shelfRoom = w }
+        })
         .padding(.bottom, 3)
     }
 

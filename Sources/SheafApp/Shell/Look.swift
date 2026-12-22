@@ -145,7 +145,7 @@ struct Book: View {
 
     /// Pale gold on dark cloth, ink on light cloth.
     @ViewBuilder private var stamp: some View {
-        if let logo { SheafIcons.sized(logo.icon, (width * 0.33).rounded()).foregroundStyle(Look.stamping(cloth)).allowsHitTesting(false) } else { Color.clear }
+        if let logo { SheafIcons.sized(logo.icon, (width * 0.38).rounded()).foregroundStyle(Look.stamping(cloth)).allowsHitTesting(false) } else { Color.clear }
     }
 }
 
@@ -156,7 +156,7 @@ private struct BookLabel: View {
     var body: some View {
         // Small enough that the longest word fits on one line: a name never breaks in the middle of a word.
         let longest = CGFloat(label.split(separator: " ").map(\.count).max() ?? 6)
-        let size = max(7.5, min(15, max(9.5, width * 0.094), width * 0.59 / (longest * 0.6)))
+        let size = max(7.5, min(17, max(9.5, width * 0.1), width * 0.59 / (longest * 0.6)))
         VStack(alignment: .leading, spacing: 3) {
             Text(label.isEmpty ? "Naming" : label)
                 .font(.system(size: size, weight: .semibold)).foregroundStyle(Theme.deep)
