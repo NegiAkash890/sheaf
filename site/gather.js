@@ -31,7 +31,7 @@
       if(m>8){var f=ease((p-.95)/.05);x.globalAlpha=f;[[-1,-58,96],[1,52,112]].forEach(function(g){[['#8C7F5E',6.4],['#DCCDA2',4.8]].forEach(function(h){x.strokeStyle=h[0];x.lineWidth=h[1];x.beginPath();x.moveTo(g[0]*4,16);x.bezierCurveTo(g[1]*.6,12,g[1]*.95,48,g[1],g[2]);x.stroke()})})}
       x.restore()}}
   size();var t0=null,D=3400,done=calm;
-  if(calm)draw(1,0);else{draw(0,0);requestAnimationFrame(function f(t){if(t0===null)t0=t+350;var p=Math.min(1,Math.max(0,(t-t0)/D));draw(p,t/1000);if(p<1)requestAnimationFrame(f);else done=true})}
+  if(calm)draw(1,0);else{draw(0,0);requestAnimationFrame(function f(t){if(done)return;if(t0===null)t0=t+350;var p=Math.min(1,Math.max(0,(t-t0)/D));draw(p,t/1000);if(p<1)requestAnimationFrame(f);else done=true})}
   var r;addEventListener('resize',function(){clearTimeout(r);r=setTimeout(function(){size();if(done)draw(1,0)},80)});
   window.__gather=function(p){size();done=true;draw(p,1)};
 })();
