@@ -93,7 +93,8 @@ struct RootView: View {
                 .animation(.easeOut(duration: 0.2), value: state.undoNote?.id)
                 Rule()
                 HStack(spacing: 8) {
-                    StatusLine()
+                    // While files are being read, the card just above says how far it is; once is enough.
+                    if !state.busy && !gathered { StatusLine() }
                     Spacer()
                     HStack(spacing: 6) {
                         if [Section.library, .search, .groups, .people, .organise].contains(state.section) { ShortcutHint(guide: .preview) }
@@ -103,6 +104,7 @@ struct RootView: View {
                         ShortcutHint(guide: .jump)
                         ShortcutHint(guide: .tips)
                     }
+                    .fixedSize()
                     .font(.caption).foregroundStyle(.secondary)
                 }
                 .padding(.horizontal, Gap.page).padding(.vertical, 7)

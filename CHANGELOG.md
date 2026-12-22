@@ -7,6 +7,7 @@
 - Sheaf learns from you. Put two payslips in a collection and the next one goes there too. Open the same file for the same search twice and it comes first. Settings shows every lesson, with a button to forget it. All of it stays on this Mac.
 - The sidebar is sage linen with a stitched edge, and the open screen is a paper tab. The collections you made or named are at the bottom of it.
 - The shortcuts along the bottom of the window can be clicked. Each opens a card with how to use it and examples to try.
+- While files are being read, the count is shown once, in the progress card, and no longer in the bottom strip as well.
 - Bigger books in Collections. The scroll bar under them is gone: a paper tag at each end says how many more there are and turns to them.
 - Cmd 2 to Cmd 9 open the screens in the sidebar.
 - The quick panel and the menu bar panel no longer show a white strip above or below.
