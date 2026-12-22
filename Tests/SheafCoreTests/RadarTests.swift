@@ -33,6 +33,16 @@ private func ymd(_ d: Date) -> String {
     #expect(line("") == "Expires")
 }
 
+@Test func radarTitleSaysWhatExpires() {
+    func title(_ snippet: String, _ label: String) -> String { RadarItem(fileID: 1, label: label, date: Date(), snippet: snippet).title }
+    #expect(title("ith cream and methi. Passport expires 14 Mar 2027.", "Expires") == "Passport expires")
+    #expect(title("Koramangala. Insurance policy renewal due 5 Dec 2026. Thank y", "Renews") == "Insurance policy renews")
+    #expect(title("Thanks, Riya · Warranty valid until 30 Jun 2027", "Expires") == "Warranty expires")
+    #expect(title("Valid until 30 Jun 2027", "Expires") == "Expires")
+    #expect(title("Invoice 4417 due date 3 May 2027", "Due") == "Due")
+    #expect(title("Your licence is valid till 3 May 2027", "Expires") == "Licence expires")
+}
+
 @Test func mentionLineKeepsTheWordsAroundTheName() {
     let pages = ["Rent receipt\nReceived from Riya  Kapoor Rs. 28,500 for June\nSigned"]
     let m = MentionLine.find("riya kapoor", in: pages)

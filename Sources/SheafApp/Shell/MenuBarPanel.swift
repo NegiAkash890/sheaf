@@ -84,7 +84,7 @@ struct MenuBarPanel: View {
             if !wide && typed.isEmpty { if state.busy { stack } else if !state.clusters.isEmpty { bookRow } }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.deep)
+        .background(Theme.deep, ignoresSafeAreaEdges: [])
         .environment(\.colorScheme, .dark)
     }
 
@@ -142,7 +142,8 @@ struct MenuBarPanel: View {
     var bookNames: some View {
         HStack(alignment: .top, spacing: Gap.item) {
             ForEach(largest) { c in
-                Text(c.label).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(2).minimumScaleFactor(0.85)
+                Text(c.label).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .topLeading)
             }
         }
@@ -164,7 +165,7 @@ struct MenuBarPanel: View {
             HStack(spacing: Gap.item) {
                 CalendarLeaf(date: item.date, width: 38)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(item.short).font(.lineStrong).foregroundStyle(Theme.ink).lineLimit(1)
+                    Text(item.title).font(.lineStrong).foregroundStyle(Theme.ink).lineLimit(1)
                     Text(item.when).font(.note).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
@@ -252,7 +253,7 @@ struct MenuBarPanel: View {
                             .padding(Gap.inside).padding(.trailing, Gap.small)
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     } else {
-                        FileThumbnail(path: r.file.path, size: CGSize(width: 340, height: 284)).id(r.file.path)
+                        FileThumbnail(path: r.file.path, size: CGSize(width: 340, height: 284), whole: true).id(r.file.path)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

@@ -26,7 +26,8 @@ final class QuickLookThumbs {
             let req = QLThumbnailGenerator.Request(fileAt: URL(fileURLWithPath: path), size: size, scale: scale,
                                                    representationTypes: [.thumbnail, .lowQualityThumbnail])
             guard let rep = try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: req) else { return nil }
-            return NSImage(cgImage: rep.cgImage, size: size)
+            // The preview keeps the file's own shape; giving it the box's shape stretched it.
+            return NSImage(cgImage: rep.cgImage, size: NSSize(width: CGFloat(rep.cgImage.width) / scale, height: CGFloat(rep.cgImage.height) / scale))
         }
         inflight[k] = t
         let img = await t.value
@@ -40,6 +41,8 @@ final class QuickLookThumbs {
 struct FileThumbnail: View {
     let path: String
     var size: CGSize
+    /// Shows the whole picture with space around it, instead of filling the box and cutting the rest off.
+    var whole = false
     @State private var image: NSImage?
     @Environment(\.displayScale) private var scale
 
@@ -47,8 +50,8 @@ struct FileThumbnail: View {
         ZStack {
             Color.white
             if let image = image ?? QuickLookThumbs.shared.cached(path, size) {
-                Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
-                    .frame(width: size.width, height: size.height, alignment: .top)
+                Image(nsImage: image).resizable().aspectRatio(contentMode: whole ? .fit : .fill)
+                    .frame(width: size.width, height: size.height, alignment: whole ? .center : .top)
             } else {
                 Image(nsImage: IconCache.icon(path)).resizable().interpolation(.high).aspectRatio(contentMode: .fit)
                     .padding(size.height * 0.2)

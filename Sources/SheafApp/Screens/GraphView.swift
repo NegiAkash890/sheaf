@@ -216,7 +216,7 @@ struct GraphView: View {
     func title(_ p: GraphPlace) -> String {
         switch p {
         case .group(let id): return groupName[id] ?? "Collection"
-        case .files(let id): return id == GraphView.looseID ? "Not in a collection" : "Files in \(groupName[id] ?? "it")"
+        case .files(let id): return id == GraphView.looseID ? "Not in a collection" : "Files"
         case .file(let id): return fileName(id)
         case .name(let id): return names.names[id] ?? "Name"
         }
@@ -273,7 +273,7 @@ struct GraphView: View {
                         canvas
                     }
                 }
-                .frame(minWidth: 400)
+                .frame(minWidth: 400, maxWidth: .infinity, maxHeight: .infinity)
                 .background(Theme.board)
             }
         }
@@ -383,10 +383,10 @@ struct GraphView: View {
         Button { jump(toDepth: depth) } label: {
             Text(text.count > 28 ? String(text.prefix(26)) + "…" : text)
                 .fontWeight(current ? .semibold : .regular)
-                .foregroundStyle(current ? Theme.ink : Theme.accent)
+                .foregroundStyle(current ? Theme.ink : Theme.accent).lineLimit(1)
         }
         .buttonStyle(.plain)
-        .disabled(current)
+        .allowsHitTesting(!current)
         .help(text)
     }
 
@@ -853,7 +853,7 @@ struct GraphView: View {
         case .files(let gid)?:
             let members = Array(g.members(of: gid == GraphView.looseID ? nil : gid).prefix(150))
             let c = CGPoint(x: size.width / 2, y: size.height / 2)
-            let R = max(80, min(size.width, size.height) / 2 - 80)
+            let R = max(80, min(size.width, size.height) / 2 - 104)
             var at: [Int64: CGPoint] = [:]
             for (i, id) in members.enumerated() {
                 let d = R * 0.82 * CGFloat((Double(i) + 0.5) / Double(max(members.count, 1))).squareRoot()
@@ -898,7 +898,7 @@ struct GraphView: View {
             var angle: [Int64: Double] = [:]
             for (i, n) in ns.enumerated() {
                 let a = -Double.pi / 2 + 2 * Double.pi * Double(i) / Double(max(ns.count, 1))
-                let r = R * CGFloat(0.45 + 0.3 * (1 - n.strength / top))
+                let r = R * CGFloat(0.58 + 0.2 * (1 - n.strength / top))
                 let p = CGPoint(x: c.x + r * CGFloat(cos(a)), y: c.y + r * CGFloat(sin(a)))
                 at[n.fileID] = p; angle[n.fileID] = a
                 s.links.append(Link(a: c, b: p, width: 1 + 3 * CGFloat(n.strength / top), color: Theme.twine, why: n.reasons, twine: 0.55 * n.strength / top))
@@ -910,7 +910,7 @@ struct GraphView: View {
                 let n = perVia[via, default: 0]; perVia[via] = n + 1
                 let spread = 2 * Double.pi / Double(max(ns.count, 1)) * 0.28
                 let a = (angle[via] ?? 0) + (n == 0 ? -spread : spread)
-                let p = CGPoint(x: c.x + R * CGFloat(cos(a)), y: c.y + R * CGFloat(sin(a)))
+                let p = CGPoint(x: c.x + R * 1.08 * CGFloat(cos(a)), y: c.y + R * 1.08 * CGFloat(sin(a)))
                 s.links.append(Link(a: v, b: p, width: 0.8, color: Theme.twineEdge.opacity(0.4), why: g.reasons[Pair(via, f)] ?? []))
                 s.nodes.append(Node(kind: .file, id: f, at: p, r: 9, dimmed: true))
             }

@@ -17,6 +17,8 @@ enum Snapshotter {
             try? await Task.sleep(nanoseconds: 2_000_000_000)
             if let w = NSApp.windows.first(where: { $0.isVisible && $0.canBecomeMain }) { w.setContentSize(NSSize(width: Double(ProcessInfo.processInfo.environment["SHEAF_SHOT_WIDTH"] ?? "") ?? 1280, height: Double(ProcessInfo.processInfo.environment["SHEAF_SHOT_HEIGHT"] ?? "") ?? 800)); // Keep the whole window on the screen (the picture is of the window only).
                 if let sc = NSScreen.main { var f = w.frame; let v = sc.visibleFrame; f.size.width = min(f.width, v.width); f.size.height = min(f.height, v.height); f.origin = NSPoint(x: v.minX, y: v.maxY - f.height); w.setFrame(f, display: true) }
+                // It looks like the real app, so a stray click would change what is photographed.
+                w.ignoresMouseEvents = true
                 NSApp.activate(ignoringOtherApps: true); w.orderFrontRegardless(); w.makeKey() }
             try? await Task.sleep(nanoseconds: 2_500_000_000)
             if ProcessInfo.processInfo.environment["SHEAF_SHOT_LAYOUT"] != nil {
@@ -132,8 +134,9 @@ enum Snapshotter {
                     }
                 }
             }
-            let host = NSHostingView(rootView: MenuBarPanel().environmentObject(state).tint(Theme.accent))
-            let panel = NSWindow(contentRect: NSRect(origin: .zero, size: host.fittingSize), styleMask: [.titled], backing: .buffered, defer: false)
+            let host = QuickPanel.content(MenuBarPanel().environmentObject(state).tint(Theme.accent).focusEffectDisabled())
+            let panel = NSWindow(contentRect: NSRect(origin: .zero, size: host.fittingSize), styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false)
+            QuickPanel.dress(panel)
             panel.contentView = host
             panel.center(); panel.orderFront(nil)
             try? await Task.sleep(nanoseconds: 1_200_000_000)
@@ -152,8 +155,9 @@ enum Snapshotter {
             state.busy = false; state.progress = nil
             panel.orderOut(nil)
             state.query = "rent agreement"; state.runSearch()
-            let wideHost = NSHostingView(rootView: MenuBarPanel(onDismiss: {}).environmentObject(state).tint(Theme.accent))
-            let widePanel = NSWindow(contentRect: NSRect(origin: .zero, size: wideHost.fittingSize), styleMask: [.titled], backing: .buffered, defer: false)
+            let wideHost = QuickPanel.content(MenuBarPanel(onDismiss: {}).environmentObject(state).tint(Theme.accent).focusEffectDisabled())
+            let widePanel = NSWindow(contentRect: NSRect(origin: .zero, size: wideHost.fittingSize), styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false)
+            QuickPanel.dress(widePanel)
             widePanel.contentView = wideHost; widePanel.center(); widePanel.orderFront(nil)
             try? await Task.sleep(nanoseconds: 3_000_000_000)
             if let img = windowServerImage(widePanel) { try? NSBitmapImageRep(cgImage: img).representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent("quick-panel.png")) }

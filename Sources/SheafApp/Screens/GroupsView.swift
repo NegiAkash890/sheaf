@@ -533,12 +533,8 @@ struct MergeSheet: View {
                     .allowsHitTesting(false)
             }
             relatedness
-            Picker("", selection: $mode) {
-                Text(targetIsLoose ? "Ungroup all" : (sourceIsLoose ? "Add all" : "Combine all")).tag(Mode.all)
-                Text("Move some files").tag(Mode.some)
-                if !sourceIsLoose || !targetIsLoose { Text("New collection from both").tag(Mode.new) }
-            }
-            .pickerStyle(.segmented).labelsHidden()
+            SheafTabs(options: [(value: Mode.all, title: targetIsLoose ? "Ungroup all" : (sourceIsLoose ? "Add all" : "Combine all")),
+                                (value: Mode.some, title: "Move some files"), (value: Mode.new, title: "New collection from both")], selection: $mode)
 
             switch mode {
             case .all: allPane
@@ -550,13 +546,14 @@ struct MergeSheet: View {
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             HStack {
                 Spacer()
-                Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
-                Button(actionTitle) { apply(); dismiss() }
+                Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction).buttonStyle(.sheafSecondary)
+                Button(actionTitle) { apply(); dismiss() }.buttonStyle(.sheafPrimary)
                     .keyboardShortcut(.defaultAction).disabled(!canApply)
             }
         }
-        .padding(20)
+        .padding(Gap.panel)
         .frame(width: mode == .all ? 540 : 620)
+        .background(Theme.page)
         .onAppear {
             onRight = Set(targetFiles)
             if !sourceIsLoose && !targetIsLoose {

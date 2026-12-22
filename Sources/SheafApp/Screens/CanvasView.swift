@@ -348,6 +348,7 @@ struct CanvasView: View {
             .scaleEffect(zoom, anchor: .topLeading)
             .frame(width: size.width * zoom, height: size.height * zoom, alignment: .topLeading)
         }
+        .scrollIndicators(.never)
         .simultaneousGesture(MagnifyGesture()
             .onChanged { v in
                 if zoomStart == nil { zoomStart = zoom }

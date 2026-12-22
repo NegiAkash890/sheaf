@@ -225,7 +225,7 @@ struct LibraryView: View {
                   }
                 }
             }
-            .frame(minWidth: 400)
+            .frame(minWidth: 400, maxWidth: .infinity, maxHeight: .infinity)
             if state.showInspector, let f = state.selectedFile {
                 FileDetailView(file: f).frame(minWidth: 280, idealWidth: 340, maxWidth: 680)   // drag the divider to widen
             }

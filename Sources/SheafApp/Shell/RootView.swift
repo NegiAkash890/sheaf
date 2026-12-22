@@ -105,15 +105,11 @@ struct RootView: View {
             .toolbarBackground(.hidden, for: .windowToolbar)
             .toolbarColorScheme(.dark, for: .windowToolbar)
             .toolbar {
-                ToolbarItemGroup(placement: .navigation) {
-                    Button { state.goBack() } label: { Label { Text("Back") } icon: { SheafIcons.sized("chevron.left", 17).foregroundStyle(.white.opacity(state.backStack.isEmpty ? 0.35 : 1)) } }
-                        .disabled(state.backStack.isEmpty)
-                        .help("Back (⌘[)")
-                        .keyboardShortcut("[", modifiers: .command)
-                    Button { state.goForward() } label: { Label { Text("Forward") } icon: { SheafIcons.sized("chevron.right", 17).foregroundStyle(.white.opacity(state.forwardStack.isEmpty ? 0.35 : 1)) } }
-                        .disabled(state.forwardStack.isEmpty)
-                        .help("Forward (⌘])")
-                        .keyboardShortcut("]", modifiers: .command)
+                // No glass behind these on macOS 26: in light mode it is pale, and white arrows vanish on it.
+                if #available(macOS 26, *) {
+                    ToolbarItemGroup(placement: .navigation) { backAndForward }.sharedBackgroundVisibility(.hidden)
+                } else {
+                    ToolbarItemGroup(placement: .navigation) { backAndForward }
                 }
                 // The screen's name, and beside it which folder it shows, as plain text rather than a button.
                 if #available(macOS 26, *) {
@@ -123,7 +119,11 @@ struct RootView: View {
                 }
                 // Push refresh and search to the right edge.
                 if #available(macOS 26, *) { ToolbarSpacer(.flexible) }
-                ToolbarItem(placement: .primaryAction) { refreshButton }
+                if #available(macOS 26, *) {
+                    ToolbarItem(placement: .primaryAction) { refreshButton }.sharedBackgroundVisibility(.hidden)
+                } else {
+                    ToolbarItem(placement: .primaryAction) { refreshButton }
+                }
             }
         }
         // One real search field, the system's own, at the right of the toolbar on every screen.
@@ -212,6 +212,17 @@ struct RootView: View {
         }
         .font(.callout)
         .padding(.horizontal, 10).padding(.vertical, 10)
+    }
+
+    @ViewBuilder var backAndForward: some View {
+        Button { state.goBack() } label: { Label { Text("Back") } icon: { SheafIcons.sized("chevron.left", 17).foregroundStyle(.white.opacity(state.backStack.isEmpty ? 0.35 : 1)) } }
+            .disabled(state.backStack.isEmpty)
+            .help("Back (⌘[)")
+            .keyboardShortcut("[", modifiers: .command)
+        Button { state.goForward() } label: { Label { Text("Forward") } icon: { SheafIcons.sized("chevron.right", 17).foregroundStyle(.white.opacity(state.forwardStack.isEmpty ? 0.35 : 1)) } }
+            .disabled(state.forwardStack.isEmpty)
+            .help("Forward (⌘])")
+            .keyboardShortcut("]", modifiers: .command)
     }
 
     /// Just an icon until there is something new to read; then it says how many files.
@@ -423,7 +434,7 @@ struct ProgressPanel: View {
             HStack {
                 Text("Working on this Mac").font(.headline)
                 Spacer()
-                if state.progress != nil { Button("Stop") { state.cancel() }.controlSize(.small) }
+                if state.progress != nil { Button("Stop") { state.cancel() }.buttonStyle(.sheafSecondary).controlSize(.small) }
                 Button { withAnimation(.easeOut(duration: 0.2)) { minimised = true } } label: {
                     SIcon("minus").font(.system(size: 14, weight: .semibold)).frame(width: 26, height: 24).contentShape(Rectangle())
                 }

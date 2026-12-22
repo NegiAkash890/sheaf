@@ -92,7 +92,7 @@ func addIndexed(_ s: Store, root: Int64, name: String, vector: [Float], entities
     try s.removeFromGroups(fileIDs: [e])
     #expect(try s.cluster(forFile: b)?.label == "Beta")
     #expect(try s.cluster(forFile: e) == nil)
-    #expect(try s.clusters().map { $0.label } == ["Alpha", "Beta"])
+    #expect(try s.clusters().map { $0.label } == ["Beta"])      // Alpha is down to one file, and those are not shown
 
     // Automatic regrouping must respect both choices. Every group keeps a known name here,
     // so the reasoning model is never called (the client below points at nothing useful).

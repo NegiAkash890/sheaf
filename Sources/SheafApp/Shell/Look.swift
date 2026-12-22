@@ -347,13 +347,6 @@ extension RadarItem {
         if d == 0 { return "today" }
         return d > 0 ? "in \(d) \(d == 1 ? "day" : "days")" : "\(-d) \(d == -1 ? "day" : "days") ago"
     }
-    /// The headline without the date the leaf beside it already shows: "Passport expires".
-    var short: String {
-        let cut = headline.replacingOccurrences(of: "[\\s:,\\-–]*(on\\s+)?" + ExpiryRadar.dateWords + ".*$", with: "", options: [.regularExpression, .caseInsensitive])
-            .trimmingCharacters(in: CharacterSet(charactersIn: " .,:;-–"))
-        let says = cut.range(of: "expir|valid|renew|due|matur|end", options: [.regularExpression, .caseInsensitive]) != nil
-        return says && cut.count >= 4 ? cut : label
-    }
 }
 
 // MARK: Files
@@ -413,7 +406,7 @@ struct InkHeader<Below: View, Actions: View>: View {
         }
         .padding(.horizontal, Gap.page).padding(.top, Gap.small).padding(.bottom, small ? Gap.inside : Gap.panel)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.deep)
+        .background(Theme.deep, ignoresSafeAreaEdges: .top)
         .environment(\.colorScheme, .dark)
     }
 }

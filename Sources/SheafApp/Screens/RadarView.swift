@@ -75,7 +75,7 @@ struct RadarView: View {
             CalendarLeaf(date: item.date, width: 124)
             VStack(alignment: .leading, spacing: Gap.hair) {
                 Text("Next date, \(item.when)").font(.system(size: 16)).foregroundStyle(Theme.onInk)
-                Text(item.short).font(.pageTitle).tracking(-0.8).foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader)
+                Text(item.title).font(.pageTitle).tracking(-0.8).foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader)
                 (Text("Found in \(name): ") + Text(marked(MentionLine(before: "", match: item.headline, after: ""))))
                     .font(.line).foregroundStyle(Theme.onInk).lineLimit(2)
                 HStack(spacing: Gap.small) {
@@ -88,7 +88,7 @@ struct RadarView: View {
         }
         .padding(.horizontal, Gap.page).padding(.top, Gap.small).padding(.bottom, Gap.panel)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.deep)
+        .background(Theme.deep, ignoresSafeAreaEdges: .top)
         .previewOnHover(item.fileID)
     }
 
@@ -98,7 +98,7 @@ struct RadarView: View {
             HStack(spacing: Gap.inside) {
                 CalendarLeaf(date: item.date, width: 44)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(item.short).font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(2)
+                    Text(item.title).font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(2)
                     Text(state.allFiles[item.fileID]?.name ?? "File").font(.note).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                 }
                 Spacer(minLength: Gap.small)

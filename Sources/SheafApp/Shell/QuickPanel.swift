@@ -94,6 +94,21 @@ final class QuickPreview: NSObject, QLPreviewPanelDataSource, QLPreviewPanelDele
 @MainActor
 final class QuickPanel {
     static let shared = QuickPanel()
+
+    /// The panel's content. The window keeps a title bar for its rounded corners and shadow, but the content
+    /// takes no notice of it: without this the search box sat below an empty strip as tall as the title bar.
+    static func content<V: View>(_ view: V) -> NSView {
+        let host = NSHostingView(rootView: view)
+        host.safeAreaRegions = []
+        return host
+    }
+    static func dress(_ w: NSWindow) {
+        w.titleVisibility = .hidden
+        w.titlebarAppearsTransparent = true
+        w.titlebarSeparatorStyle = .none
+        w.backgroundColor = NSColor(Theme.page)
+        for b in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] { w.standardWindowButton(b)?.isHidden = true }
+    }
     private var panel: KeyPanel?
 
     var isVisible: Bool { panel?.isVisible ?? false }
@@ -106,22 +121,19 @@ final class QuickPanel {
         if let p = panel, p.isVisible { p.orderOut(nil); return }
         if panel != nil, fromMenuBar != (anchor != nil) {
             fromMenuBar = anchor != nil
-            panel?.contentView = NSHostingView(rootView: MenuBarPanel(onDismiss: { [weak panel] in panel?.orderOut(nil) }, fromMenuBar: fromMenuBar).environmentObject(state).focusEffectDisabled())
+            panel?.contentView = Self.content(MenuBarPanel(onDismiss: { [weak panel] in panel?.orderOut(nil) }, fromMenuBar: fromMenuBar).environmentObject(state).focusEffectDisabled())
         }
         fromMenuBar = anchor != nil
         if panel == nil {
             let p = KeyPanel(contentRect: NSRect(x: 0, y: 0, width: 360, height: 420),
                              styleMask: [.titled, .fullSizeContentView, .nonactivatingPanel], backing: .buffered, defer: false)
-            p.titleVisibility = .hidden
-            p.titlebarAppearsTransparent = true
-            p.backgroundColor = NSColor(Theme.page)
+            Self.dress(p)
             p.isFloatingPanel = true
             p.level = .floating
             p.hidesOnDeactivate = false
             p.isMovableByWindowBackground = true
             p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-            for b in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] { p.standardWindowButton(b)?.isHidden = true }
-            p.contentView = NSHostingView(rootView: MenuBarPanel(onDismiss: { [weak p] in p?.orderOut(nil) }, fromMenuBar: fromMenuBar).environmentObject(state).focusEffectDisabled())
+            p.contentView = Self.content(MenuBarPanel(onDismiss: { [weak p] in p?.orderOut(nil) }, fromMenuBar: fromMenuBar).environmentObject(state).focusEffectDisabled())
             panel = p
         }
         guard let p = panel else { return }

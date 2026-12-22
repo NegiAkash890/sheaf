@@ -1,9 +1,10 @@
 import SwiftUI
 import AppKit
 
-/// Two small AppKit fixes that SwiftUI cannot express:
+/// Three small AppKit fixes that SwiftUI cannot express:
 /// 1. the sidebar can never be dragged shut (there is no toggle to bring it back), and
-/// 2. every scroll view uses the slim overlay scrollbar, whatever the system "Show scroll bars" setting is.
+/// 2. every scroll view uses the slim overlay scrollbar, whatever the system "Show scroll bars" setting is, and
+/// 3. the toolbar, which lies on dark green, draws its search field for a dark background in light mode too.
 struct WindowTweaks: NSViewRepresentable {
     func makeNSView(context: Context) -> TweakView { TweakView() }
     func updateNSView(_ view: TweakView, context: Context) { view.apply() }
@@ -33,6 +34,10 @@ struct WindowTweaks: NSViewRepresentable {
             window?.autorecalculatesKeyViewLoop = false   // adding views no longer re-plans the whole Tab order (it cost ~8% of a screen switch)
             lockSidebar(in: content)
             slimScrollers(in: root)
+            // The close button sits in the title bar, whose container also holds the toolbar.
+            if let bar = window?.standardWindowButton(.closeButton)?.superview?.superview, bar !== root, bar.appearance?.name != .darkAqua {
+                bar.appearance = NSAppearance(named: .darkAqua)
+            }
         }
 
         private func lockSidebar(in vc: NSViewController) {

@@ -440,7 +440,7 @@ struct Hero: View {
         .frame(maxWidth: 560, alignment: .leading)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(alignment: .trailing) { LookPicture(name: "sheaf-lying").frame(width: 430) }
-        .background(Theme.deep)
+        .background(Theme.deep, ignoresSafeAreaEdges: .top)
         .clipped()
     }
 }
@@ -471,7 +471,7 @@ struct NounsCard: View {
     func line<A: View, B: View>(first: A, _ inFiles: Text, _ found: Text, @ViewBuilder _ rest: () -> B) -> some View {
         HStack(spacing: Gap.inside) {
             first.frame(width: 96, alignment: .leading)
-            inFiles.monospacedDigit().lineLimit(1).frame(width: 74, alignment: .leading)
+            inFiles.monospacedDigit().lineLimit(1).frame(width: 86, alignment: .leading)
             found.monospacedDigit().lineLimit(1).frame(width: 66, alignment: .leading)
             HStack(spacing: Gap.panel) { rest() }.lineLimit(1)
             Spacer(minLength: 0)
