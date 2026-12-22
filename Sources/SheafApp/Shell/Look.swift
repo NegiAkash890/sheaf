@@ -167,6 +167,78 @@ private struct PageEdges: View {
     }
 }
 
+/// A collection's book lying flat, seen from its spine, for places too narrow to stand books in.
+/// The spine is long, so the whole name fits on its label. More files make a thicker book.
+struct LyingBook: View {
+    let label: String
+    let count: Int
+    let cloth: Int
+    let width: CGFloat
+    var pulled = false
+
+    static func height(_ count: Int) -> CGFloat { (26 + min(8, CGFloat(log2(Double(max(count, 1)))) * 1.05)).rounded() }
+    /// Books in a pile are never quite the same length or quite in line.
+    static func room(_ i: Int, in full: CGFloat) -> (width: CGFloat, lead: CGFloat) {
+        let k = [(1.0, 0.0), (0.93, 0.045), (0.975, 0.012), (0.90, 0.07), (0.945, 0.025), (0.92, 0.055), (0.97, 0.0)][i % 7]
+        return ((full * CGFloat(k.0)).rounded(), (full * CGFloat(k.1)).rounded())
+    }
+
+    var body: some View {
+        let h = Self.height(count)
+        ClothFill(index: cloth)
+            .overlay(alignment: .leading) { bands.padding(.leading, 11) }
+            .overlay(alignment: .trailing) { bands.padding(.trailing, 11) }
+            // The spine is rounded: a little light along the top, a little shade along the bottom.
+            .overlay(alignment: .top) { Color.white.opacity(0.22).frame(height: 1) }
+            .overlay(alignment: .bottom) { Color.black.opacity(0.20).frame(height: 2) }
+            .overlay(alignment: .leading) {
+                HStack(spacing: Gap.small) {
+                    Text(label.isEmpty ? "Naming" : label).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(Theme.deep).lineLimit(1).truncationMode(.tail)
+                    Text("\(count)").font(.system(size: 12)).foregroundStyle(Theme.labelNote).monospacedDigit().fixedSize()
+                }
+                .padding(.horizontal, 9).frame(height: h - 8).background(Theme.cream)
+                .padding(.leading, 26).padding(.trailing, 22)
+            }
+            .frame(width: width, height: h)
+            .clipShape(RoundedRectangle(cornerRadius: 3))
+            .offset(x: pulled ? 6 : 0)
+            .animation(Motion.quick, value: pulled)
+            .contentShape(Rectangle())
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(label), \(count) \(count == 1 ? "file" : "files")")
+    }
+
+    private var bands: some View {
+        HStack(spacing: 3) { Color.black.opacity(0.22).frame(width: 1); Color.black.opacity(0.22).frame(width: 1) }
+    }
+}
+
+/// Collections in a pile, the largest at the bottom. Clicking one opens it.
+struct BookPile: View {
+    @EnvironmentObject var state: AppState
+    let clusters: [Cluster]
+    let width: CGFloat
+    var open: ((Int64) -> Void)? = nil
+    @State private var hover: Int64?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            ForEach(Array(clusters.enumerated()).reversed(), id: \.element.id) { i, c in
+                let room = LyingBook.room(i, in: width)
+                LyingBook(label: c.label, count: c.memberIDs.count, cloth: state.cloth(c.id), width: room.width, pulled: open != nil && hover == c.id)
+                    .onTapGesture { open?(c.id) }
+                    .onHover { hover = $0 ? c.id : (hover == c.id ? nil : hover) }
+                    .accessibilityAddTraits(open == nil ? [] : .isButton)
+                    .accessibilityAction { open?(c.id) }
+                    .padding(.leading, room.lead)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .frame(width: width, alignment: .leading)
+        .animation(Motion.spring, value: clusters.count)
+    }
+}
+
 /// The same book small enough to stand beside a name in a line of text.
 struct SmallBook: View {
     let color: Color

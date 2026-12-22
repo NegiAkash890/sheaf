@@ -46,23 +46,12 @@ struct OnboardingView: View {
         case .folder:
             LookPicture(name: "paper-edges", alignment: .leading)
         case .reading:
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(spacing: 0) {
                 Spacer(minLength: 0)
-                ForEach(Array(state.clusters.filter { !$0.label.isEmpty }.prefix(7).enumerated()), id: \.element.id) { i, c in
-                    ClothFill(index: state.cloth(c.id))
-                        .overlay(alignment: .leading) {
-                            Text(c.label).font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.deep).lineLimit(1)
-                                .padding(.horizontal, Gap.small).frame(height: 22).background(Theme.cream).padding(.horizontal, 14)
-                        }
-                        .frame(width: 172 + CGFloat((i * 37) % 28), height: 42)
-                        .clipShape(RoundedRectangle(cornerRadius: 3))
-                        .padding(.leading, CGFloat((i * 23) % 20) + 12)
-                        .transition(.move(edge: .top).combined(with: .opacity))
-                }
+                BookPile(clusters: Array(state.clusters.filter { !$0.label.isEmpty }.sorted { $0.memberIDs.count > $1.memberIDs.count }.prefix(9)), width: 204)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
             .background(Theme.deep)
-            .animation(Motion.spring, value: state.clusters.count)
         default:
             LookPicture(name: "sheaf").background(Theme.deep)
                 .overlay(alignment: .bottomTrailing) {

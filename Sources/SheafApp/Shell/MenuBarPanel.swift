@@ -81,7 +81,7 @@ struct MenuBarPanel: View {
                 }
             }
             .padding(.horizontal, Gap.panel - 4).padding(.vertical, Gap.inside)
-            if !wide && typed.isEmpty { if state.busy { stack } else if !state.clusters.isEmpty { bookRow } }
+            if !wide && typed.isEmpty && !largest.isEmpty { pile }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.deep, ignoresSafeAreaEdges: [])
@@ -90,29 +90,10 @@ struct MenuBarPanel: View {
 
     var largest: [Cluster] { Array(state.clusters.filter { !$0.label.isEmpty }.sorted { $0.memberIDs.count > $1.memberIDs.count }.prefix(5)) }
 
-    /// The five largest collections, standing on the edge of the panel.
-    var bookRow: some View {
-        HStack(alignment: .bottom, spacing: Gap.item) {
-            ForEach(Array(largest.enumerated()), id: \.element.id) { i, c in
-                Button { showGroup(c.id) } label: {
-                    PlainBook(cloth: state.cloth(c.id), width: 48).frame(height: [54, 64, 60, 58, 55][i], alignment: .top).clipped()
-                }
-                .buttonStyle(.plain).frame(maxWidth: .infinity, alignment: .leading).help("Open \(c.label)")
-            }
-        }
-        .padding(.horizontal, Gap.panel - 4).padding(.top, Gap.hair)
-    }
-
-    /// While files are read: a stack that grows with the collections found.
-    var stack: some View {
-        VStack(alignment: .leading, spacing: 1) {
-            ForEach(Array(largest.prefix(4).enumerated()), id: \.element.id) { i, c in
-                ClothFill(index: state.cloth(c.id)).frame(width: [156, 190, 170, 204][i], height: 17)
-                    .clipShape(RoundedRectangle(cornerRadius: 2)).padding(.leading, [28, 8, 22, 0][i])
-            }
-        }
-        .padding(.horizontal, Gap.panel - 4).padding(.top, Gap.small)
-        .frame(maxWidth: .infinity, alignment: .leading)
+    /// The largest collections in a pile on the edge of the panel. While files are read it grows as they are found.
+    var pile: some View {
+        BookPile(clusters: largest, width: 360 - 2 * (Gap.panel - 4)) { showGroup($0) }
+            .padding(.horizontal, Gap.panel - 4).padding(.top, 2)
     }
 
     func showGroup(_ id: Int64) {
@@ -126,7 +107,6 @@ struct MenuBarPanel: View {
         Rectangle().fill(Theme.twine).frame(height: 4)
         if typed.isEmpty {
             if state.busy { reading } else {
-                if !state.clusters.isEmpty { bookNames }
                 if proposed > 0 { plan }
                 if let next { coming(next) }
                 recentList
@@ -137,17 +117,6 @@ struct MenuBarPanel: View {
             more.padding(.horizontal, Gap.panel - 4).padding(.bottom, Gap.item)
         }
         footer
-    }
-
-    var bookNames: some View {
-        HStack(alignment: .top, spacing: Gap.item) {
-            ForEach(largest) { c in
-                Text(c.label).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .topLeading)
-            }
-        }
-        .padding(.horizontal, Gap.panel - 4).padding(.vertical, Gap.small + 2)
     }
 
     var plan: some View {
@@ -379,22 +348,6 @@ struct MenuBarPanel: View {
             refreshRecents(); searching = true
             if onDismiss == nil { state.openMainWindow = { openWindow(id: "main"); NSApp.activate(ignoringOtherApps: true) } }
         }
-    }
-}
-
-/// A small book with an empty label, for the panel's shelf.
-private struct PlainBook: View {
-    let cloth: Int
-    let width: CGFloat
-    var body: some View {
-        ZStack(alignment: .topLeading) {
-            Rectangle().fill(Color(red: 0.90, green: 0.88, blue: 0.82)).frame(width: 6, height: width * 1.3 - 3).offset(x: width - 2, y: 2)
-            ClothFill(index: cloth).frame(width: width, height: width * 1.3)
-                .overlay(alignment: .leading) { Color.black.opacity(0.22).frame(width: 1).padding(.leading, width * 0.1) }
-                .clipShape(RoundedRectangle(cornerRadius: 2))
-            Theme.cream.frame(width: width * 0.56, height: width * 0.46).offset(x: width * 0.26, y: width * 0.18)
-        }
-        .frame(width: width + 5, height: width * 1.3, alignment: .topLeading)
     }
 }
 
