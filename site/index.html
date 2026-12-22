@@ -5,293 +5,225 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sheaf: messy folders, turned into tidy collections</title>
 <meta name="description" content="Sheaf is a free Mac app that reads what is inside your files, sorts them into collections and lets you find anything by person, place, thing or idea. The AI runs on your Mac. You approve every move and can undo it.">
+<meta name="theme-color" content="#0E3B30">
 <link rel="icon" href="img/icon.png">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Sheaf: messy folders, turned into tidy collections">
 <meta property="og:description" content="A free Mac app that reads what is inside your files, sorts them into collections and lets you find anything by person, place, thing or idea. The AI runs on your Mac.">
-<meta property="og:image" content="https://sheaf-site-nine-rouge.vercel.app/img/og.png">
+<meta property="og:image" content="https://sheaf-site-nine-rouge.vercel.app/img/og-book.png">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
-<meta name="twitter:image" content="https://sheaf-site-nine-rouge.vercel.app/img/og.png">
+<meta name="twitter:image" content="https://sheaf-site-nine-rouge.vercel.app/img/og-book.png">
 <meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="look/sheaf.webp" as="image">
 <link rel="stylesheet" href="style.css">
 <script defer src="/analytics.js"></script>
 </head>
 <body>
-<header class="nav"><div class="wrap">
+<header class="nav on-ink"><div class="wrap">
   <a class="brand" href="./"><img src="img/icon.png" alt="">Sheaf</a>
-  <a href="#tour">The app</a><a href="#compare">Compare</a><a href="#requirements">Requirements</a><a href="https://github.com/NegiAkash890/sheaf/releases/latest">Download</a>
-  <a class="keep" href="https://github.com/NegiAkash890/sheaf">GitHub</a>
+  <a href="#app">The app</a><a href="#compare">Compare</a><a href="docs.html">Docs</a><a href="https://github.com/NegiAkash890/sheaf">GitHub</a>
+  <a class="keep" href="https://github.com/NegiAkash890/sheaf/releases/latest">Download</a>
 </div></header>
-
-<section class="hero first" style="border:0"><div class="wrap">
-  <h1>Messy folders, turned into tidy collections.</h1>
-  <p class="sub">Sheaf reads what is inside your files, groups them by what they are about, and lets you find anything by <mark class="hl">person, place, thing or idea</mark>, not by file name. It is <mark class="hl">free</mark>, needs no account, and the AI runs on your Mac. You approve every move and can undo all of it.</p>
-  <div class="actions">
-    <a class="btn primary" href="https://github.com/NegiAkash890/sheaf/releases/latest"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>Download for free</a>
-    <a class="btn secondary" href="https://github.com/NegiAkash890/sheaf"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>View on GitHub</a>
+<main>
+<section class="hero on-ink"><div class="wrap">
+  <div class="art" aria-hidden="true"><img src="look/sheaf.webp" width="1100" height="1478" alt=""></div>
+  <div class="say">
+    <h1>Messy folders, turned into tidy collections.</h1>
+    <p class="lead">Sheaf reads what is inside your files, groups them by what they are about, and finds anything by person, place, thing or idea. It all happens on your Mac.</p>
+    <div class="actions">
+      <a class="btn fill" href="https://github.com/NegiAkash890/sheaf/releases/latest"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>Download for free</a>
+      <a class="btn line" href="https://github.com/NegiAkash890/sheaf"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>View on GitHub</a>
+    </div>
+    <p class="meta">macOS 14 or later, on Apple Silicon. No account.</p>
   </div>
-  <div class="meta"><span>macOS 14+, Apple Silicon</span></div>
-  <figure class="figure">
-    <img class="shot win" src="img/hero.webp" width="2000" height="1117" alt="The Sheaf app showing a folder sorted into named collections, with the list of files in each">
-    <figcaption>Sheaf sorting the invented sample files that ship with the app, so you can try every screen before it reads your own.</figcaption>
-  </figure>
 </div></section>
-<section class="tf" id="thread" aria-labelledby="tf-h">
-  <div class="wrap tf-grid">
-    <div class="tf-copy">
-      <p class="eyebrow">Find it by what is inside</p>
-      <h2 id="tf-h">Pull on a name. Every file that mentions it follows.</h2>
-      <p class="tf-sub">Sheaf reads inside your files, so a person, a place or an idea ties together files that never shared a name or a folder.</p>
-      <div class="tf-chips" role="group" aria-label="Pick a name to follow"></div>
-      <p class="tf-cap" aria-live="polite"></p>
-      <p class="tf-note">Click a name, or just watch. An illustration with invented files.</p>
-    </div>
-    <div class="tf-field" aria-hidden="true">
-      <svg class="tf-svg"><path class="tf-thread" d=""/></svg>
-    </div>
+
+<section class="tidy" id="tidy" aria-labelledby="tidy-h"><div class="wrap">
+  <div class="top">
+    <div><h2 id="tidy-h">64 loose files, six books</h2>
+    <p class="lead">This is the sample folder that comes with Sheaf, and the collections Sheaf made from it.</p></div>
+    <button type="button" class="btn fill" id="tidy-go" hidden>Tidy this folder</button>
   </div>
-</section>
+  <div class="pile" id="pile"><div class="shelf"><button type="button" class="bk" style="--c:url(look/cloth-0.webp);--d:0.088" aria-pressed="false"><i></i><span>Birds &amp; Flowers<small>14 files</small></span></button><button type="button" class="bk" style="--c:url(look/cloth-1.webp);--d:0.082" aria-pressed="false"><i></i><span>Bengaluru Rental<small>10 files</small></span></button><button type="button" class="bk" style="--c:url(look/cloth-2.webp);--d:0.079" aria-pressed="false"><i></i><span>Goa Trip Planning<small>9 files</small></span></button><button type="button" class="bk" style="--c:url(look/cloth-3.webp);--d:0.077" aria-pressed="false"><i></i><span>Kitebase Sync<small>8 files</small></span></button><button type="button" class="bk" style="--c:url(look/cloth-4.webp);--d:0.074" aria-pressed="false"><i></i><span>Career Development<small>7 files</small></span></button><button type="button" class="bk" style="--c:url(look/cloth-5.webp);--d:0.074" aria-pressed="false"><i></i><span>Food &amp; Groceries<small>7 files</small></span></button><button type="button" class="bk loose" style="--d:0.079" aria-pressed="false"><i></i><span>Not in a collection<small>9 files</small></span></button></div></div>
+  <div class="inside" id="inside" aria-live="polite"><p>The lease, receipts and bills for a flat in Bengaluru, and a race number that is only a loose fit.</p><ul><li>itr notes.txt</li><li>rent receipts.csv</li><li>race_bib.png</li><li>scan_2211.png</li><li>kal ka plan.txt</li><li>80C proofs.csv</li><li>Scan 14-06-2026.pdf</li><li>agreement_final_FINAL.pdf</li><li>Re_ geyser.txt</li><li>moving checklist.txt</li></ul></div>
+</div></section>
+
+<section class="tf on-ink" id="thread" aria-labelledby="tf-h"><div class="wrap tf-grid">
+  <div>
+    <h2 id="tf-h">Pull on a name, and every file that mentions it follows</h2>
+    <p class="lead">Even when they never shared a name or a folder.</p>
+    <div class="tf-chips" role="group" aria-label="Pick a name to follow"></div>
+    <p class="tf-cap" aria-live="polite"></p>
+  </div>
+  <div class="tf-field" aria-hidden="true"><svg class="tf-svg"><path class="a"/><path class="b"/></svg></div>
+</div></section>
+
+<section class="app" id="app"><div class="wrap">
+  <div class="split"><h2>Every collection is a book you can open</h2>
+  <p class="lead">Named by what is in it, thicker when it holds more. Drag a file to another book, or one book onto another to merge them. Undo is one click.</p></div>
+  <img class="shot big" src="img/collections.webp" width="2000" height="1250" loading="lazy" alt="Sheaf’s Collections screen: six cloth-bound books on a shelf, with Bengaluru Rental open and its ten files listed below">
+  <div class="pair">
+    <div><div class="obj"><span class="seal" aria-hidden="true">RK</span></div>
+      <h3>Everything about one person</h3>
+      <p>Pick a name and read the line that mentions them in each file, grouped by collection.</p>
+      <div class="crop"><img src="img/people.webp" width="1800" height="1125" loading="lazy" style="transform:translate(-17.8%,-6.4%)" alt="The People screen: Riya Kapoor, found in 11 files, with her name marked in a line from each one"></div></div>
+    <div><div class="obj"><span class="leaf" aria-hidden="true"><b>Mar</b>14</span></div>
+      <h3>Dates you would have missed</h3>
+      <p>Passports, insurance, leases and warranties. Radar finds the dates inside your files and shows what is next.</p>
+      <div class="crop"><img src="img/radar.webp" width="1800" height="1125" loading="lazy" style="transform:translate(-17.8%,-6.4%)" alt="The Radar screen: passport expires on 14 March, in 82 days, above a year of dots with the other dates marked"></div></div>
+  </div>
+</div></section>
+
+<section class="board app"><div class="wrap">
+  <div class="split"><h2>See what ties it all together</h2>
+  <p class="lead">String joins the books that have things in common. Pick one to see why, and spot the file that sits in the wrong place.</p></div>
+  <img class="shot big" src="img/graph-books.webp" width="2000" height="1250" loading="lazy" alt="The Graph: six books on a sage table joined by string, with one file suggested for a different book">
+</div></section>
+
+<section class="on-ink anywhere"><div class="wrap grid">
+  <div><h2>Find it from any app</h2>
+  <p class="lead">Press <kbd>⌃ ⌥ Space</kbd> and describe the file in your own words. The page that matched opens beside the results, with your words marked.</p></div>
+  <img class="shot" src="img/quick.webp" width="1400" height="856" loading="lazy" alt="The quick panel searching for rent agreement, with the lease shown beside five results">
+</div></section>
+
+<section class="app plan"><div class="wrap">
+  <div class="split"><h2>Nothing moves until you say so</h2>
+  <p class="lead">When you want real folders, Sheaf shows the whole plan first. Untick what should stay. History puts any of it back.</p></div>
+  <div class="stage"><img class="shot" src="img/plan.webp" width="2000" height="1250" loading="lazy" alt="The Organise screen: the plan for the Bengaluru Rental folder, with every file ticked and a Move 51 Files button">
+  <p class="slip">51 files are ready for folders.<span>Your call.</span></p></div>
+</div></section>
+
+<section class="on-ink" id="promises"><div class="wrap">
+  <h2>What Sheaf will never do</h2>
+  <ul class="promises">
+    <li><b>Send your files anywhere</b><span>The AI runs on your Mac and works offline. There is no telemetry.</span></li>
+    <li><b>Move something behind your back</b><span>It reads, then asks. Every change can be undone.</span></li>
+    <li><b>Ask you to pay</b><span>No subscription, no ads, no account. Core features will not move behind a paywall.</span></li>
+  </ul>
+</div></section>
+
+<section><div class="wrap">
+  <div id="compare"><h2>How it compares</h2>
+  <p class="lead">Based on public information checked on 21 November 2026.</p>
+  <div class="scroll" tabindex="0" role="region" aria-label="Comparison table"><table class="cmp"><thead><tr><td></td><th class="us"><span class="nm"><img src="img/icon.png" alt="">Sheaf</span></th><th>Finder</th><th>Hazel</th><th>Sparkle</th></tr></thead><tbody>
+  <tr><th scope="row">Price</th><td class="us">Free, no account</td><td>Free, built into macOS</td><td>Paid licence, free trial</td><td>Included with a paid Every subscription</td></tr><tr><th scope="row">How it sorts</th><td class="us">Groups files by what is inside them and proposes folders</td><td>You make the folders and move files yourself</td><td>Rules you write</td><td>AI folders from file names</td></tr><tr><th scope="row">Where the AI runs</th><td class="us">On your Mac</td><td>No AI sorting</td><td>No AI sorting</td><td>File names sent to a cloud model</td></tr><tr><th scope="row">Search</th><td class="us">Meaning, exact words, and people, places and things</td><td>Spotlight: names and text</td><td>Not its focus</td><td>Not its focus</td></tr><tr><th scope="row">Before files move</th><td class="us">You approve a plan, and can undo all of it</td><td>You move everything yourself</td><td>Acts as soon as a rule matches</td><td>Organises automatically</td></tr>
+  </tbody></table></div>
+  <p class="small" style="margin-top:16px">Products change, so check each one. Sources: <a href="https://www.noodlesoft.com/">Hazel</a>, <a href="https://every.to/p/introducing-sparkle">Every on Sparkle</a>. Product names belong to their owners.</p></div>
+  <div class="more"><h2>Small things that add up</h2><ul><li><b>Ask in plain words</b><span>“pdfs from last week about rent” or “screenshots over 5 MB” work as you type them.</span></li><li><b>Opens on the right page</b><span>A PDF result opens where the words are, with them highlighted.</span></li><li><b>Comes from</b><span>Sheaf notes where a file came from, so “from WhatsApp” finds it.</span></li><li><b>Loose fits, marked</b><span>A file that only half belongs is flagged, not forced in.</span></li><li><b>Clears out copies</b><span>Finds exact duplicates and old installers. They go to the Trash, so you can put them back.</span></li><li><b>Picks up where it stopped</b><span>Quit halfway through reading and it carries on next time.</span></li><li><b>Keeps up by itself</b><span>Watches your folders and reads only what is new or changed.</span></li><li><b>A sample folder to try</b><span>The 64 files on this page ship with the app. Merge, move and undo them for real.</span></li></ul></div>
+</div></section>
+
+<section class="board" id="requirements"><div class="wrap start">
+  <div><h2>What you need</h2><ul class="rows">
+    <li><b>A Mac with Apple Silicon</b><span>M1 or later. 8 GB of memory is enough.</span></li>
+    <li><b>macOS 14 Sonoma or later</b></li>
+    <li><b>2.4 GB of free space</b><span>Or 1.6 GB for the lighter AI. You can switch later.</span></li>
+    <li><b>Internet, once</b><span>For that download. After it, Sheaf works offline.</span></li>
+  </ul></div>
+  <div><h2>Getting started</h2><ol class="rows">
+    <li><div><b>Download and open Sheaf</b><span>It is not signed by Apple yet, so macOS blocks the first launch. Allow it under Privacy &amp; Security, <a href="docs.html">as the install guide shows</a>.</span></div></li>
+    <li><div><b>Let it set up the AI</b><span>One click, and you can look around while it downloads.</span></div></li>
+    <li><div><b>Pick a folder</b><span>Or try the sample one first.</span></div></li>
+  </ol></div>
+</div></section>
+
+<section id="status"><div class="wrap start">
+  <div><h2>What it can’t do yet</h2><p class="lead">Better to know before you download.</p></div>
+  <ul class="rows" style="margin-top:0">
+    <li><b>Very large folders</b><span>Tested on hundreds of files, not on tens of thousands.</span></li>
+    <li><b>Spreadsheets, slides and email</b><span>Placed by name for now. Readers are planned.</span></li>
+    <li><b>Intel Macs, Windows and Linux</b><span>Not today.</span></li>
+    <li><a href="roadmap.html">See the roadmap</a></li>
+  </ul>
+</div></section>
+
+<section class="on-ink source" id="source"><div class="wrap">
+  <div class="art" aria-hidden="true"><img src="look/sheaf-lying.webp" width="1300" height="1032" loading="lazy" alt=""></div>
+  <div class="say"><h2>Open source, so you can check</h2>
+  <p class="lead">Read it, build it, and <a href="privacy.html">test the privacy claims yourself</a>. If a file lands in the wrong place, say so on GitHub. That is what gets fixed next.</p>
+  <div class="actions"><a class="btn fill" href="https://github.com/NegiAkash890/sheaf/releases/latest"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>Download for free</a><a class="btn line" href="https://github.com/NegiAkash890/sheaf"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>Star it on GitHub</a></div></div>
+</div></section>
+</main>
+<footer><div class="wrap">
+  <a href="docs.html">Docs</a><a href="faq.html">FAQ</a><a href="privacy.html">Privacy</a><a href="changelog.html">Changelog</a><a href="roadmap.html">Roadmap</a><a href="https://github.com/NegiAkash890/sheaf">GitHub</a><a href="https://github.com/NegiAkash890/sheaf/issues/new/choose">Report a problem</a>
+  <p>No sign-up. Visits are counted only if you agree to it.</p>
+</div></footer>
 <script>
-var TF_FILES=[{"n": "agreement_final_FINAL.pdf", "f": "Documents", "e": "pdf", "l": "PDF", "m": {"place": "flat in <mark>Bengaluru</mark>", "person": "Tenant: <mark>Priya</mark> Nair"}, "x": 69.1, "y": 64.7, "mx": 0, "my": 42.6, "rot": -1.2}, {"n": "Scan 14-06-2026.pdf", "f": "Downloads", "e": "pdf", "l": "PDF", "m": {"place": "rent, <mark>Bengaluru</mark>", "person": "paid by <mark>Priya</mark> Nair"}, "x": 68.9, "y": 88.5, "mx": 0, "my": 14.2, "rot": -1.4}, {"n": "flight_eticket (1).pdf", "f": "Downloads", "e": "pdf", "l": "PDF", "m": {"place": "<mark>Bengaluru</mark> to Goa", "person": "Passenger: <mark>Priya</mark> Nair", "thing": "<mark>passport</mark> required", "idea": "flight to <mark>Goa</mark>"}, "x": 0.2, "y": 45.4, "mx": 52, "my": 42.6, "rot": 0.5}, {"n": "Scan 0042.pdf", "f": "Desktop", "e": "pdf", "l": "PDF", "m": {"person": "Given name: <mark>Priya</mark>", "thing": "<mark>Passport</mark> of India"}, "x": 1.3, "y": 66.3, "mx": 52, "my": 85.2, "rot": -0.8}, {"n": "visa_form.pdf", "f": "Downloads", "e": "pdf", "l": "PDF", "m": {"thing": "<mark>passport</mark> valid to 2031"}, "x": 34.1, "y": 87.4, "mx": 52, "my": 71.0, "rot": 1.2}, {"n": "hotel booking.pdf", "f": "WhatsApp", "e": "pdf", "l": "PDF", "m": {"person": "Guest: <mark>Priya</mark> Nair", "thing": "<mark>passport</mark> at check-in", "idea": "<mark>Goa</mark>, three nights"}, "x": 69.0, "y": 1.8, "mx": 0, "my": 71.0, "rot": -1.3}, {"n": "kal ka plan.txt", "f": "Desktop", "e": "txt", "l": "TXT", "m": {"place": "<mark>Bengaluru</mark> airport cab", "idea": "packing for <mark>Goa</mark>"}, "x": 68.2, "y": 22.4, "mx": 52, "my": 56.8, "rot": -0.3}, {"n": "electricity bill.pdf", "f": "Downloads", "e": "pdf", "l": "PDF", "m": {"place": "<mark>Bengaluru</mark> Electricity"}, "x": 0.4, "y": 86.7, "mx": 52, "my": 0.0, "rot": 0.6}, {"n": "expenses (1).csv", "f": "Documents", "e": "csv", "l": "CSV", "m": {"idea": "<mark>Goa</mark> trip food"}, "x": 35.8, "y": 1.4, "mx": 0, "my": 0.0, "rot": -0.2}, {"n": "IMG_0101.jpg", "f": "Photos", "e": "img", "l": "JPG", "m": {}, "x": 0.9, "y": 1.7, "mx": 0, "my": 28.4, "rot": 0.2}, {"n": "groceries.txt", "f": "Desktop", "e": "txt", "l": "TXT", "m": {}, "x": 35.4, "y": 43.1, "mx": 0, "my": 56.8, "rot": -0.8}, {"n": "Zoom-6.2.pkg", "f": "Downloads", "e": "pkg", "l": "PKG", "m": {}, "x": 35.3, "y": 23.9, "mx": 52, "my": 14.2, "rot": 0.5}, {"n": "api.json", "f": "Documents", "e": "json", "l": "JSON", "m": {}, "x": 34.3, "y": 64.5, "mx": 0, "my": 85.2, "rot": -0.5}, {"n": "IMG_0102.jpg", "f": "Photos", "e": "img", "l": "JPG", "m": {}, "x": 0.4, "y": 23.0, "mx": 52, "my": 28.4, "rot": -0.5}];
-</script>
-<script>
+/* The pile that sorts itself: every sample file starts loose, flies into its book, and can be put back. */
 (function(){
-  var sec=document.getElementById('thread');if(!sec)return;
-  var field=sec.querySelector('.tf-field'),svg=sec.querySelector('.tf-svg'),path=sec.querySelector('.tf-thread');
-  var chipsEl=sec.querySelector('.tf-chips'),cap=sec.querySelector('.tf-cap');
-  var RM=matchMedia('(prefers-reduced-motion:reduce)').matches;
-  var FILES=window.TF_FILES;
-  var KEYS=[{k:'place',t:'Place',v:'Bengaluru',w:'bengaluru'},{k:'person',t:'Person',v:'Priya Nair',w:'priya'},{k:'thing',t:'Thing',v:'Passport',w:'passport'},{k:'idea',t:'Idea',v:'Goa trip',w:'goa'}];
-  var cards=FILES.map(function(f){
-    var d=document.createElement('div');d.className='tf-card';
-    d.style.cssText='--x:'+f.x+';--y:'+f.y+';--mx:'+f.mx+';--my:'+f.my+';--rot:'+f.rot;
-    d.innerHTML='<span class="tf-ic '+f.e+'">'+f.l+'</span><span class="tx"><b class="nm"></b><span class="sub"><span class="fold"></span><span class="snip"></span></span></span>';
-    d.querySelector('.nm').textContent=f.n;d.querySelector('.fold').textContent=f.f;
-    field.appendChild(d);return d;
+  var B=[{"n": "Birds & Flowers", "f": ["IMG_0202.jpg", "IMG_0203.jpg", "IMG_0201.jpg", "IMG_0204.jpg", "IMG_0301.jpg", "IMG_0103.jpg", "IMG_0102.jpg", "IMG_0302.jpg", "IMG_0101.jpg", "IMG_0303.jpg", "IMG_0101 copy.jpg", "IMG_0104.jpg", "IMG_9931.jpg", "WhatsApp Image 2026-02-15.jpeg"], "s": "Photos of birds, flowers and sport, with one copy sent over WhatsApp."}, {"n": "Bengaluru Rental", "f": ["itr notes.txt", "rent receipts.csv", "race_bib.png", "scan_2211.png", "kal ka plan.txt", "80C proofs.csv", "Scan 14-06-2026.pdf", "agreement_final_FINAL.pdf", "Re_ geyser.txt", "moving checklist.txt"], "s": "The lease, receipts and bills for a flat in Bengaluru, and a race number that is only a loose fit."}, {"n": "Goa Trip Planning", "f": ["flight_eticket.pdf", "packing.md", "IMG_4471.png", "receipt_0091.jpg", "notes.txt", "plan v2.txt", "expenses (1).csv", "flight_eticket (1).pdf", "🏖️ beach run!!.txt"], "s": "Tickets, bookings, packing and spending for a trip to Goa."}, {"n": "Kitebase Sync Files", "f": ["prd.md", "standup notes.txt", "api.json", "screenshot 2026-01-12.png", "notes.txt", "CHANGELOG.md", "sync_fix.swift", "bug 412.txt"], "s": "Specs, notes and code for a syncing bug."}, {"n": "Career Development Files", "f": ["old resume.md", "offer.pdf", "resume notes.md", "cover letter draft.txt", "interview prep.md", "form16 summary.txt", "Negotiation points.docx"], "s": "An offer, a CV and interview notes."}, {"n": "Food & Groceries", "f": ["मसाला डोसा.txt", "tax_2026.txt", "plan.csv", "Untitled 3.txt", "recipe card.jpg", "new doc.txt", "groceries.txt"], "s": "Recipes and shopping, one of them written in Hindi."}, {"n": "Not in a collection", "f": ["book notes.txt", "car service.txt", "Docker.dmg", "Goa photos.zip", "runs log.csv", "todo.txt", "untitled.txt", "wifi setup.txt", "Zoom-6.2.pkg"], "s": "Installers and stray notes that belong with nothing else. Sheaf leaves them alone."}];
+  var pile=document.getElementById('pile'),go=document.getElementById('tidy-go'),inside=document.getElementById('inside');
+  var bks=[].slice.call(pile.querySelectorAll('.bk')),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  var seed=7;function rnd(){seed=(seed*16807)%2147483647;return seed/2147483647}
+  var fs=[];B.forEach(function(b,i){b.f.forEach(function(n){fs.push({n:n,b:i,k:rnd()})})});
+  fs.sort(function(a,b){return a.k-b.k});
+  fs.forEach(function(f,i){
+    var d=document.createElement('div'),s=document.createElement('div'),ext=f.n.split('.').pop().toLowerCase();
+    d.className='f';d.setAttribute('aria-hidden','true');s.className='sh';
+    if(/^(jpe?g|png)$/.test(ext)){s.className+=' pic';var im=new Image();im.alt='';im.src='thumb/'+f.n.replace(/\.[^.]+$/,'').toLowerCase().replace(/ /g,'-')+'.webp';s.appendChild(im)}
+    else{s.textContent=f.n;var e=document.createElement('em');e.textContent=ext.toUpperCase().slice(0,5);s.appendChild(e)}
+    d.appendChild(s);pile.appendChild(d);f.el=d;f.a=rnd();f.c=rnd();f.r=(rnd()-.5)*34;f.i=i;
   });
-  var chips=KEYS.map(function(o,i){
-    var b=document.createElement('button');b.type='button';b.className='tf-chip';b.setAttribute('aria-pressed','false');
-    b.innerHTML='<small>'+o.t+'</small>';b.appendChild(document.createTextNode(o.v));
-    b.addEventListener('click',function(){stop();select(i)});
-    if(matchMedia('(hover:hover) and (pointer:fine)').matches)b.addEventListener('mouseenter',function(){stop();select(i)});
-    chipsEl.appendChild(b);return b;
-  });
-  function center(c){return{x:c.offsetLeft+c.offsetWidth/2,y:c.offsetTop+c.offsetHeight/2}}
-  function tour(idx){                         // nearest-neighbour walk from the top-left card
-    var pts=idx.map(function(i){var c=center(cards[i]);c.i=i;return c});
-    var left=pts.slice(),out=[],cur=left.reduce(function(a,b){return a.x+a.y*.6<=b.x+b.y*.6?a:b});
-    while(left.length){out.push(cur);left.splice(left.indexOf(cur),1);if(!left.length)break;
-      cur=left.reduce(function(a,b){return dist(cur,a)<=dist(cur,b)?a:b})}
-    return out;
-  }
-  function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
-  function curve(p){                          // smooth line through the points (Catmull-Rom as Bezier)
-    var d='M'+p[0].x.toFixed(1)+' '+p[0].y.toFixed(1);
-    for(var i=0;i<p.length-1;i++){
-      var a=p[i-1]||p[i],b=p[i],c=p[i+1],e=p[i+2]||c;
-      d+=' C'+(b.x+(c.x-a.x)/6).toFixed(1)+' '+(b.y+(c.y-a.y)/6).toFixed(1)+' '+(c.x-(e.x-b.x)/6).toFixed(1)+' '+(c.y-(e.y-b.y)/6).toFixed(1)+' '+c.x.toFixed(1)+' '+c.y.toFixed(1);
-    }
-    return d;
-  }
-  var cur=-1;
-  function select(n){
-    cur=n;var o=KEYS[n];
-    chips.forEach(function(b,i){b.setAttribute('aria-pressed',String(i===n))});
-    var hit=[];FILES.forEach(function(f,i){if(f.m[o.k])hit.push(i)});
-    var order=tour(hit),total=0,cum=[0];
-    for(var i=1;i<order.length;i++){total+=dist(order[i-1],order[i]);cum.push(total)}
-    var dur=RM?0:700+hit.length*160;
-    field.classList.add('sel');
-    cards.forEach(function(c,i){
-      var on=hit.indexOf(i)>=0;c.classList.toggle('hit',on);
-      if(on){c.querySelector('.snip').innerHTML=FILES[i].m[o.k];
-        var at=order.indexOf(order.filter(function(p){return p.i===i})[0]);
-        c.style.transitionDelay=c.querySelector('.snip').style.transitionDelay=(total?cum[at]/total*dur:0).toFixed(0)+'ms';
-        c.querySelector('.fold').style.transitionDelay=c.style.transitionDelay;
-      }else{c.style.transitionDelay='0ms';c.querySelector('.snip').style.transitionDelay='0ms';c.querySelector('.fold').style.transitionDelay='0ms'}
+  var tidy=false,open=1;
+  function place(move){
+    var W=pile.clientWidth,H=pile.clientHeight,n=fs.length,w=fs[0].el.offsetWidth,h=fs[0].el.offsetHeight;
+    var cols=Math.max(4,Math.round(Math.sqrt(n*W/H*(h/w)))),rows=Math.ceil(n/cols);
+    fs.forEach(function(f,i){
+      f.el.style.transitionDelay=move&&!calm?(tidy?f.i*17:(n-f.i)*7)+'ms':'0ms';
+      if(!move||calm)f.el.style.transition='none';else f.el.style.transition='';
+      if(tidy){var b=bks[f.b],x=b.offsetLeft+b.offsetWidth*.45-w/2,y=b.offsetParent===pile?b.offsetTop:b.offsetTop+b.parentNode.offsetTop;
+        y+=b.offsetHeight*.45-h/2;f.el.style.transform='translate('+x+'px,'+y+'px) scale(.45)';f.el.style.opacity=0;
+        if(move&&!calm)f.el.style.transitionDelay=f.i*17+'ms,'+(f.i*17+560)+'ms'}
+      else{var x=((i%cols)+.1+f.a*.8)/cols*(W-w*.9),y=(Math.floor(i/cols)+.1+f.c*.8)/rows*(H-h*.95);
+        f.el.style.transform='translate('+x+'px,'+y+'px) rotate('+f.r+'deg)';f.el.style.opacity=1}
     });
-    path.style.transition='none';path.style.opacity='0';
-    path.setAttribute('d',curve(order));
-    var L=path.getTotalLength();path.style.strokeDasharray=L;path.style.strokeDashoffset=RM?0:L;
-    path.getBoundingClientRect();
-    path.style.opacity='1';
-    if(!RM){path.style.transition='stroke-dashoffset '+dur+'ms cubic-bezier(.4,.05,.25,1)';path.style.strokeDashoffset=0}
-    var folders={},named=0;
-    hit.forEach(function(i){folders[FILES[i].f]=1;if(FILES[i].n.toLowerCase().indexOf(o.w)>=0)named++});
-    var nf=Object.keys(folders).length;
-    cap.textContent=hit.length+' files in '+nf+' folders mention '+o.v+'. '+(named===0?'None has it in the file name.':'Only '+named+' has it in the file name.');
   }
-  var timer=null,seen=false,live=true;
-  function stop(){live=false;if(timer){clearInterval(timer);timer=null}}
-  function play(){if(!live||RM||timer)return;timer=setInterval(function(){select((cur+1)%KEYS.length)},5200)}
-  sec.classList.add('on');
+  function show(i){open=i;bks.forEach(function(b,j){b.setAttribute('aria-pressed',String(j===i))});
+    inside.innerHTML='<p></p><ul></ul>';inside.firstChild.textContent=B[i].s;
+    B[i].f.forEach(function(n){var li=document.createElement('li');li.textContent=n;li.title=n;inside.lastChild.appendChild(li)})}
+  function set(t,move){tidy=t;pile.classList.toggle('messy',!t);go.textContent=t?'Put everything back':'Tidy this folder';
+    bks.forEach(function(b,i){b.style.transitionDelay=t&&move&&!calm?120+i*70+'ms':'0ms';b.tabIndex=t?0:-1});
+    if(t&&move&&!calm)setTimeout(function(){bks.forEach(function(b){b.style.transitionDelay='0ms'})},1100);
+    inside.classList.toggle('off',!t);place(move)}
+  bks.forEach(function(b,i){b.addEventListener('click',function(){show(i)})});
+  go.hidden=false;show(1);set(false,false);
+  var touched=false;go.addEventListener('click',function(){touched=true;set(!tidy,true)});
+  if('IntersectionObserver'in window)var io=new IntersectionObserver(function(e){if(!e[0].isIntersecting)return;io.disconnect();setTimeout(function(){if(!touched)set(true,true)},1300)},{threshold:.75}),_=io.observe(pile);
+  var t;addEventListener('resize',function(){clearTimeout(t);t=setTimeout(function(){place(false)},100)});
+})();
+var TF_FILES=[{"n": "agreement_final_FINAL.pdf", "f": "Documents", "e": "pdf", "l": "PDF", "m": {"place": "flat in <mark>Bengaluru</mark>", "person": "Tenant: <mark>Priya</mark> Nair"}, "x": 69.1, "y": 64.7, "mx": 0, "my": 42.6, "rot": -1.2}, {"n": "Scan 14-06-2026.pdf", "f": "Downloads", "e": "pdf", "l": "PDF", "m": {"place": "rent, <mark>Bengaluru</mark>", "person": "paid by <mark>Priya</mark> Nair"}, "x": 68.9, "y": 88.5, "mx": 0, "my": 14.2, "rot": -1.4}, {"n": "flight_eticket (1).pdf", "f": "Downloads", "e": "pdf", "l": "PDF", "m": {"place": "<mark>Bengaluru</mark> to Goa", "person": "Passenger: <mark>Priya</mark> Nair", "thing": "<mark>passport</mark> required", "idea": "flight to <mark>Goa</mark>"}, "x": 0.2, "y": 45.4, "mx": 52, "my": 42.6, "rot": 0.5}, {"n": "Scan 0042.pdf", "f": "Desktop", "e": "pdf", "l": "PDF", "m": {"person": "Given name: <mark>Priya</mark>", "thing": "<mark>Passport</mark> of India"}, "x": 1.3, "y": 66.3, "mx": 52, "my": 85.2, "rot": -0.8}, {"n": "visa_form.pdf", "f": "Downloads", "e": "pdf", "l": "PDF", "m": {"thing": "<mark>passport</mark> valid to 2031"}, "x": 34.1, "y": 87.4, "mx": 52, "my": 71.0, "rot": 1.2}, {"n": "hotel booking.pdf", "f": "WhatsApp", "e": "pdf", "l": "PDF", "m": {"person": "Guest: <mark>Priya</mark> Nair", "thing": "<mark>passport</mark> at check-in", "idea": "<mark>Goa</mark>, three nights"}, "x": 69.0, "y": 1.8, "mx": 0, "my": 71.0, "rot": -1.3}, {"n": "kal ka plan.txt", "f": "Desktop", "e": "txt", "l": "TXT", "m": {"place": "<mark>Bengaluru</mark> airport cab", "idea": "packing for <mark>Goa</mark>"}, "x": 68.2, "y": 22.4, "mx": 52, "my": 56.8, "rot": -0.3}, {"n": "electricity bill.pdf", "f": "Downloads", "e": "pdf", "l": "PDF", "m": {"place": "<mark>Bengaluru</mark> Electricity"}, "x": 0.4, "y": 86.7, "mx": 52, "my": 0.0, "rot": 0.6}, {"n": "expenses (1).csv", "f": "Documents", "e": "csv", "l": "CSV", "m": {"idea": "<mark>Goa</mark> trip food"}, "x": 35.8, "y": 1.4, "mx": 0, "my": 0.0, "rot": -0.2}, {"n": "IMG_0101.jpg", "f": "Photos", "e": "img", "l": "JPG", "m": {}, "x": 0.9, "y": 1.7, "mx": 0, "my": 28.4, "rot": 0.2}, {"n": "groceries.txt", "f": "Desktop", "e": "txt", "l": "TXT", "m": {}, "x": 35.4, "y": 43.1, "mx": 0, "my": 56.8, "rot": -0.8}, {"n": "Zoom-6.2.pkg", "f": "Downloads", "e": "pkg", "l": "PKG", "m": {}, "x": 35.3, "y": 23.9, "mx": 52, "my": 14.2, "rot": 0.5}, {"n": "api.json", "f": "Documents", "e": "json", "l": "JSON", "m": {}, "x": 34.3, "y": 64.5, "mx": 0, "my": 85.2, "rot": -0.5}, {"n": "IMG_0102.jpg", "f": "Photos", "e": "img", "l": "JPG", "m": {}, "x": 0.4, "y": 23.0, "mx": 52, "my": 28.4, "rot": -0.5}];
+(function(){
+  var sec=document.getElementById('thread'),field=sec.querySelector('.tf-field'),paths=[].slice.call(sec.querySelectorAll('.tf-svg path'));
+  var chipsEl=sec.querySelector('.tf-chips'),cap=sec.querySelector('.tf-cap'),RM=matchMedia('(prefers-reduced-motion:reduce)').matches,FILES=TF_FILES;
+  var KEYS=[{k:'place',v:'Bengaluru',w:'bengaluru',s:'<span class="seal w"><svg viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg></span>'},{k:'person',v:'Priya Nair',w:'priya',s:'<span class="seal">PN</span>'},{k:'thing',v:'Passport',w:'passport',s:'<span class="seal w"><svg viewBox="0 0 24 24"><path d="m21 8-9-5-9 5v8l9 5 9-5Z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg></span>'},{k:'idea',v:'Goa trip',w:'goa',s:'<span class="seal w"><svg viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg></span>'}];
+  var cards=FILES.map(function(f){var d=document.createElement('div');d.className='tf-card';
+    d.style.cssText='--x:'+f.x+';--y:'+f.y+';--mx:'+f.mx+';--my:'+f.my+';--rot:'+f.rot;
+    d.innerHTML='<div class="sh"><span class="tf-ic">'+f.l+'</span><span class="tx"><b class="nm"></b><span class="sub"><span class="fold"></span><span class="snip"></span></span></span></div>';
+    d.querySelector('.nm').textContent=f.n;d.querySelector('.fold').textContent=f.f;field.appendChild(d);return d});
+  var chips=KEYS.map(function(o,i){var b=document.createElement('button');b.type='button';b.className='tf-chip';b.setAttribute('aria-pressed','false');b.innerHTML=o.s;
+    b.appendChild(document.createTextNode(o.v));b.addEventListener('click',function(){stop();select(i)});chipsEl.appendChild(b);return b});
+  function center(c){return{x:c.offsetLeft+c.offsetWidth/2,y:c.offsetTop+c.offsetHeight/2}}
+  function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
+  function tour(idx){var l=idx.map(function(i){var c=center(cards[i]);c.i=i;return c}),out=[],cur=l.reduce(function(a,b){return a.x+a.y*.6<=b.x+b.y*.6?a:b});
+    while(l.length){out.push(cur);l.splice(l.indexOf(cur),1);if(!l.length)break;cur=l.reduce(function(a,b){return dist(cur,a)<=dist(cur,b)?a:b})}return out}
+  function curve(p){var d='M'+p[0].x+' '+p[0].y;for(var i=0;i<p.length-1;i++){var a=p[i-1]||p[i],b=p[i],c=p[i+1],e=p[i+2]||c;
+    d+=' C'+[b.x+(c.x-a.x)/6,b.y+(c.y-a.y)/6,c.x-(e.x-b.x)/6,c.y-(e.y-b.y)/6,c.x,c.y].map(function(n){return n.toFixed(1)}).join(' ')}return d}
+  var cur=-1;
+  function select(n){cur=n;var o=KEYS[n],hit=[];chips.forEach(function(b,i){b.setAttribute('aria-pressed',String(i===n))});
+    FILES.forEach(function(f,i){if(f.m[o.k])hit.push(i)});
+    var order=tour(hit),total=0,cum=[0];for(var i=1;i<order.length;i++){total+=dist(order[i-1],order[i]);cum.push(total)}
+    var dur=RM?0:700+hit.length*160;field.classList.add('sel');
+    cards.forEach(function(c,i){var on=hit.indexOf(i)>=0,sn=c.querySelector('.snip'),fo=c.querySelector('.fold'),t='0ms';c.classList.toggle('hit',on);
+      if(on){sn.innerHTML=FILES[i].m[o.k];order.forEach(function(p,j){if(p.i===i)t=(total?cum[j]/total*dur:0).toFixed(0)+'ms'})}
+      c.style.transitionDelay=sn.style.transitionDelay=fo.style.transitionDelay=t});
+    var d=curve(order);paths.forEach(function(p){p.style.transition='none';p.setAttribute('d',d);var L=p.getTotalLength();p.style.strokeDasharray=L;p.style.strokeDashoffset=RM?0:L;p.getBoundingClientRect();
+      if(!RM){p.style.transition='stroke-dashoffset '+dur+'ms cubic-bezier(.4,.05,.25,1)';p.style.strokeDashoffset=0}});
+    var folders={},named=0;hit.forEach(function(i){folders[FILES[i].f]=1;if(FILES[i].n.toLowerCase().indexOf(o.w)>=0)named++});
+    cap.textContent=hit.length+' files in '+Object.keys(folders).length+' folders mention '+o.v+'. '+(named===0?'None has it in the file name.':'Only '+named+' has it in the file name.')}
+  var timer=null,live=true;function stop(){live=false;clearInterval(timer);timer=null}
   select(0);
   var rs;addEventListener('resize',function(){clearTimeout(rs);rs=setTimeout(function(){select(cur)},120)});
-  if('IntersectionObserver' in window&&!RM){
-    new IntersectionObserver(function(es){
-      if(es[0].isIntersecting){if(!seen){seen=true;select(0)}play()}else if(timer){clearInterval(timer);timer=null}
-    },{threshold:.5}).observe(field);
-  }
+  if('IntersectionObserver'in window&&!RM)new IntersectionObserver(function(e){if(e[0].isIntersecting){if(live&&!timer){select(cur);timer=setInterval(function(){select((cur+1)%4)},5200)}}else{clearInterval(timer);timer=null}},{threshold:.5}).observe(field);
 })();
 </script>
-<section class="alt" id="tour" ><div class="wrap">
-  <h2>Inside the app</h2>
-  <p class="lead">Screenshots of Sheaf running on the sample folder of invented files, with local models on a Mac.</p>
-  <div class="row">
-    <div class="txt"><h3>Your folder, summed up</h3><p>How many files, how many collections, and every person, place, thing and idea Sheaf found inside them. Click any name to see every file it appears in.</p></div>
-    <figure><img class="shot win" src="img/overview.webp" alt="Sheaf Overview: 64 messy files, 6 tidy collections, with the people, places, things and ideas found in the files" loading="lazy"></figure>
-  </div>
-  <div class="row flip">
-    <div class="txt"><h3>Find it by who, where, what or why</h3><p>Ask in your own words, like &ldquo;rent agreement&rdquo;. Sheaf matches meaning and exact words together, so names, amounts and invoice numbers work too, and a PDF opens on the page that matched. The collection it lives in shows above the results.</p></div>
-    <figure><img class="shot win" src="img/search.webp" alt="Search results for rent agreement, with the rental agreement first and the Bengaluru Rental collection shown above" loading="lazy"></figure>
-  </div>
-  <div class="row">
-    <div class="txt"><h3>Collections that know what they hold</h3><p>Related files are grouped and named by what they are, never by a person&rsquo;s name. Sheaf recognises the kind of file, so a CV stays with CVs, a job description stays out of them, a passport photo stays out of your trip photos, and code or licence files stay out of your papers. A file that only loosely fits is marked rather than forced in. Drag to merge or move; undo is one click.</p></div>
-    <figure><img class="shot win" src="img/groups.webp" alt="Collections view with Bengaluru Rental open, one file marked as a loose fit" loading="lazy"></figure>
-  </div>
-  <div class="row flip">
-    <div class="txt"><h3>A plan you approve, not a surprise</h3><p>Each collection becomes a real folder, shown whole with every file and a clearer name. Every move has a checkbox. Nothing happens until you approve, and History puts everything back.</p></div>
-    <figure><img class="shot win" src="img/organise.webp" alt="Organise view showing the Bengaluru Rental folder with every file ticked for review" loading="lazy"></figure>
-  </div>
-  <div class="row">
-    <div class="txt"><h3>See how everything connects</h3><p>A map of your collections and the files between them. Step into a collection, follow a file to what relates to it, and spot the files that sit in the wrong place.</p></div>
-    <figure><img class="shot win" src="img/graph.webp" alt="Graph view with collections as bubbles, and a finding that suggests moving a misplaced file" loading="lazy"></figure>
-  </div>
-  <details class="more" id="more">
-    <summary><span class="t">And everything around it</span><span class="s"><span class="open">Show more</span><span class="close">Show less</span></span></summary>
-    <ul class="lines">
-      <li><b>Plain-language filters</b><span>&ldquo;pkg files&rdquo;, &ldquo;pdfs from last week about rent&rdquo;, &ldquo;screenshots over 5 MB&rdquo;. Read as filters on the spot, with no model needed.</span></li>
-      <li><b>Opens on the right page</b><span>A PDF result opens on the page that matched, with the words highlighted.</span></li>
-      <li><b>Quick panel, anywhere</b><span>Press a shortcut from any app to search. Space previews, the arrow keys move, Return opens.</span></li>
-      <li><b>Show one kind of file</b><span>Highlight just images, PDFs or installers across Collections and the Graph, or hide the rest.</span></li>
-      <li><b>Loose fits, flagged</b><span>Every file gets a fit score from how it links to its collection. Weak fits are marked; clear misfits are left out, not forced in.</span></li>
-      <li><b>Broad or detailed</b><span>Keep related papers together, or split them by kind: marksheets, admit cards, ID papers. Switch any time.</span></li>
-      <li><b>Undo anything</b><span>Every move is journaled. Collection edits stay in History, and &#8984;Z works long after the note has gone.</span></li>
-      <li><b>Picks up where it stopped</b><span>Quit halfway through reading and Sheaf carries on from there next time. Nothing already done is lost.</span></li>
-      <li><b>Keeps up by itself</b><span>Watches your folders and reads only what is new or changed. Collections keep their names as the library grows.</span></li>
-      <li><b>Duplicates and space</b><span>Finds exact copies and large leftovers. Anything removed goes to the Trash, where you can put it back.</span></li>
-      <li><b>Try it on sample files</b><span>While the models download, explore every screen on a folder of invented files. Merge, move and undo for real.</span></li>
-      <li><b>Problems, reported your way</b><span>Report a Problem fills in a GitHub issue for you to read and send. Paths are blanked out. There is no telemetry.</span></li>
-    </ul>
-  </details>
-</div></section>
-<section id="compare"><div class="wrap">
-  <h2>How Sheaf compares</h2>
-  <p class="lead">More Mac apps now sort files with AI. This is where Sheaf fits, based on public information checked on 21 November 2026.</p>
-  <div class="tablewrap"><table class="cmp">
-    <thead><tr><th></th><th class="us"><span class="nm"><img src="img/icon.png" alt="" width="20" height="20">Sheaf</span></th><th>Finder</th><th>Hazel</th><th>Sparkle</th></tr></thead>
-    <tbody>
-    <tr><th>Price</th><td class="us">Free, no account</td><td>Free, built into macOS</td><td>Paid licence, free trial</td><td>Included with a paid Every subscription</td></tr>
-    <tr><th>How it sorts</th><td class="us">Groups files by what is inside them and proposes folders</td><td>You make the folders and move files yourself</td><td>Rules you write</td><td>AI folders from file names</td></tr>
-    <tr><th>Where the AI runs</th><td class="us">AI that runs on your Mac</td><td>No AI sorting</td><td>No AI sorting</td><td>File names sent to a cloud model</td></tr>
-    <tr><th>Search</th><td class="us">Meaning, exact words, and people, places and things; opens the matching page</td><td>Spotlight: names and text</td><td>Not its focus</td><td>Not its focus</td></tr>
-    <tr><th>Before files move</th><td class="us">You approve a plan; undo all of it</td><td>You move everything yourself</td><td>Acts as soon as a rule matches</td><td>Organises automatically</td></tr>
-    <tr><th>Also</th><td class="us">Map of connections, fit score for every file, sample folder to try first</td><td>Tags and Smart Folders</td><td>Rename, convert, unarchive</td><td>Recents and AI Library folders</td></tr>
-    </tbody>
-  </table></div>
-  <p class="lead" style="margin-top:28px;font-size:16px"><b>Pick Sheaf when</b> you have a messy folder, want it sorted by what the files say, want to find things by who, where or what, and want it free with AI that stays on your Mac.</p>
-  <p class="note">Details of other products change, so check each vendor. Sources: <a href="https://www.noodlesoft.com/">Hazel</a>, <a href="https://every.to/p/introducing-sparkle">Every on Sparkle</a>. Product names belong to their owners.</p>
-</div></section>
-<section class="alt" id="features"><div class="wrap">
-  <h2>Built for files you care about</h2>
-  <p class="lead">Designed to run on an everyday Mac, not a workstation.</p>
-  <div class="cards3">
-    <div><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><b>Private by construction</b><p>The AI runs on your Mac. No account, no telemetry.</p></div>
-    <div><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></span><b>Safe and reversible</b><p>Nothing moves until you approve it, and every move can be undone.</p></div>
-    <div><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></span><b>Light on resources</b><p>Only new and changed files are read again.</p></div>
-  </div>
-</div></section>
-<section id="own" ><div class="wrap">
-  <h2>Free, with nothing to buy</h2>
-  <p class="lead">Many AI tools charge a subscription and process your files on their servers. Sheaf needs neither.</p>
-  <div class="cols3">
-    <div><span class="n">$0</span><b>No charge</b><p>No subscription, usage fees, ads or account. Core features will not move behind a paywall.</p></div>
-    <div><span class="n">Your Mac</span><b>No new hardware, no cloud bill</b><p>It runs on the Apple Silicon Mac you already have, with local models.</p></div>
-    <div><span class="n">Optional</span><b>Give back if it helps you</b><p>Nothing is required. A GitHub star, an honest bug report or a note on what grouped badly is how early users help most.</p></div>
-  </div>
-</div></section>
-<section class="alt" id="requirements"><div class="wrap">
-  <h2>Requirements</h2>
-  <p class="lead">Sheaf is a small app. The AI it runs on your Mac is the part that needs space, and it downloads once.</p>
-  <div class="reqsplit">
-    <div>
-      <h3>What you need</h3>
-      <ul class="checks">
-        <li><b>An Apple Silicon Mac</b><span>M1 or later. 8 GB of memory is enough.</span></li>
-        <li><b>macOS 14 Sonoma or later</b></li>
-        <li><b>Free disk space</b><span>2.4 GB for the Bigger AI, 1.6 GB for Light. You choose in setup and can switch later.</span></li>
-        <li><b>Internet, once</b><span>Only for the download. After that Sheaf works offline.</span></li>
-      </ul>
-    </div>
-    <div>
-      <h3>Getting started</h3>
-      <ol class="steps">
-        <li><b>Download and open Sheaf.</b><span>Sheaf is not signed by Apple yet, so macOS asks you to confirm: right-click, choose Open, then Open Anyway. <a href="docs.html">Install guide</a></span></li>
-        <li><b>Run the one-time setup.</b><span>Pick Bigger or Light. Sheaf downloads the AI and installs what it needs.</span></li>
-        <li><b>Add a folder.</b><span>Or try the sample files first. Nothing moves until you approve a plan.</span></li>
-      </ol>
-    </div>
-  </div>
-</div></section>
-<section id="status" ><div class="wrap">
-  <h2>Where it stands</h2>
-  <p class="lead">Sheaf works on real folders and is still being built. This is where it stands.</p>
-  <div class="status">
-    <div><h3>Working today</h3><ul>
-      <li>Read-only scan of a folder you choose</li>
-      <li>Local reading of text, PDFs, Word files and text in images</li>
-      <li>Collections from content, with a fit score and the reason shown</li>
-      <li>Search by meaning, exact words, and people, places and things</li>
-      <li>A map of connections, a reviewable plan and one-click undo</li>
-      <li>A sample folder to try every screen first</li>
-    </ul></div>
-    <div><h3>Known limitations</h3><ul>
-      <li>Tested on small and medium folders. Very large libraries are not yet proven</li>
-      <li>Not yet tried on other Macs or macOS versions</li>
-    </ul></div>
-    <div><h3>Planned</h3><ul>
-      <li>Large-library testing and speed work</li>
-      <li>Reading text in rotated scans</li>
-      <li>Spreadsheet, presentation and email readers</li>
-      <li>Signed and notarised releases</li>
-    </ul></div>
-  </div>
-  <p class="note"><a href="roadmap.html">Full roadmap</a> &nbsp;/&nbsp; <a href="changelog.html">Changelog</a></p>
-</div></section>
-<section class="alt" id="feedback"><div class="wrap">
-  <div class="feedback">
-    <div>
-      <h2>Report a bug or ask for a feature</h2>
-      <p>Issues on GitHub decide what gets fixed next. A rough description is fine.</p>
-      <div class="actions">
-        <a class="btn primary" href="https://github.com/NegiAkash890/sheaf/issues/new/choose">Open an issue</a>
-        <a class="btn secondary" href="https://github.com/NegiAkash890/sheaf/issues">Browse open issues</a>
-      </div>
-    </div>
-    <ul>
-      <li><b>What happened.</b> What you expected, and what Sheaf did.</li>
-      <li><b>Your setup.</b> Mac model, macOS version and whether you chose Bigger or Light.</li>
-      <li><b>Keep files private.</b> Describe a file instead of attaching it. Please do not post personal documents.</li>
-    </ul>
-  </div>
-</div></section>
-<section id="source" class="srcband"><div class="wrap">
-  <div class="srcbox">
-    <span class="bigstar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.5 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.3l-5.9 3.2 1.2-6.5L2.5 9.4l6.6-.9z"/></svg></span>
-    <div>
-      <h2>Open source</h2>
-      <p class="big">The source is public under Apache-2.0. Read it, build it, and check the privacy claims yourself: a test in the repository fails any change that adds a network call outside your own Mac. The <a href="privacy.html">privacy page</a> lists what you can check.</p>
-      <div class="actions">
-        <a class="btn light" href="https://github.com/NegiAkash890/sheaf"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="m12 2.5 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.3l-5.9 3.2 1.2-6.5L2.5 9.4l6.6-.9z"/></svg>View the source and star it</a>
-        <a class="btn ghost" href="privacy.html">What you can check yourself</a>
-      </div>
-    </div>
-  </div>
-</div></section>
-
-<footer><div class="wrap">
-  <a href="docs.html">Docs</a><a href="faq.html">FAQ</a><a href="#status">Where it stands</a><a href="privacy.html">Privacy</a><a href="changelog.html">Changelog</a><a href="roadmap.html">Roadmap</a><a href="https://github.com/NegiAkash890/sheaf">GitHub</a><a href="https://github.com/NegiAkash890/sheaf/issues">Report an issue</a>
-  <p>This site sets no cookies and has no sign-up.</p>
-</div></footer>
 </body>
 </html>
