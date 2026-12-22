@@ -459,23 +459,35 @@ struct GraphView: View {
         go(m.place)
     }
 
+    /// What each thing on the table means, shown with the things themselves.
     var legend: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Reading the Graph").font(.headline)
-            Label("Each book is a collection. Thicker means more files.", systemImage: "square.stack.3d.up")
-            Label("String ties books that have things in common. Thicker means more.", systemImage: "line.diagonal")
-            Label("Around a file, closer means more strongly related.", systemImage: "scope")
-            Label("A yellow number is files that may be in the wrong collection.", systemImage: "questionmark.circle")
-            Divider()
-            Label("Click a book to see its ties, and again for its files. Esc goes back.", systemImage: "cursorarrow.click")
-            Label("Hover a string to see why two things are tied.", systemImage: "cursorarrow.rays")
-            Label("Drag a file onto another collection to move it there.", systemImage: "hand.draw")
-            Label("Space previews the file under the pointer. Arrow keys step through the list.", systemImage: "keyboard")
-            Button("Show the tips again") { hintStep = 0; showLegend = false }.buttonStyle(.sheafLink)
+        func line<I: View>(_ text: String, @ViewBuilder _ icon: () -> I) -> some View {
+            HStack(alignment: .center, spacing: Gap.item) { icon().frame(width: 34); Text(text).font(.line).fixedSize(horizontal: false, vertical: true); Spacer(minLength: 0) }
         }
-        .font(.callout)
-        .padding(16)
-        .frame(width: 380)
+        func hint(_ text: String, _ icon: String) -> some View { line(text) { SheafIcons.sized(icon, 18).foregroundStyle(Theme.ink) } }
+        return VStack(alignment: .leading, spacing: Gap.item) {
+            Text("Reading the Graph").font(.blockTitle).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
+            line("Each book is a collection. A thicker book holds more files.") { SmallBook(cloth: 1, size: 26) }
+            line("String ties books that have things in common. Thicker string means more.") {
+                Canvas { ctx, s in
+                    var p = Path(); p.move(to: CGPoint(x: 3, y: s.height * 0.3)); p.addQuadCurve(to: CGPoint(x: s.width - 3, y: s.height * 0.3), control: CGPoint(x: s.width / 2, y: s.height))
+                    ctx.twine(p, strength: 0.5)
+                }
+                .frame(width: 34, height: 20)
+            }
+            line("Around a file, closer means more strongly related.") { PageIcon(ext: "", size: 22) }
+            line("A yellow slip counts files that may be in the wrong collection.") {
+                Text("2").font(.noteStrong).foregroundStyle(Theme.markText).frame(width: 22, height: 20).background(Theme.mark)
+            }
+            Rule()
+            hint("Click a book to see its ties, and again for its files. Esc goes back.", "cursorarrow.click")
+            hint("Drag a file onto another collection to move it there.", "hand.draw")
+            hint("Space previews the file under the pointer.", "keyboard")
+            Button("Show the tips again") { hintStep = 0; showLegend = false }.buttonStyle(.sheafLink).font(.lineStrong)
+        }
+        .padding(Gap.panel)
+        .frame(width: 400)
+        .background(Theme.page)
     }
 
     // MARK: Side panel
@@ -1150,7 +1162,7 @@ struct GraphView: View {
         let count = sizes[n.id] ?? 0, w = box.width / 1.08
         let ring: Color? = keyed ? Theme.ink : nil
         if n.id == GraphView.looseID { ctx.looseSheets(at: n.at, width: w, count: count, ring: ring) }
-        else { ctx.book(at: n.at, width: w, cloth: state.cloth(n.id), label: groupName[n.id] ?? "", count: count, logo: state.stamp(groupName[n.id] ?? ""), ring: ring) }
+        else { ctx.book(at: n.at, width: w, cloth: state.cloth(n.id), label: groupName[n.id] ?? "", count: count, ring: ring) }
         if misplaced > 0 {
             // A yellow slip sticking out of the top: how many files may belong elsewhere.
             let slip = CGRect(x: box.minX + w * 0.62, y: box.minY - 11, width: 20, height: 19)

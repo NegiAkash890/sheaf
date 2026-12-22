@@ -5,14 +5,12 @@ import SheafCore
 /// touch the disk; this screen is the only place files are moved, and only after approval.
 struct OrganiseView: View {
     @EnvironmentObject var state: AppState
-    @State private var confirm = false
-    @State private var renaming: String?
-    @State private var newName = ""
+    struct FolderRef: Identifiable { let id: String }
+    @State private var renaming: FolderRef?
     @State private var clashInfo: Int64?
     @State private var dropTarget: String?
     @State private var sending: Int64?
-    @State private var renamingOp: Int64?
-    @State private var opName = ""
+    @State private var renamingOp: PlanOp?
     @State private var selectedOp: Int64?
     @State private var comparing: CompareItem?
     @FocusState private var listFocused: Bool
@@ -134,7 +132,7 @@ struct OrganiseView: View {
                     Text("Drag a file onto another folder to send it there.").font(.line).lineLimit(1).padding(.leading, Gap.small)
                     Spacer(minLength: Gap.small)
                     Button("Discard Plan") { state.discardPlan() }.buttonStyle(.sheafSecondary)
-                    Button("Move \(approvedCount) Files") { confirm = true }
+                    Button("Move \(approvedCount) Files") { confirmMove() }
                         .buttonStyle(.sheafPrimary).disabled(approvedCount == 0)
                 }
                 .padding(.horizontal, Gap.page).padding(.vertical, Gap.item)
@@ -143,17 +141,25 @@ struct OrganiseView: View {
         }
         .navigationTitle("Organise")
         .sheet(isPresented: Binding(get: { sending != nil }, set: { if !$0 { sending = nil } })) {
-            VStack(alignment: .leading, spacing: 10) {
-                Text("Send to folder").font(.headline)
-                List(folders, id: \.self) { f in
-                    Button { if let id = sending { state.retarget([id], to: f) }; sending = nil } label: {
-                        HStack(spacing: Gap.small) { FolderIcon(path: f, size: 20); Text(FolderTrail.tidy(rel(f))).lineLimit(1) }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-                    }.buttonStyle(.plain)
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Send to folder").font(.bigTitle).tracking(-0.3).foregroundStyle(Theme.ink)
+                    .padding(.horizontal, Gap.panel).padding(.top, Gap.panel).padding(.bottom, Gap.item).accessibilityAddTraits(.isHeader)
+                ScrollView {
+                    LazyVStack(spacing: 0) {
+                        ForEach(folders, id: \.self) { f in
+                            PickRow(name: FolderTrail.tidy(rel(f)), note: "\(byFolder[f]?.count ?? 0)") { FolderIcon(path: f, size: 26) } action: {
+                                if let id = sending { state.retarget([id], to: f) }
+                                sending = nil
+                            }
+                        }
+                    }
+                    .padding(.horizontal, Gap.inside).padding(.bottom, Gap.inside)
                 }
-                .frame(width: 360, height: 300)
-                HStack { Spacer(); Button("Cancel", role: .cancel) { sending = nil } }
+                HStack { Spacer(); Button("Cancel", role: .cancel) { sending = nil }.keyboardShortcut(.cancelAction).buttonStyle(.sheafSecondary) }
+                    .padding(.horizontal, Gap.panel).padding(.vertical, Gap.item).background(Theme.board)
             }
-            .padding(16)
+            .frame(width: 420, height: 460)
+            .background(Theme.page)
         }
         .sheet(item: $comparing) { item in
             CompareSheet(item: item) { resolve(item, $0) }
@@ -166,30 +172,31 @@ struct OrganiseView: View {
         .onChange(of: state.planOps) { _, _ in rebuildLayout() }
         .onChange(of: state.planFolders) { _, _ in rebuildLayout() }
         .onChange(of: state.busy) { _, busy in if !busy { state.proposeIfMissing() } }
-        .confirmationDialog("Move \(approvedCount) files into \(Set(proposed.filter { $0.approved }.map { ($0.dst as NSString).deletingLastPathComponent }).count) folders?",
-                            isPresented: $confirm) {
-            Button("Move Files") { state.applyPlan() }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text((fromElsewhere ? "Some files come from other folders you added to Sheaf and will move into “\(state.organiseRoot?.name ?? "")”. "
-                  : "Files stay inside “\(state.organiseRoot?.name ?? "")”. ")
-                 + "Nothing is deleted or overwritten, and you can undo the whole change from History.")
+        .sheet(item: $renaming) { r in
+            NameDialog("Rename folder", message: "The collection takes the same name.", prompt: "Folder name", start: (r.id as NSString).lastPathComponent, confirm: "Rename", art: { _ in FolderIcon(path: r.id, size: 118) }) { state.renamePlanFolder(r.id, to: $0) }
         }
-        .alert("Rename Folder", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
-            TextField("Folder name", text: $newName)
-            Button("Rename") { if let f = renaming { state.renamePlanFolder(f, to: newName) }; renaming = nil }
-            Button("Cancel", role: .cancel) { renaming = nil }
-        } message: { Text("The collection takes the same name.") }
-        .alert("Rename File", isPresented: Binding(get: { renamingOp != nil }, set: { if !$0 { renamingOp = nil } })) {
-            TextField("File name", text: $opName)
-            Button("Rename") { if let id = renamingOp { state.renameOp(id, to: opName) }; renamingOp = nil }
-            Button("Cancel", role: .cancel) { renamingOp = nil }
-        } message: { Text("Sheaf learns from how you name things.") }
-        .alert(state.styleOffer.map { "Name the other \($0.others) \($0.kindPlural) this way?" } ?? "",
-               isPresented: Binding(get: { state.styleOffer != nil }, set: { if !$0 { state.styleOffer = nil } })) {
-            Button("Name Them All") { if let o = state.styleOffer { state.adoptStyle(o) } }
-            Button("Just This One", role: .cancel) { state.styleOffer = nil }
-        } message: { Text(state.styleOffer?.sample.map { "For example: \($0)" } ?? "") }
+        .sheet(item: $renamingOp) { op in
+            NameDialog("Rename file", message: "Sheaf learns from how you name things.", prompt: "File name",
+                       start: ((op.dst as NSString).lastPathComponent as NSString).deletingPathExtension, confirm: "Rename", art: { _ in FileIcon(path: op.src, size: 112) }) { state.renameOp(op.id, to: $0) }
+        }
+        .onChange(of: state.styleOffer) { _, offer in
+            guard let offer else { return }
+            state.styleOffer = nil
+            Ask.later {
+                if Ask.run("Name the other \(offer.others) \(offer.kindPlural) this way?", offer.sample.map { "For example: \($0)" } ?? "",
+                           confirm: "Name Them All", cancel: "Just This One", art: .files([offer.sample ?? "file"])) { state.adoptStyle(offer) }
+            }
+        }
+    }
+
+    /// Asks once more, then moves. Everything it does can be undone from History.
+    func confirmMove() {
+        let moving = proposed.filter { $0.approved }, places = Set(moving.map { ($0.dst as NSString).deletingLastPathComponent })
+        let root = state.organiseRoot?.name ?? ""
+        if Ask.run("Move \(moving.count) \(moving.count == 1 ? "file" : "files") into \(places.count) \(places.count == 1 ? "folder" : "folders")?",
+                   (fromElsewhere ? "Some files come from other folders you added to Sheaf and will move into “\(root)”. " : "Files stay inside “\(root)”. ")
+                   + "Nothing is deleted or overwritten, and you can undo the whole change from History.",
+                   confirm: "Move Files", art: .folder(places.count == 1 ? (places.first ?? "") : (state.organiseRoot?.path ?? ""))) { state.applyPlan() }
     }
 
     /// A folder's divider: its name lettered on a cloth tab, standing on a line of the same cloth.
@@ -199,8 +206,8 @@ struct OrganiseView: View {
         let all = !ops.isEmpty && ops.allSatisfy { $0.approved }
         return VStack(spacing: 0) {
             HStack(alignment: .bottom, spacing: Gap.inside) {
-                ClothTab(name: FolderTrail.tidy(rel(folder)), cloth: c, collection: home, renameHelp: "Rename this folder") {
-                    newName = (folder as NSString).lastPathComponent; renaming = folder
+                ClothTab(name: FolderTrail.tidy(rel(folder)), cloth: c, renameHelp: "Rename this folder") {
+                    renaming = FolderRef(id: folder)
                 }
                 Text("\(existing ? "Existing folder" : "New folder"), \(ops.count) \(ops.count == 1 ? "file" : "files")")
                     .font(.line).foregroundStyle(.secondary).lineLimit(1).fixedSize().padding(.bottom, 9)
@@ -216,7 +223,7 @@ struct OrganiseView: View {
         .dropDestination(for: String.self) { items, _ in drop(items, on: folder) } isTargeted: { dropTarget = $0 ? folder : (dropTarget == folder ? nil : dropTarget) }
     }
 
-    /// A folder takes the cloth and logo of the collection most of its files come from.
+    /// A folder takes the cloth of the collection most of its files come from.
     func collection(of folder: String) -> Cluster? {
         let ids = Set((byFolder[folder] ?? []).map(\.fileID))
         let shared = state.clusters.map { (c: $0, n: $0.memberIDs.filter(ids.contains).count) }.filter { $0.n > 0 }
@@ -282,13 +289,14 @@ struct OrganiseView: View {
         let other: String = { switch c.takenBy { case .plan(let p): return p; case .folder(let p): return p } }()
         return VStack(alignment: .leading, spacing: 8) {
             Text(c.identical ? "Exact copy of \((other as NSString).lastPathComponent)" : "Same name as \((other as NSString).lastPathComponent)")
-                .font(.callout.weight(.medium)).lineLimit(2)
+                .font(.lineStrong).foregroundStyle(Theme.ink).lineLimit(2)
             Button("Compare side by side") { clashInfo = nil; compare(op) }
             Button(op.approved ? "Leave where it is" : "Move it after all") { state.setApproved(op, !op.approved); clashInfo = nil }
-            Button("Rename") { clashInfo = nil; opName = ((op.dst as NSString).lastPathComponent as NSString).deletingPathExtension; renamingOp = op.id }
+            Button("Rename") { clashInfo = nil; renamingOp = op }
         }
-        .buttonStyle(.link)
-        .padding(12).frame(width: 260, alignment: .leading)
+        .buttonStyle(.sheafLink).font(.lineStrong)
+        .padding(Gap.inside).frame(width: 280, alignment: .leading)
+        .background(Theme.page)
     }
 
     func row(_ op: PlanOp, folder: String) -> some View {
@@ -308,7 +316,7 @@ struct OrganiseView: View {
                     if layout.clashes[op.id] != nil { Button("Compare") { compare(op) }.buttonStyle(.sheafSecondary).controlSize(.small) }
                     Menu {
                         Button("Preview") { state.togglePreview() }
-                        Button("Rename") { opName = ((op.dst as NSString).lastPathComponent as NSString).deletingPathExtension; renamingOp = op.id }
+                        Button("Rename") { renamingOp = op }
                         Button("Send to Folder") { sending = op.id }
                     } label: { Text("More") }
                     .menuStyle(.borderlessButton).fixedSize().font(.system(size: 12))
@@ -345,7 +353,7 @@ struct OrganiseView: View {
         // Two plain items per row. The folder list lives in one shared sheet: building a submenu of every
         // folder for each of hundreds of rows made scrolling stutter.
         .contextMenu {
-            Button("Rename") { opName = ((op.dst as NSString).lastPathComponent as NSString).deletingPathExtension; renamingOp = op.id }
+            Button("Rename") { renamingOp = op }
             Button("Send to Folder") { sending = op.id }
             Button("Show in Library") { state.selectedFileID = op.fileID; state.section = .library }
         }

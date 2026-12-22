@@ -38,7 +38,7 @@ struct AskView: View {
             }
             Divider()
             HStack(spacing: 8) {
-                TextField("Ask anything about your files", text: $question).textFieldStyle(.roundedBorder).focused($focused)
+                SheafField(prompt: "Ask anything about your files", text: $question).focused($focused)
                     .onSubmit(submit)
                 Button("Ask", action: submit).buttonStyle(.sheafPrimary)
                     .disabled(question.trimmingCharacters(in: .whitespaces).isEmpty || asking)

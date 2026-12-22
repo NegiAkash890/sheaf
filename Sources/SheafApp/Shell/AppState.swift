@@ -714,6 +714,7 @@ final class AppState: ObservableObject {
         files = selectedRoot == nil ? everything : everything.filter { $0.rootID == selectedRoot }
         allClusters = all
         stamps = store.stamps()
+        bindBooks()
         if selectedRoot == nil {
             clusters = allClusters; relationships = everyEdge
         } else {
@@ -834,16 +835,34 @@ final class AppState: ObservableObject {
     @Published private(set) var stamps: [String: BookStamp] = [:]
     /// The logo on a collection's cover: the chosen one, or the one its name suggests.
     func stamp(_ label: String) -> BookStamp { stamps[label.lowercased()] ?? BookStamp.forName(label) }
+    /// What the big books in Collections carry. Other screens keep their books plain, and a name that suggests nothing gets
+    /// no logo at all, so a shelf is not covered in the same mark.
+    func coverStamp(_ label: String) -> BookStamp? {
+        if let chosen = stamps[label.lowercased()] { return chosen }
+        let guess = BookStamp.forName(label)
+        return guess == .wheat ? nil : guess
+    }
     func hasChosenStamp(_ label: String) -> Bool { stamps[label.lowercased()] != nil }
     /// Nil lets Sheaf choose again.
     func setStamp(_ stamp: BookStamp?, for label: String) { store.setStamp(stamp, for: label); stamps = store.stamps(); graphRevision += 1 }
 
     /// Which cloth a collection is bound in, the same on every screen.
-    func cloth(_ id: Int64) -> Int { allClusters.firstIndex { $0.id == id } ?? 0 }
+    func cloth(_ id: Int64) -> Int { clothOf[id] ?? 0 }
+    private var clothOf: [Int64: Int] = [:]
+    private func bindBooks() {
+        let kept = store.cloths(for: allClusters.map(\.label), outOf: Look.cloths.count)
+        clothOf = Dictionary(allClusters.enumerated().map { i, c in (c.id, kept[c.label.lowercased()] ?? i % Look.cloths.count) }, uniquingKeysWith: { a, _ in a })
+    }
+    /// The cloth the next new collection would take: the one used least.
+    var nextCloth: Int {
+        var used = [Int](repeating: 0, count: Look.cloths.count)
+        for c in allClusters { used[cloth(c.id) % used.count] += 1 }
+        return used.indices.min { used[$0] < used[$1] } ?? 0
+    }
 
     /// The same colour for a group on every screen, whichever folder is selected.
     func groupColor(_ id: Int64) -> Color {
-        Palette.color(allClusters.firstIndex { $0.id == id } ?? 0)
+        Palette.color(cloth(id))
     }
 
     var scopeName: String { roots.first { $0.id == selectedRoot }?.name ?? (roots.count == 1 ? roots[0].name : "All folders") }
@@ -1206,12 +1225,8 @@ final class AppState: ObservableObject {
     func rescanEverything() {
         guard !busy, !roots.isEmpty else { return }
         let n = (try? store.counts().total) ?? 0
-        let a = NSAlert()
-        a.messageText = "Read all \(n) files again?"
-        a.informativeText = "Sheaf rescans your folders and reads every file again with the current models, then works out connections and collections again (names are kept where a collection survives). Your files are not changed. This can take a while on a large library."
-        a.addButton(withTitle: "Rescan Everything")
-        a.addButton(withTitle: "Cancel")
-        guard a.runModal() == .alertFirstButtonReturn else { return }
+        guard Ask.run("Read all \(n) files again?", "Sheaf reads every file again with the current AI and makes the collections again, keeping their names where it can. Your files are not changed. A large library takes a while.",
+                      confirm: "Read Again", art: .wheat) else { return }
         _ = try? store.markAllPending()
         reload()
         understand()
@@ -1594,12 +1609,9 @@ final class AppState: ObservableObject {
     func askToTrash(_ ids: [Int64]) {
         let list = ids.compactMap { allFiles[$0] }.filter { !$0.missing }
         guard !list.isEmpty, !busy else { return }
-        let a = NSAlert()
-        a.messageText = list.count == 1 ? "Move “\(list[0].name)” to the Trash?" : "Move \(list.count) files to the Trash?"
-        a.informativeText = "You can put \(list.count == 1 ? "it" : "them") back with Put Back, from History, or from the Trash in Finder. Sheaf never deletes files outright."
-        a.addButton(withTitle: "Move to Trash")
-        a.addButton(withTitle: "Cancel")
-        guard a.runModal() == .alertFirstButtonReturn else { return }
+        guard Ask.run(list.count == 1 ? "Move “\(list[0].name)” to the Trash?" : "Move \(list.count) files to the Trash?",
+                      "You can put \(list.count == 1 ? "it" : "them") back with Put Back, from History, or from the Trash in Finder. Sheaf never deletes files outright.",
+                      confirm: "Move to Trash", art: .files(list.prefix(2).map(\.path))) else { return }
         do {
             let r = try FileOperator(store: store).trash(fileIDs: list.map(\.id))
             if let s = selectedFileID, list.contains(where: { $0.id == s }) { selectedFileID = nil }

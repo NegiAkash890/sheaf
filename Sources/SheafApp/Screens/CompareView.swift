@@ -125,7 +125,7 @@ struct CompareSheet: View {
     private func card(_ url: URL, place: String, button: String, prominent: Bool, choice: CompareChoice) -> some View {
         VStack(spacing: 10) {
             VStack(spacing: 2) {
-                Text(url.lastPathComponent).font(.headline).lineLimit(1).truncationMode(.middle)
+                Text(url.lastPathComponent).font(.blockTitle).foregroundStyle(Theme.ink).lineLimit(1).truncationMode(.middle)
                 Text(facts(url)).font(.callout).foregroundStyle(.secondary)
                 Text(place).font(.caption).foregroundStyle(.tertiary).lineLimit(1).truncationMode(.head)
             }
@@ -133,7 +133,7 @@ struct CompareSheet: View {
             HStack(spacing: 14) {
                 Button(button) { onChoose(choice); dismiss() }
                     .buttonStyle(prominent ? AnyButtonStyle(.sheafPrimary) : AnyButtonStyle(.sheafSecondary))
-                Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }.buttonStyle(.link).font(.callout)
+                Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }.buttonStyle(.sheafLink).font(.lineStrong)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

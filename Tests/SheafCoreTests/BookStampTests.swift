@@ -26,3 +26,13 @@ import Testing
     s.setStamp(nil, for: "Case Rounds")
     #expect(s.stamps().isEmpty)
 }
+
+@Test func aBookKeepsItsCloth() throws {
+    let s = try Store(path: ":memory:")
+    let first = s.cloths(for: ["Alpha", "Beta", "Gamma"], outOf: 12)
+    #expect([first["alpha"], first["beta"], first["gamma"]] == [0, 1, 2])
+    // A new collection that sorts first takes an unused cloth and leaves the others alone.
+    let later = s.cloths(for: ["Aardvark", "Alpha", "Beta", "Gamma"], outOf: 12)
+    #expect([later["alpha"], later["beta"], later["gamma"]] == [0, 1, 2])
+    #expect(later["aardvark"] == 3)
+}

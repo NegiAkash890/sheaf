@@ -98,13 +98,13 @@ struct LookPicture: View {
 
 // MARK: Collections
 
-/// A collection as a cloth-bound book. More files make a thicker book, and a small
-/// picture of its subject is stamped into the cover, as on old clothbound books.
+/// A collection as a cloth-bound book. More files make a thicker book. Given a `logo`, it is
+/// stamped into the cover, as on old clothbound books; only the big books in Collections carry one.
 struct Book: View {
     let label: String
     let count: Int
     let cloth: Int
-    let logo: BookStamp
+    var logo: BookStamp? = nil
     var width: CGFloat = 124
     var lifted = false
 
@@ -144,8 +144,8 @@ struct Book: View {
     }
 
     /// Pale gold on dark cloth, ink on light cloth.
-    private var stamp: some View {
-        SheafIcons.sized(logo.icon, (width * 0.33).rounded()).foregroundStyle(Look.stamping(cloth)).allowsHitTesting(false)
+    @ViewBuilder private var stamp: some View {
+        if let logo { SheafIcons.sized(logo.icon, (width * 0.33).rounded()).foregroundStyle(Look.stamping(cloth)).allowsHitTesting(false) } else { Color.clear }
     }
 }
 
@@ -555,12 +555,11 @@ struct SheafInkStyle: ButtonStyle {
 extension ButtonStyle where Self == SheafLightStyle { static var sheafLight: SheafLightStyle { SheafLightStyle() } }
 extension ButtonStyle where Self == SheafInkStyle { static var sheafInk: SheafInkStyle { SheafInkStyle() } }
 
-/// Something to write on: a ruled line, as on an index card. `plate` puts it on a label, for use over a picture.
+/// Something to write on: a ruled line, as on an index card.
 struct SheafField: View {
     let prompt: String
     @Binding var text: String
     var onInk = false
-    var plate = false
     var icon: String? = "magnifyingglass"
     var body: some View {
         HStack(spacing: Gap.small) {
@@ -573,41 +572,41 @@ struct SheafField: View {
                     .buttonStyle(.plain).focusEffectDisabled().help("Clear").accessibilityLabel("Clear")
             }
         }
-        .padding(.horizontal, plate ? 10 : 0).frame(height: 34)
-        .background(plate ? Theme.cream : .clear)
+        .frame(height: 34)
         .overlay(alignment: .bottom) { Rectangle().fill(onInk ? Color.white.opacity(0.55) : Theme.ink).frame(height: 1.5) }
         .contentShape(Rectangle())
     }
 }
 
-/// A few choices as the tabs of card dividers. On a page the chosen tab is inked and stands on a line;
-/// on a band (`onBand`) the chosen one is the page itself coming up.
+/// A few choices. On a page they are the tabs of card dividers, the chosen one inked and standing on a line.
+/// On ink they are words on a ruled line, like the filter and the menus beside them, the chosen one under a thick stroke.
 struct SheafTabs<T: Hashable>: View {
     let options: [(value: T, title: String)]
     @Binding var selection: T
-    var icons: [T: String] = [:]
-    var onBand = false
+    var onInk = false
     var body: some View {
-        HStack(alignment: .bottom, spacing: 3) {
+        HStack(alignment: .bottom, spacing: onInk ? 0 : 3) {
             ForEach(options, id: \.value) { o in
                 let on = selection == o.value
                 Button { selection = o.value } label: {
-                    HStack(spacing: 6) {
-                        if let i = icons[o.value] { SheafIcons.sized(i, 14) }
-                        Text(o.title).font(onBand ? .system(size: 13, weight: .semibold) : .noteStrong).lineLimit(1).fixedSize()
-                    }
-                    .foregroundStyle(on && !onBand ? Color.white : Theme.ink)
-                    .padding(.horizontal, onBand ? 14 : 8).frame(maxWidth: onBand ? nil : .infinity)
-                    .frame(height: (onBand ? 30 : 28) + (on ? 5 : 0))
-                    .background(on ? (onBand ? Theme.page : Theme.tab) : Theme.sage, in: TabShape())
-                    .contentShape(Rectangle())
+                    Group { if onInk { word(o.title, on) } else { tab(o.title, on) } }.contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).focusEffectDisabled()
                 .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
             }
         }
-        .overlay(alignment: .bottom) { if !onBand { Rectangle().fill(Theme.tab).frame(height: 2) } }
+        .overlay(alignment: .bottom) { if !onInk { Rectangle().fill(Theme.tab).frame(height: 2) } }
         .animation(Motion.quick, value: selection)
+    }
+    private func word(_ title: String, _ on: Bool) -> some View {
+        Text(title).font(.lineStrong).lineLimit(1).fixedSize().foregroundStyle(on ? Color.white : Theme.onInk)
+            .padding(.horizontal, 12).frame(height: 34)
+            .overlay(alignment: .bottom) { Rectangle().fill(on ? Color.white : Color.white.opacity(0.55)).frame(height: on ? 3 : 1.5) }
+    }
+    private func tab(_ title: String, _ on: Bool) -> some View {
+        Text(title).font(.noteStrong).lineLimit(1).fixedSize().foregroundStyle(on ? Color.white : Theme.ink)
+            .padding(.horizontal, Gap.small).frame(maxWidth: .infinity).frame(height: on ? 33 : 28)
+            .background(on ? Theme.tab : Theme.sage, in: TabShape())
     }
 }
 

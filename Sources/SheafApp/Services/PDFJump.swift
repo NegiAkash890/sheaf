@@ -18,18 +18,16 @@ struct PDFJumpView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 8) {
-                FileIcon(path: jump.path, size: 18)
-                Text((jump.path as NSString).lastPathComponent).font(.headline).lineLimit(1).truncationMode(.middle)
-                Text("Page \(jump.page)").font(.callout).foregroundStyle(.secondary)
-                Spacer()
-                Button("Open in Preview") { NSWorkspace.shared.open(URL(fileURLWithPath: jump.path)) }
-                    .buttonStyle(.sheafSecondary)
-                Button("Done") { dismiss() }
-                    .buttonStyle(.sheafPrimary).keyboardShortcut(.defaultAction)
+            DocumentBar {
+                FileIcon(path: jump.path, size: 28)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text((jump.path as NSString).lastPathComponent).font(.system(size: 16, weight: .semibold)).lineLimit(1).truncationMode(.middle)
+                    Text("Page \(jump.page)").font(.note).foregroundStyle(Theme.onInk)
+                }
+                Spacer(minLength: Gap.small)
+                Button("Open in Preview") { NSWorkspace.shared.open(URL(fileURLWithPath: jump.path)) }.buttonStyle(.sheafInk)
+                Button("Done") { dismiss() }.buttonStyle(.sheafLight).keyboardShortcut(.defaultAction)
             }
-            .padding(12)
-            Divider()
             PDFPageView(jump: jump)
         }
         .frame(minWidth: 620, idealWidth: 760, minHeight: 600, idealHeight: 840)
@@ -44,7 +42,7 @@ struct PDFPageView: NSViewRepresentable {
         v.autoScales = true
         v.displayMode = .singlePageContinuous
         v.displaysPageBreaks = true
-        v.backgroundColor = .windowBackgroundColor
+        v.backgroundColor = NSColor(Theme.board)
         guard let doc = PDFDocument(url: URL(fileURLWithPath: jump.path)) else { return v }
         v.document = doc
         guard let page = doc.page(at: max(0, min(doc.pageCount - 1, jump.page - 1))) else { return v }

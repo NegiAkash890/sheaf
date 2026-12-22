@@ -134,15 +134,27 @@ enum Snapshotter {
                     }
                 }
             }
-            if let c = state.clusters.first {
-                let h = NSHostingView(rootView: LogoPicker(collection: c) {}.environmentObject(state))
-                let w = NSWindow(contentRect: NSRect(origin: .zero, size: h.fittingSize), styleMask: [.titled], backing: .buffered, defer: false)
+            // The pop-ups, each in a window of its own.
+            func popup<V: View>(_ name: String, _ view: V) async {
+                let h = QuickPanel.content(view.environmentObject(state).tint(Theme.accent))
+                let w = NSWindow(contentRect: NSRect(origin: .zero, size: h.fittingSize), styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false)
+                QuickPanel.dress(w)
                 w.contentView = h; w.center(); w.orderFront(nil)
                 try? await Task.sleep(nanoseconds: 900_000_000)
                 if let img = windowServerImage(w) {
-                    try? NSBitmapImageRep(cgImage: img).representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent("logo-picker.png"))
+                    try? NSBitmapImageRep(cgImage: img).representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent(name + ".png"))
                 }
                 w.orderOut(nil)
+            }
+            if let c = state.clusters.first {
+                await popup("logo-picker", LogoPicker(collection: c) {})
+                await popup("popup-rename", CollectionNameDialog(collection: c))
+                await popup("popup-new", CollectionNameDialog(collection: nil, files: Array(c.memberIDs.prefix(3))))
+                let files = c.memberIDs.prefix(2).compactMap { state.allFiles[$0]?.path }
+                await popup("popup-trash", SheafDialog("Move 2 files to the Trash?", message: "You can put them back with Put Back, from History, or from the Trash in Finder. Sheaf never deletes files outright.",
+                                                       confirm: "Move to Trash", onConfirm: {}) { DialogArt.files(files).picture } extra: { EmptyView() })
+                await popup("popup-message", SheafDialog("That didn’t work", message: "Something went wrong, so every change was undone. Nothing was moved.",
+                                                         confirm: "OK", cancel: nil, onConfirm: {}) { DialogArt.sprig.picture } extra: { EmptyView() })
             }
             let host = QuickPanel.content(MenuBarPanel().environmentObject(state).tint(Theme.accent).focusEffectDisabled())
             let panel = NSWindow(contentRect: NSRect(origin: .zero, size: host.fittingSize), styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false)

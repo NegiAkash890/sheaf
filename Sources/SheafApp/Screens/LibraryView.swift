@@ -236,26 +236,14 @@ struct LibraryView: View {
         .onChange(of: LibraryNode.fileOrder(rows), initial: true) { _, ids in state.libraryOrder = ids }
     }
 
-    /// The Library opens on a stack of paper, with its name on a label. List and Grid are divider tabs coming up from the page.
+    /// The same head as Collections: the name, a line about it, the filter, and how to lay the files out.
     var band: some View {
-        HStack(alignment: .bottom, spacing: Gap.inside) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Library").font(.system(size: 32, weight: .semibold)).tracking(-0.6).foregroundStyle(Theme.deep).accessibilityAddTraits(.isHeader)
-                Text(filter.isEmpty ? "\(state.files.filter { !$0.missing }.count) files, as they sit on your Mac" : "\(shownFiles.count) matching “\(filter)”")
-                    .font(.system(size: 13)).foregroundStyle(Theme.labelNote).lineLimit(1)
+        InkHeader("Library", detail: filter.isEmpty ? "\(state.files.filter { !$0.missing }.count) files, as they sit on your Mac" : "\(shownFiles.count) matching “\(filter)”") {
+            HStack(spacing: 20) {
+                SheafField(prompt: "Filter by name", text: $filter, onInk: true).frame(width: 214)
+                SheafTabs(options: [(value: "folders", title: "List"), (value: "grid", title: "Cards")], selection: $layout, onInk: true)
             }
-            .padding(.horizontal, Gap.inside).padding(.vertical, Gap.item)
-            .background(Theme.cream)
-            .padding(.vertical, Gap.inside)
-            Spacer(minLength: Gap.inside)
-            SheafField(prompt: "Filter by name", text: $filter, plate: true).frame(width: 210).padding(.bottom, Gap.inside)
-                .environment(\.colorScheme, .light)
-            SheafTabs(options: [(value: "folders", title: "List"), (value: "grid", title: "Grid")], selection: $layout,
-                      icons: ["folders": "list.bullet", "grid": "square.grid.2x2"], onBand: true).fixedSize()
         }
-        .padding(.horizontal, Gap.page)
-        .frame(maxWidth: .infinity)
-        .background { LookPicture(name: "paper-edges") }
     }
 
     /// The collection the list is narrowed to, or the trail down to the open folder.
@@ -282,44 +270,67 @@ struct LibraryView: View {
         .padding(.horizontal, Gap.page).padding(.vertical, 10)
     }
 
-    /// Big icons: folders open on click, files select on click and open on double-click.
+    /// Folders as a row of card folders, then the files as index cards in columns.
+    /// Folders open on click; files select on click and open on double-click.
     func libraryGrid(_ rows: [LibraryNode]) -> some View {
-        ScrollView {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 118, maximum: 160), spacing: 12)], spacing: 12) {
-                ForEach(rows) { n in tile(n) }
-            }.padding(.horizontal, Gap.page).padding(.vertical, Gap.inside)
+        let folders = rows.filter(\.isFolder), files = rows.filter { !$0.isFolder }
+        return ScrollView {
+            LazyVStack(alignment: .leading, spacing: Gap.page) {
+                if !folders.isEmpty {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 210), spacing: Gap.item)], alignment: .leading, spacing: Gap.item) { ForEach(folders) { drawer($0) } }
+                }
+                if !files.isEmpty {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: Gap.page)], alignment: .leading, spacing: 0) { ForEach(files) { card($0) } }
+                }
+            }
+            .padding(.horizontal, Gap.page).padding(.vertical, Gap.panel)
         }
         .onDeleteCommand { if let id = state.selectedFileID, id >= 0 { state.askToTrash([id]) } }
     }
 
-    func tile(_ n: LibraryNode) -> some View {
-        let selected = !n.isFolder && state.selectedFileID == n.id
-        return VStack(spacing: 6) {
-            if n.isFolder {
-                FolderIcon(path: n.path, size: 84).frame(height: 76)
-            } else {
-                FileIcon(path: n.path, size: 68).frame(height: 76)
+    /// A folder on the green table.
+    func drawer(_ n: LibraryNode) -> some View {
+        Button { openFolder = n.path; state.selectedFileID = nil } label: {
+            HStack(spacing: Gap.item) {
+                FolderIcon(path: n.path, size: 46)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(n.name).font(.lineStrong).foregroundStyle(Theme.ink).lineLimit(1).truncationMode(.middle)
+                    Text("\(n.fileCount) \(n.fileCount == 1 ? "file" : "files")").font(.note).foregroundStyle(.secondary).monospacedDigit()
+                }
+                Spacer(minLength: 0)
             }
-            Text(n.name).font(.callout).lineLimit(2).multilineTextAlignment(.center).truncationMode(.middle)
-            Text(n.isFolder ? "\(n.fileCount) file\(n.fileCount == 1 ? "" : "s")" : ByteCountFormatter.string(fromByteCount: n.size, countStyle: .file))
-                .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            .padding(.horizontal, Gap.item).frame(height: 66)
+            .background(Theme.board).contentShape(Rectangle())
         }
-        .frame(maxWidth: .infinity).padding(10)
-        .background(RoundedRectangle(cornerRadius: 5).fill(selected ? Theme.sage.opacity(0.7) : .clear))
-        .contentShape(Rectangle())
-        .onTapGesture(count: 2) {
-            if n.isFolder { openFolder = n.path } else { NSWorkspace.shared.open(URL(fileURLWithPath: n.path)) }
-        }
-        .onTapGesture {
-            if n.isFolder { openFolder = n.path; state.selectedFileID = nil } else { state.selectedFileID = n.id }
-        }
+        .buttonStyle(.plain).focusEffectDisabled()
+        .help(n.name)
         .contextMenu {
-            if n.isFolder {
-                Button("Open") { openFolder = n.path }
-                Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: n.path)]) }
-            } else { FileMenu(ids: [n.id]) }
+            Button("Open") { openFolder = n.path }
+            Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: n.path)]) }
         }
+    }
+
+    func card(_ n: LibraryNode) -> some View {
+        VStack(spacing: 0) {
+            HStack(spacing: Gap.item) {
+                FileIcon(path: n.path, size: 34)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(n.name).font(.lineStrong).lineLimit(1).truncationMode(.middle)
+                    Text(ByteCountFormatter.string(fromByteCount: n.size, countStyle: .file)).font(.note).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, Gap.small).frame(height: 54)
+            .background(state.selectedFileID == n.id ? Theme.sage.opacity(0.7) : .clear)
+            Rule()
+        }
+        .contentShape(Rectangle())
+        .onTapGesture(count: 2) { NSWorkspace.shared.open(URL(fileURLWithPath: n.path)) }
+        .onTapGesture { state.selectedFileID = n.id }
+        .contextMenu { FileMenu(ids: [n.id]) }
+        .help(n.name)
         .modifier(HoverPreview(id: n.file?.id))
+        .accessibilityElement(children: .combine).accessibilityAddTraits(state.selectedFileID == n.id ? [.isButton, .isSelected] : .isButton)
     }
 
     func folderPath(_ id: Int64, in nodes: [LibraryNode]) -> String? {

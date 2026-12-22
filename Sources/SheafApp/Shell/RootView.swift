@@ -157,9 +157,11 @@ struct RootView: View {
             state.openMainWindow = { openWindow(id: "main"); NSApp.activate(ignoringOtherApps: true) }
             if !state.isSample { MenuBarItem.shared.sync(state: state) }
         }
-        .alert("Sheaf", isPresented: Binding(get: { state.alert != nil }, set: { if !$0 { state.alert = nil } })) {
-            Button("OK") { state.alert = nil }
-        } message: { Text(state.alert ?? "") }
+        .onChange(of: state.alert) { _, message in
+            guard let message else { return }
+            state.alert = nil
+            Ask.later { Ask.run(message.contains("were left where they are") ? "Some files stayed where they are" : "That didn’t work", message, confirm: "OK", cancel: nil, art: .sprig) }
+        }
     }
 
     /// The screens, as soft rounded rows on the sage sidebar. Which folder they show is chosen
@@ -298,7 +300,7 @@ struct Banner: View {
             SIcon(icon).foregroundStyle(tint)
             Text(text).font(.callout)
             Spacer()
-            if let action, let run { Button(action, action: run) }
+            if let action, let run { Button(action, action: run).buttonStyle(.sheafSecondary).controlSize(.small) }
         }
         .padding(.horizontal, 14).padding(.vertical, 8)
         .background(tint.opacity(0.12))

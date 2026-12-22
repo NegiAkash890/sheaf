@@ -10,7 +10,6 @@ struct GroupsView: View {
     @EnvironmentObject var state: AppState
     @State private var picked: Set<Int64> = []
     @State private var naming = false
-    @State private var newName = ""
     @State private var renaming: Cluster?
     @State private var stamping: Int64?
     @State private var dropTarget: Int64?
@@ -156,16 +155,8 @@ struct GroupsView: View {
         .sheet(item: $merging) { m in
             MergeSheet(from: m.from, to: m.to).environmentObject(state)
         }
-        .alert("New Collection", isPresented: $naming) {
-            TextField("Collection name", text: $newName)
-            Button("Create") { state.newGroup(named: newName, with: Array(picked)); picked = [] }
-            Button("Cancel", role: .cancel) {}
-        } message: { Text("The \(picked.count) selected file\(picked.count == 1 ? "" : "s") will move into it.") }
-        .alert("Rename Collection", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
-            TextField("Collection name", text: $newName)
-            Button("Rename") { if let c = renaming { state.renameGroup(c.id, to: newName) }; renaming = nil }
-            Button("Cancel", role: .cancel) { renaming = nil }
-        }
+        .sheet(isPresented: $naming) { CollectionNameDialog(collection: nil, files: Array(picked)) { picked = [] }.environmentObject(state) }
+        .sheet(item: $renaming) { c in CollectionNameDialog(collection: c).environmentObject(state) }
     }
 
     @State private var combineFrom: Int64?
@@ -185,13 +176,13 @@ struct GroupsView: View {
         let lit = !highlight.isOn || c.memberIDs.contains { state.allFiles[$0].map(highlight.matches) ?? false }
         let on = opened == c.id
         // A tappable shape rather than a button: a button would keep the mouse, and the book could not be dragged.
-        return LiftingBook(label: c.label, count: c.memberIDs.count, cloth: state.cloth(c.id), logo: state.stamp(c.label), width: width, on: on)
+        return LiftingBook(label: c.label, count: c.memberIDs.count, cloth: state.cloth(c.id), logo: width >= 100 ? state.coverStamp(c.label) : nil, width: width, on: on)
         .onTapGesture { opened = c.id }
         .accessibilityAction { opened = c.id }
         .opacity(lit ? 1 : 0.3)
         .overlay { if dropTarget == c.id { RoundedRectangle(cornerRadius: 4).strokeBorder(Theme.accent, lineWidth: 3).padding(-4) } }
         .dropDestination(for: String.self) { items, _ in drop(items, on: c.id) } isTargeted: { dropTarget = $0 ? c.id : (dropTarget == c.id ? nil : dropTarget) }
-        .draggable("group:\(c.id)") { Book(label: c.label, count: c.memberIDs.count, cloth: state.cloth(c.id), logo: state.stamp(c.label), width: 74) }
+        .draggable("group:\(c.id)") { Book(label: c.label, count: c.memberIDs.count, cloth: state.cloth(c.id), width: 74) }
         .popover(isPresented: Binding(get: { stamping == c.id }, set: { if !$0 { stamping = nil } }), arrowEdge: .bottom) { LogoPicker(collection: c) { stamping = nil } }
         .contextMenu { bookMenu(c) }
         .help(c.description.isEmpty ? "Drag onto another collection to merge them" : c.description)
@@ -209,7 +200,7 @@ struct GroupsView: View {
     }
 
     @ViewBuilder func bookMenu(_ c: Cluster) -> some View {
-        Button("Rename") { newName = c.label; renaming = c }
+        Button("Rename") { renaming = c }
         Button("Change Logo") { stamping = c.id }.disabled(c.label.isEmpty)
         Button("Show in Library") { state.showInLibrary(group: c.id) }
         Button("Show in Graph") { state.showInGraph(group: c.id) }
@@ -291,40 +282,30 @@ struct GroupsView: View {
 
     func moveList(_ m: MoveRequest) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(m.ids.count == 1 ? "Move to" : "Move \(m.ids.count) files to").font(.headline).padding(14)
-            Divider()
+            Text(m.ids.count == 1 ? "Move to" : "Move \(m.ids.count) files to").font(.bigTitle).tracking(-0.3).foregroundStyle(Theme.ink)
+                .padding(.horizontal, Gap.panel).padding(.top, Gap.panel).padding(.bottom, Gap.item).accessibilityAddTraits(.isHeader)
             ScrollView {
-                VStack(alignment: .leading, spacing: 2) {
-                    ForEach(state.clusters.filter { $0.id != m.from }) { o in
-                        Button { state.move(m.ids, toGroup: o.id); picked = []; moving = nil } label: {
-                            GroupPill(label: o.label, color: state.groupColor(o.id))
-                                .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 5).contentShape(Rectangle())
-                        }.buttonStyle(.plain)
-                    }
-                }
-                .padding(.horizontal, 14).padding(.vertical, 8)
+                VStack(spacing: 0) { CollectionList(except: m.from) { state.move(m.ids, toGroup: $0); picked = []; moving = nil } }
+                    .padding(.horizontal, Gap.inside).padding(.bottom, Gap.inside)
             }
-            Divider()
-            HStack { Spacer(); Button("Cancel") { moving = nil }.keyboardShortcut(.cancelAction) }.padding(12)
+            HStack { Spacer(); Button("Cancel") { moving = nil }.keyboardShortcut(.cancelAction).buttonStyle(.sheafSecondary) }
+                .padding(.horizontal, Gap.panel).padding(.vertical, Gap.item).background(Theme.board)
         }
-        .frame(width: 320, height: 420)
+        .frame(width: 380, height: 460)
+        .background(Theme.page)
     }
 
     func combineList(_ id: Int64) -> some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Combine with").font(.caption).foregroundStyle(.secondary).padding(.bottom, 4)
-                ForEach(state.clusters.filter { $0.id != id }) { o in
-                    Button { combineFrom = nil; merging = MergeRequest(from: id, to: o.id) } label: {
-                        GroupPill(label: o.label, color: state.groupColor(o.id)).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-                    }.buttonStyle(.plain).padding(.vertical, 3)
-                }
-                Divider().padding(.vertical, 4)
-                Button("Not in a collection") { combineFrom = nil; merging = MergeRequest(from: id, to: -1) }.buttonStyle(.plain)
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Merge with").font(.blockTitle).foregroundStyle(Theme.ink).padding(.horizontal, Gap.small).padding(.bottom, Gap.small)
+                CollectionList(except: id) { combineFrom = nil; merging = MergeRequest(from: id, to: $0) }
+                PickRow(name: "Not in a collection") { SheafIcons.sized("doc", 20).foregroundStyle(Theme.ink).frame(width: 21) } action: { combineFrom = nil; merging = MergeRequest(from: id, to: -1) }
             }
-            .padding(12)
+            .padding(Gap.inside)
         }
-        .frame(width: 260, height: 340)
+        .frame(width: 320, height: 380)
+        .background(Theme.page)
     }
 
     /// The open collection's name on a tab of its cloth, its tools beside it, and one plain sentence under the line.
@@ -353,7 +334,7 @@ struct GroupsView: View {
 
     @ViewBuilder func nameTab(_ c: Cluster?) -> some View {
         if let c {
-            ClothTab(name: c.label.isEmpty ? "Naming" : c.label, cloth: state.cloth(c.id), collection: c, big: true, renameHelp: "Rename this collection") { newName = c.label; renaming = c }
+            ClothTab(name: c.label.isEmpty ? "Naming" : c.label, cloth: state.cloth(c.id), collection: c, big: true, renameHelp: "Rename this collection") { renaming = c }
                 .accessibilityElement(children: .contain).accessibilityAddTraits(.isHeader)
         } else {
             Text("Not in a collection").font(.bigTitle).tracking(-0.3).foregroundStyle(Theme.ink).padding(.bottom, Gap.small).accessibilityAddTraits(.isHeader)
@@ -411,7 +392,7 @@ struct GroupsView: View {
             } label: { Label("Move to", systemImage: "arrow.right.circle") }
                 .menuStyle(.borderlessButton).fixedSize()
                 .help("Move the selected files into another collection")
-            Button { newName = ""; naming = true } label: { Label("New Collection", systemImage: "plus.square.on.square") }
+            Button { naming = true } label: { Label("New Collection", systemImage: "plus.square.on.square") }
                 .help("Make a new collection from the selected files")
             Button { state.move(Array(picked), toGroup: nil); picked = [] } label: { Label("Ungroup", systemImage: "minus.circle") }
                 .help("Take the selected files out of their collections")
@@ -465,7 +446,7 @@ struct GroupsView: View {
             let ids = picked.contains(f.id) ? Array(picked) : [f.id]
             // One item that opens the list of collections, instead of a submenu of every collection on every row.
             Button(ids.count == 1 ? "Move to Collection" : "Move \(ids.count) Files to Collection") { moving = MoveRequest(ids: ids, from: group) }
-            Button("New Collection from Selection") { picked = Set(ids); newName = ""; naming = true }
+            Button("New Collection from Selection") { picked = Set(ids); naming = true }
             if group != nil { Button("Remove from Collection") { state.move(ids, toGroup: nil); picked = [] } }
             Divider()
             Button("Let Sheaf Decide Again") { state.letSheafDecide(ids) }
@@ -545,13 +526,7 @@ struct MergeSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 8) {
-                TagButton(text: label(from), icon: from == Self.loose ? "circle.dashed" : "circle.fill", count: sourceFiles.count, tint: tint(from), font: .callout.weight(.semibold)) {}
-                    .allowsHitTesting(false)
-                SIcon("arrow.right").foregroundStyle(.secondary)
-                TagButton(text: label(to), icon: to == Self.loose ? "circle.dashed" : "circle.fill", count: targetFiles.count, tint: tint(to), font: .callout.weight(.semibold)) {}
-                    .allowsHitTesting(false)
-            }
+            shelf
             relatedness
             SheafTabs(options: [(value: Mode.all, title: targetIsLoose ? "Ungroup all" : (sourceIsLoose ? "Add all" : "Combine all")),
                                 (value: Mode.some, title: "Move some files"), (value: Mode.new, title: "New collection from both")], selection: $mode)
@@ -582,6 +557,39 @@ struct MergeSheet: View {
             }
             linkChecked = true
         }
+    }
+
+    /// The two books, and the one they become when everything is combined.
+    var shelf: some View {
+        func sign(_ icon: String, _ says: String) -> some View {
+            SheafIcons.sized(icon, 22).foregroundStyle(Theme.ink).frame(height: Book.height(96)).accessibilityLabel(says)
+        }
+        return HStack(alignment: .bottom, spacing: Gap.inside) {
+            cover(from)
+            switch mode {
+            case .some:
+                sign("arrow.left.arrow.right", "and")
+                cover(to)
+            case .all:
+                sign(sourceIsLoose || targetIsLoose ? "arrow.right" : "plus", "into")
+                cover(to)
+                if !sourceIsLoose && !targetIsLoose {
+                    sign("arrow.right", "becomes")
+                    Book(label: mergedName.isEmpty ? "Name" : mergedName, count: Set(sourceFiles + targetFiles).count, cloth: state.cloth(to),
+                         logo: state.hasChosenStamp(label(to)) ? state.stamp(label(to)) : state.coverStamp(mergedName), width: 96)
+                }
+            case .new:
+                cover(to)
+                sign("arrow.right", "make")
+                Book(label: newName.trimmingCharacters(in: .whitespaces).isEmpty ? "Name" : newName, count: picked.count, cloth: state.nextCloth, logo: state.coverStamp(newName), width: 96)
+            }
+        }
+        .padding(.vertical, Gap.panel).frame(maxWidth: .infinity).background(Theme.board)
+    }
+
+    @ViewBuilder func cover(_ id: Int64) -> some View {
+        if id == Self.loose { LooseSheets(count: members(id).count, width: 96) }
+        else { Book(label: label(id), count: members(id).count, cloth: state.cloth(id), width: 96) }
     }
 
     /// Whether the two groups have anything in common, so an unlikely merge is flagged before it happens.
@@ -619,7 +627,7 @@ struct MergeSheet: View {
                 }
                 .pickerStyle(.radioGroup).labelsHidden()
                 if nameChoice == .custom {
-                    TextField("Collection name", text: $customName).textFieldStyle(.roundedBorder)
+                    SheafField(prompt: "Collection name", text: $customName, icon: nil)
                 }
                 if nameChoice != .target, taken(mergedName, besides: [from, to]) {
                     warning("Another collection is already called “\(mergedName)”. Pick a different name.")
@@ -682,7 +690,7 @@ struct MergeSheet: View {
                 .buttonStyle(.plain)
                 .help(moved ? "Moved here. Click to send it back." : "Send to the other side")
             }
-            .listStyle(.bordered(alternatesRowBackgrounds: false))
+            .modifier(PaperList())
         }
         .frame(maxWidth: .infinity)
     }
@@ -692,7 +700,7 @@ struct MergeSheet: View {
     var newPane: some View {
         let all = sourceFiles + targetFiles.filter { !sourceFiles.contains($0) }
         return VStack(alignment: .leading, spacing: 8) {
-            TextField("Name of the new collection", text: $newName).textFieldStyle(.roundedBorder)
+            SheafField(prompt: "Name of the new collection", text: $newName, icon: nil)
             if taken(newName, besides: []) { warning("A collection called “\(newName.trimmingCharacters(in: .whitespaces))” already exists.") }
             Text("Tick the files for the new group. The rest stay where they are.").font(.callout).foregroundStyle(.secondary)
             List(all, id: \.self) { fid in
@@ -708,7 +716,7 @@ struct MergeSheet: View {
                 }
             }
             .frame(height: 220)
-            .listStyle(.bordered(alternatesRowBackgrounds: true))
+            .modifier(PaperList())
             let emptied = [from, to].filter { $0 != Self.loose && !members($0).isEmpty && members($0).allSatisfy { picked.contains($0) } }
             ForEach(emptied, id: \.self) { g in warning("“\(label(g))” will have no files left and goes away.") }
         }
@@ -779,6 +787,13 @@ struct MergeSheet: View {
     }
 }
 
+/// A list on a sheet of paper, instead of the system's bordered box.
+struct PaperList: ViewModifier {
+    func body(content: Content) -> some View {
+        content.listStyle(.plain).scrollContentBackground(.hidden).background(Theme.card).overlay(Rectangle().strokeBorder(Theme.hairline))
+    }
+}
+
 /// Remembers the sorted group list and the loose files between redraws, until the data changes.
 final class GroupsCache {
     var shownKey = ""; var shown: [Cluster] = []
@@ -787,7 +802,7 @@ final class GroupsCache {
 
 /// A book that lifts under the pointer and stays lifted while it is open.
 private struct LiftingBook: View {
-    let label: String, count: Int, cloth: Int, logo: BookStamp
+    let label: String, count: Int, cloth: Int, logo: BookStamp?
     let width: CGFloat
     let on: Bool
     @State private var hover = false

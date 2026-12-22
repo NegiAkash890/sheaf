@@ -93,32 +93,46 @@ struct ReportProblemSheet: View {
     var preview: String { ProblemReport.body(what: what, state: state, crash: includeCrash ? crash : nil) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(crash != nil ? "Report the crash" : "Report a problem").font(.title3.bold())
-            Text("This opens an issue on GitHub for you to read and submit. Nothing is sent from Sheaf. Your files, file names and folder paths are not included.")
-                .font(.callout).foregroundStyle(.secondary)
-            TextField("Short title, like “Search freezes when I type”", text: $title).textFieldStyle(.roundedBorder)
-            Text("What happened?").font(.callout.weight(.medium))
-            TextEditor(text: $what).font(.body).frame(height: 90)
-                .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.quaternary))
-            if crash != nil { Toggle("Include the crash report (paths and user name blanked out)", isOn: $includeCrash) }
-            DisclosureGroup("See exactly what will be shared") {
-                ScrollView { Text(preview).font(.caption.monospaced()).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }
-                    .frame(height: 140)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .top, spacing: 0) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(crash != nil ? "Report the crash" : "Report a problem").font(.bigTitle).tracking(-0.3).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
+                    Text("This opens an issue on GitHub for you to read and submit. Nothing is sent from Sheaf. Your files, file names and folder paths are not included.")
+                        .font(.line).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(Gap.panel)
+                LookPicture(name: "sprig").frame(width: 120)
             }
-            HStack {
+            .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: Gap.item) {
+                SheafField(prompt: "Short title, like “Search freezes when I type”", text: $title, icon: nil)
+                Text("What happened?").font(.lineStrong).foregroundStyle(Theme.ink).padding(.top, Gap.hair)
+                TextEditor(text: $what).font(.line).scrollContentBackground(.hidden).padding(Gap.small).frame(height: 100)
+                    .background(Theme.card).overlay(Rectangle().strokeBorder(Theme.hairline))
+                if crash != nil { Toggle("Include the crash report (paths and user name blanked out)", isOn: $includeCrash).font(.line) }
+                DisclosureGroup("See exactly what will be shared") {
+                    ScrollView { Text(preview).font(.caption.monospaced()).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(Gap.small) }
+                        .frame(height: 140).background(Theme.card).overlay(Rectangle().strokeBorder(Theme.hairline))
+                }
+                .font(.line)
+            }
+            .padding(.horizontal, Gap.panel).padding(.bottom, Gap.panel)
+            HStack(spacing: Gap.small) {
                 Button("Copy Report") {
                     NSPasteboard.general.clearContents(); NSPasteboard.general.setString(preview, forType: .string)
                 }
+                .buttonStyle(.sheafSecondary)
                 Spacer()
-                Button("Cancel", role: .cancel) { ProblemReport.markSeen(crash); dismiss() }
+                Button("Cancel", role: .cancel) { ProblemReport.markSeen(crash); dismiss() }.keyboardShortcut(.cancelAction).buttonStyle(.sheafSecondary)
                 Button("Open on GitHub") {
                     ProblemReport.openIssue(title: title.isEmpty ? (crash != nil ? "Sheaf crashed" : "Problem report") : title, body: preview)
                     ProblemReport.markSeen(crash); dismiss()
                 }
-                .keyboardShortcut(.defaultAction)
+                .keyboardShortcut(.defaultAction).buttonStyle(.sheafPrimary)
             }
+            .padding(.horizontal, Gap.panel).padding(.vertical, Gap.item).background(Theme.board)
         }
-        .padding(20).frame(width: 520)
+        .frame(width: 560)
+        .background(Theme.page)
     }
 }

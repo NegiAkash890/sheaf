@@ -31,12 +31,10 @@ final class Updater {
     func askOnce() {
         guard controller != nil, !UserDefaults.standard.bool(forKey: "updateAsked") else { return }
         UserDefaults.standard.set(true, forKey: "updateAsked")
-        let a = NSAlert()
-        a.messageText = "Check for updates automatically?"
-        a.informativeText = "You can change this in Settings."
-        a.addButton(withTitle: "Check Automatically")
-        a.addButton(withTitle: "Not Now")
-        if a.runModal() == .alertFirstButtonReturn { automaticallyChecks = true }
+        Ask.later { [weak self] in
+            if Ask.run("Check for updates automatically?", "Sheaf looks for a new version now and then. You can change this in Settings.",
+                       confirm: "Check Automatically", cancel: "Not Now", art: .wheat) { self?.automaticallyChecks = true }
+        }
     }
     var automaticallyChecks: Bool {
         get { controller?.updater.automaticallyChecksForUpdates ?? false }

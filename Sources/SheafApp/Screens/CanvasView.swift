@@ -742,20 +742,18 @@ struct CanvasReader: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 12) {
-                Text(name(leftID)).font(.headline).lineLimit(1).truncationMode(.middle)
-                Text("and").foregroundStyle(.secondary)
-                Text(name(rightID)).font(.headline).lineLimit(1).truncationMode(.middle)
-                Spacer()
+            DocumentBar {
+                Text(name(leftID)).font(.system(size: 16, weight: .semibold)).lineLimit(1).truncationMode(.middle)
+                Text("and").foregroundStyle(Theme.onInk)
+                Text(name(rightID)).font(.system(size: 16, weight: .semibold)).lineLimit(1).truncationMode(.middle)
+                Spacer(minLength: Gap.small)
                 if links.count > 1 {
-                    Button { index = (index - 1 + links.count) % links.count } label: { SIcon("chevron.left") }.help("Previous thread")
-                    Text("Thread \(index + 1) of \(links.count)").monospacedDigit().foregroundStyle(.secondary)
-                    Button { index = (index + 1) % links.count } label: { SIcon("chevron.right") }.help("Next thread")
+                    Button { index = (index - 1 + links.count) % links.count } label: { SheafIcons.sized("chevron.left", 16).contentShape(Rectangle()) }.buttonStyle(.plain).help("Previous thread")
+                    Text("Thread \(index + 1) of \(links.count)").font(.line).monospacedDigit().foregroundStyle(Theme.onInk)
+                    Button { index = (index + 1) % links.count } label: { SheafIcons.sized("chevron.right", 16).contentShape(Rectangle()) }.buttonStyle(.plain).help("Next thread")
                 }
-                Button("Done") { dismiss() }.buttonStyle(.sheafPrimary).keyboardShortcut(.defaultAction)
+                Button("Done") { dismiss() }.buttonStyle(.sheafLight).keyboardShortcut(.defaultAction)
             }
-            .padding(14)
-            Divider()
             HStack(spacing: 0) {
                 column(leftID, lines: left)
                 Color.clear.frame(width: 170)
@@ -789,8 +787,9 @@ struct CanvasReader: View {
                 Button("Open \(name(rightID))") { state.openFile(rightID) }.buttonStyle(.sheafSecondary)
                 Button("Hide this thread") { hide(link); dismiss() }.buttonStyle(.sheafSecondary)
             }
-            .padding(14)
+            .padding(Gap.inside).background(Theme.page)
         }
+        .background(Theme.board)
         .frame(minWidth: 980, idealWidth: 1180, minHeight: 620, idealHeight: 760)
         .onAppear {
             index = links.firstIndex { $0.id == start.id } ?? 0

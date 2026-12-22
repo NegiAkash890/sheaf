@@ -20,7 +20,7 @@ struct ModelsView: View {
     @ViewBuilder var customModelRow: some View {
         if customModel.isEmpty {
             HStack {
-                TextField("Your own model", text: $other, prompt: Text("Any Ollama model name, e.g. qwen2.5:3b")).textFieldStyle(.roundedBorder).labelsHidden()
+                SheafField(prompt: "Any Ollama model name, e.g. qwen2.5:3b", text: $other, icon: nil)
                 Button("Add") { add(other.trimmingCharacters(in: .whitespaces)); other = "" }
                     .buttonStyle(.sheafSecondary).controlSize(.small)
                     .disabled(other.trimmingCharacters(in: .whitespaces).isEmpty)

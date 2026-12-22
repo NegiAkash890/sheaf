@@ -7,6 +7,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Layout saved by earlier builds could restore a sidebar as wide as the window.
         // Forget saved split and window layout once per layout revision.
         let d = UserDefaults.standard
+        // In Sheaf the scroll ribbon shows only while scrolling, whatever the Mac's own setting is.
+        d.set("WhenScrolling", forKey: "AppleShowScrollBars")
         if d.integer(forKey: "layoutRevision") < 2 {
             for k in d.dictionaryRepresentation().keys where k.hasPrefix("NSSplitView") || k.hasPrefix("NSWindow Frame") || k.contains("NavigationSplitView") {
                 d.removeObject(forKey: k)

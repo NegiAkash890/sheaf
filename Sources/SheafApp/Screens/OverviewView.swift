@@ -29,7 +29,7 @@ struct OverviewView: View {
                 } description: {
                     Text("Add a folder to begin.")
                 } actions: {
-                    Button("Add Folder") { state.addFolder() }
+                    Button("Add Folder") { state.addFolder() }.buttonStyle(.sheafPrimary)
                 }
             } else {
                 ScrollView {
@@ -218,7 +218,7 @@ struct OverviewView: View {
                     let labels = Dictionary(state.clusters.map { ($0.id, $0.label) }, uniquingKeysWith: { a, _ in a })
                     for b in plan.books {
                         if b.id == GraphView.looseID { ctx.looseSheets(at: b.at, width: b.width, count: sizes[b.id] ?? 0) }
-                        else { ctx.book(at: b.at, width: b.width, cloth: state.cloth(b.id), label: labels[b.id] ?? "", count: sizes[b.id] ?? 0, logo: state.stamp(labels[b.id] ?? "")) }
+                        else { ctx.book(at: b.at, width: b.width, cloth: state.cloth(b.id), label: labels[b.id] ?? "", count: sizes[b.id] ?? 0) }
                     }
                     ctx.shelf(plan, width: size.width, cloth: { state.cloth($0) }, lit: nil)
                 }
@@ -316,7 +316,6 @@ struct OverviewView: View {
 
 /// A book on the Overview's shelf. It lifts a little under the pointer.
 struct ShelfBook: View {
-    @EnvironmentObject var state: AppState
     let cluster: Cluster
     let cloth: Int
     var width: CGFloat = 132
@@ -324,7 +323,7 @@ struct ShelfBook: View {
     @State private var hover = false
     var body: some View {
         Button(action: open) {
-            Book(label: cluster.label, count: cluster.memberIDs.count, cloth: cloth, logo: state.stamp(cluster.label), width: width, lifted: hover)
+            Book(label: cluster.label, count: cluster.memberIDs.count, cloth: cloth, width: width, lifted: hover)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain).focusEffectDisabled()
@@ -365,7 +364,7 @@ private struct ActionRow: View {
             HStack(alignment: .center, spacing: Gap.item) {
                 Text(text).font(.line).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: Gap.small)
-                Button(action, action: perform).buttonStyle(.sheafSecondary).controlSize(.small).fixedSize()
+                Button(action, action: perform).buttonStyle(.sheafPrimary).controlSize(.small).fixedSize()
             }
         }
     }
@@ -427,7 +426,7 @@ struct Hero: View {
             .environment(\.colorScheme, .light)
             .padding(.top, Gap.hair)
         }
-        .padding(.horizontal, Gap.page).padding(.top, Gap.small).padding(.bottom, Gap.page)
+        .padding(.horizontal, Gap.page).padding(.top, Gap.panel).padding(.bottom, 40)
         .frame(maxWidth: 560, alignment: .leading)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(alignment: .trailing) { LookPicture(name: "sheaf-lying").frame(width: 430) }

@@ -15,7 +15,7 @@ struct DetailExtras: View {
                     HStack(spacing: 8) {
                         if state.deepening.contains(file.id) { ProgressView().controlSize(.small); Text("Writing a summary") }
                         else if state.busy { Text("A summary will be written when the current run finishes.") }
-                        else { Button("Summarise this file") { state.deepen(file.id) } }
+                        else { Button("Summarise this file") { state.deepen(file.id) }.buttonStyle(.sheafSecondary).controlSize(.small) }
                     }
                     .font(.callout).foregroundStyle(.secondary)
                 }
@@ -80,7 +80,7 @@ struct DetailExtras: View {
             }
             .task(id: file.id) { state.deepen(file.id) }     // opening a file is the cue to summarise it
         } else if file.status == .failed {
-            Button("Try again") { state.retry(file.id) }
+            Button("Try again") { state.retry(file.id) }.buttonStyle(.sheafSecondary).controlSize(.small)
         }
     }
 }

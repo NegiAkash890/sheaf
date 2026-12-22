@@ -795,7 +795,7 @@ public final class Store: @unchecked Sendable {
             try db.run("UPDATE clusters SET label=? WHERE id=?", [.text(label), .int(id)])
             try db.run("UPDATE pins SET label=? WHERE label=?", [.text(label), .text(old)])
         }
-        carryStamp(from: old, to: label)
+        carryLook(from: old, to: label)
         rememberUserLabel(label)
     }
     // MARK: Logos
@@ -818,12 +818,38 @@ public final class Store: @unchecked Sendable {
         guard let d = try? JSONEncoder().encode(m.mapValues(\.rawValue)) else { return }
         setSetting("stamps", String(decoding: d, as: UTF8.self))
     }
-    /// A renamed collection keeps its chosen logo. The old name keeps it too, so undoing the rename brings it back.
-    private func carryStamp(from old: String, to new: String) {
+    /// A renamed collection keeps its cloth and its chosen logo. The old name keeps them too, so undoing the rename brings them back.
+    private func carryLook(from old: String, to new: String) {
+        var c = savedCloths()
+        if let cloth = c[old.lowercased()] { c[new.lowercased()] = cloth; saveCloths(c) }
         var m = stamps()
         guard let s = m[old.lowercased()] else { return }
         m[new.lowercased()] = s
         saveStamps(m)
+    }
+
+    /// The cloth each collection is bound in, by lower-case name. Handed out once and then kept, so a book does not
+    /// change colour when another collection is added or renamed. A new collection takes the cloth used least.
+    public func cloths(for labels: [String], outOf n: Int) -> [String: Int] {
+        var kept = savedCloths()
+        let names = labels.map { $0.lowercased() }
+        let first = kept.isEmpty
+        var used = [Int](repeating: 0, count: n)
+        for l in Set(names) { if let c = kept[l] { used[c % n] += 1 } }
+        var changed = false
+        for (i, l) in names.enumerated() where !l.isEmpty && kept[l] == nil {
+            let c = first ? i % n : (used.indices.min { used[$0] < used[$1] } ?? 0)
+            kept[l] = c; used[c] += 1; changed = true
+        }
+        if changed { saveCloths(kept) }
+        return kept
+    }
+    private func savedCloths() -> [String: Int] {
+        guard let d = setting("cloths")?.data(using: .utf8) else { return [:] }
+        return (try? JSONDecoder().decode([String: Int].self, from: d)) ?? [:]
+    }
+    private func saveCloths(_ m: [String: Int]) {
+        if let d = try? JSONEncoder().encode(m) { setSetting("cloths", String(decoding: d, as: UTF8.self)) }
     }
 
     /// Hands files back to automatic grouping.
@@ -919,7 +945,7 @@ public final class Store: @unchecked Sendable {
             try db.run("INSERT OR REPLACE INTO plan_folders(plan_id, folder, note, existing, group_label) VALUES(?,?,?,?,?)",
                        [.int(planID), .text(newFolder), .text(old?.note ?? ""), .int(exists ? 1 : 0), .text(label)])
         }
-        if let n = renamedLabel { carryStamp(from: renamedFrom, to: n); rememberUserLabel(n) }
+        if let n = renamedLabel { carryLook(from: renamedFrom, to: n); rememberUserLabel(n) }
     }
 
     /// Sends one proposed move to a different destination folder of the same plan. The file
