@@ -13,20 +13,14 @@ struct RootView: View {
     /// False until the first-run flow is finished or skipped; Settings can set it back.
     @AppStorage("onboarded") private var onboarded = false
 
-    @State private var columns: NavigationSplitViewVisibility = .all
     @Namespace private var sidebarPill
 
     var body: some View {
-        NavigationSplitView(columnVisibility: $columns) {
-            // The screens, with the system's own sidebar selection. Which folder they show is chosen
-            // from the folder menu in the toolbar, so the sidebar only ever has one thing selected.
-            sidebar
-            .toolbar(removing: .sidebarToggle)
-            .navigationSplitViewColumnWidth(compactSidebar ? 92 : 220)   // 92: room around the window buttons
-        } detail: {
+        // One flat window: the sidebar runs edge to edge from the top to the bottom, and meets the page in a straight line.
+        HStack(spacing: 0) {
+            sidebar.frame(width: compactSidebar ? 84 : 212)   // 84: room around the window buttons
             VStack(spacing: 0) {
-                // The dark green carries on under the toolbar, whatever is below it.
-                Theme.deep.frame(height: 1).background(Theme.deep, ignoresSafeAreaEdges: .top)
+                topBar
                 if let tx = state.interrupted.first {
                     Banner(icon: "exclamationmark.triangle.fill", tint: Theme.rustText,
                            text: "Sheaf closed while organising files last time. Some files were moved and some were not.",
@@ -111,40 +105,14 @@ struct RootView: View {
                 }
                 .padding(.horizontal, Gap.page).padding(.vertical, 7)
             }
-            .background(Theme.page.ignoresSafeArea())
-            .toolbarBackground(.hidden, for: .windowToolbar)
-            .toolbarColorScheme(.dark, for: .windowToolbar)
-            .toolbar {
-                // No glass behind these on macOS 26: in light mode it is pale, and white arrows vanish on it.
-                if #available(macOS 26, *) {
-                    ToolbarItemGroup(placement: .navigation) { backAndForward }.sharedBackgroundVisibility(.hidden)
-                } else {
-                    ToolbarItemGroup(placement: .navigation) { backAndForward }
-                }
-                // The screen's name, and beside it which folder it shows, as plain text rather than a button.
-                if #available(macOS 26, *) {
-                    ToolbarItem(placement: .navigation) { titleBlock }.sharedBackgroundVisibility(.hidden)
-                } else {
-                    ToolbarItem(placement: .navigation) { titleBlock }
-                }
-                // Push refresh and search to the right edge.
-                if #available(macOS 26, *) { ToolbarSpacer(.flexible) }
-                if #available(macOS 26, *) {
-                    ToolbarItem(placement: .primaryAction) { refreshButton }.sharedBackgroundVisibility(.hidden)
-                } else {
-                    ToolbarItem(placement: .primaryAction) { refreshButton }
-                }
-            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Theme.page)
         }
-        // One real search field, the system's own, at the right of the toolbar on every screen.
-        .modifier(ToolbarSearch(state: state))
-        .modifier(HideSystemTitle())
+        .ignoresSafeArea(.container, edges: .top)   // the window has no title bar of its own to keep clear of
         // Leaving the results clears the search, so the field never shows a stale word.
         .onChange(of: state.section) { _, s in if s != .search && !state.query.isEmpty { state.query = "" } }
         .background(WindowTweaks().frame(width: 0, height: 0))
         .tint(Theme.accent)
-        // Belt and braces: if the sidebar is ever hidden anyway, bring it straight back.
-        .onChange(of: columns) { _, v in if v != .all { columns = .all } }
         .progressViewStyle(.sheafRing)
         .quickLookPreview($state.previewURL)
         .task { await state.refreshAI() }
@@ -196,7 +164,7 @@ struct RootView: View {
             .help("Overview (⌘1)")
             .accessibilityLabel("Overview")
             .frame(maxWidth: .infinity, alignment: compactSidebar ? .center : .leading)
-            .padding(.horizontal, compactSidebar ? 0 : 10).padding(.top, 4).padding(.bottom, 12)
+            .padding(.horizontal, compactSidebar ? 0 : 10).padding(.top, TopBar.height).padding(.bottom, 12)
             VStack(spacing: 3) {
                 ForEach(Section.allCases.filter { $0 != .settings && $0 != .search && $0 != .overview && $0 != .ask }) { s in
                     SidebarRow(section: s, selected: state.section == s, compact: compactSidebar, badge: badge(s), pill: sidebarPill) { state.section = s }
@@ -207,7 +175,8 @@ struct RootView: View {
             sidebarFooter
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(Theme.sidebar.ignoresSafeArea())
+        .background(WindowHandle())
+        .background(Theme.sidebar)
         .animation(Motion.spring, value: state.section)
     }
 
@@ -227,34 +196,38 @@ struct RootView: View {
         .padding(.horizontal, 10).padding(.vertical, 10)
     }
 
-    @ViewBuilder var backAndForward: some View {
-        Button { state.goBack() } label: { Label { Text("Back") } icon: { SheafIcons.sized("chevron.left", 17).foregroundStyle(.white.opacity(state.backStack.isEmpty ? 0.35 : 1)) } }
-            .disabled(state.backStack.isEmpty)
-            .help("Back (⌘[)")
-            .keyboardShortcut("[", modifiers: .command)
-        Button { state.goForward() } label: { Label { Text("Forward") } icon: { SheafIcons.sized("chevron.right", 17).foregroundStyle(.white.opacity(state.forwardStack.isEmpty ? 0.35 : 1)) } }
-            .disabled(state.forwardStack.isEmpty)
-            .help("Forward (⌘])")
-            .keyboardShortcut("]", modifiers: .command)
-    }
-
-    /// Just an icon until there is something new to read; then it says how many files.
-    var refreshButton: some View {
-        Button { state.understand() } label: {
+    /// The dark green strip along the top: back and forward, which folder is shown, new files, and the search.
+    var topBar: some View {
+        HStack(spacing: Gap.hair) {
+            barButton("chevron.left", "Back", help: "Back (⌘[)", off: state.backStack.isEmpty) { state.goBack() }
+                .keyboardShortcut("[", modifiers: .command)
+            barButton("chevron.right", "Forward", help: "Forward (⌘])", off: state.forwardStack.isEmpty) { state.goForward() }
+                .keyboardShortcut("]", modifiers: .command)
+            if !state.roots.isEmpty { folderMenu.padding(.leading, Gap.small) }
+            if state.isSample { Text("Demo").font(.note).foregroundStyle(Theme.onInk).padding(.leading, Gap.small) }
+            Spacer(minLength: Gap.inside)
             // Always just the icon. A small dot means there are new files; the count is in the tooltip and the status bar.
-            Label { Text("Check for Changes") } icon: { SheafIcons.sized("arrow.clockwise", 17).foregroundStyle(.white.opacity(state.busy || state.roots.isEmpty ? 0.35 : 1)) }.labelStyle(.iconOnly)
+            barButton("arrow.clockwise", "Check for Changes",
+                      help: state.pendingCount > 0 ? "Read \(state.pendingCount) new files" : "Check for new or changed files",
+                      off: state.busy || state.roots.isEmpty) { state.understand() }
                 .overlay(alignment: .topTrailing) {
-                    if state.pendingCount > 0 { Circle().fill(Theme.mark).frame(width: 7, height: 7).offset(x: 4, y: -3) }
+                    if state.pendingCount > 0 { Circle().fill(Theme.mark).frame(width: 7, height: 7).offset(x: -3, y: 3).allowsHitTesting(false) }
                 }
+            TopSearch(state: state).padding(.leading, Gap.small)
         }
-        .disabled(state.busy || state.roots.isEmpty)
-        .help(state.pendingCount > 0 ? "Read \(state.pendingCount) new files" : "Check for new or changed files")
+        .padding(.leading, Gap.page - 8).padding(.trailing, Gap.page)
+        .frame(height: TopBar.height)
+        .frame(maxWidth: .infinity)
+        .background(WindowHandle())
+        .background(Theme.deep)
+        .environment(\.colorScheme, .dark)
     }
 
-    var titleBlock: some View {
-        // The screen's own name is in the band below; up here is only which folder it shows.
-        Group { if !state.roots.isEmpty { folderMenu } }
-            .padding(.leading, 6)
+    func barButton(_ icon: String, _ name: String, help: String, off: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            SheafIcons.sized(icon, 17).foregroundStyle(.white.opacity(off ? 0.35 : 1)).frame(width: 32, height: 32).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).disabled(off).help(help).accessibilityLabel(name)
     }
 
     /// Which folder every screen shows, and where folders are added or removed.
@@ -601,35 +574,39 @@ struct KeyHint: View {
     }
 }
 
-/// The toolbar search field. Return runs the search and shows the results; ⌘F puts the cursor in it.
-struct ToolbarSearch: ViewModifier {
+enum TopBar { static let height: CGFloat = 52 }
+
+/// The search field at the right of the top strip. Return runs the search and shows the results; ⌘F puts the cursor in it.
+struct TopSearch: View {
     @ObservedObject var state: AppState
     @FocusState private var focused: Bool
-    func body(content: Content) -> some View {
-        let base = content
-            .searchable(text: $state.query, placement: .toolbar, prompt: "A person, place, thing or idea")
-            .onSubmit(of: .search) {
-                guard !state.query.trimmingCharacters(in: .whitespaces).isEmpty else { return }
-                state.runSearch(); state.section = .search
+    var body: some View {
+        HStack(spacing: Gap.small) {
+            SheafIcons.sized("magnifyingglass", 15).foregroundStyle(Color.white).accessibilityHidden(true)
+            TextField("", text: $state.query, prompt: Text("A person, place, thing or idea").foregroundStyle(Theme.onInk))
+                .textFieldStyle(.plain).font(.line).foregroundStyle(Color.white).tint(Color.white)
+                .focused($focused)
+                .accessibilityLabel("Search")
+                .onSubmit {
+                    guard !state.query.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+                    state.runSearch(); state.section = .search
+                }
+                .onExitCommand { state.query = ""; focused = false }
+            if !state.query.isEmpty {
+                Button { state.query = "" } label: { SheafIcons.sized("xmark", 13).foregroundStyle(Theme.onInk).frame(width: 20, height: 20).contentShape(Rectangle()) }
+                    .buttonStyle(.plain).help("Clear").accessibilityLabel("Clear")
             }
-        let calm = base.onAppear {
+        }
+        .padding(.horizontal, Gap.small + 2).frame(width: 288, height: 32)
+        .background(RoundedRectangle(cornerRadius: 5).fill(Color.white.opacity(focused ? 0.2 : 0.12)))
+        .contentShape(Rectangle())
+        .onTapGesture { focused = true }
+        .onChange(of: state.searchTick) { _, _ in focused = false; DispatchQueue.main.async { focused = true } }
+        .onAppear {
             // The window gives the field the cursor when it opens; take it back so Space still previews.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
                 if let w = NSApp.keyWindow, w.firstResponder is NSText { w.makeFirstResponder(nil) }
             }
         }
-        if #available(macOS 15, *) {
-            calm.searchFocused($focused)
-                .onChange(of: state.searchTick) { _, _ in focused = false; DispatchQueue.main.async { focused = true } }
-        } else {
-            calm
-        }
-    }
-}
-
-/// Sheaf draws its own title (with the folder beside it), so the system's is hidden where that is possible.
-struct HideSystemTitle: ViewModifier {
-    func body(content: Content) -> some View {
-        if #available(macOS 15, *) { content.toolbar(removing: .title) } else { content }
     }
 }

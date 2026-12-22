@@ -47,6 +47,7 @@ struct SheafApp: App {
                 .frame(minWidth: 1120, minHeight: 640)
                 .onAppear { state.didAppear() }
         }
+        .windowStyle(.hiddenTitleBar)
         .commands {
             CommandGroup(after: .appInfo) {
                 Button("Check for Updates") { Updater.shared.check() }.disabled(!Updater.shared.isConfigured)
@@ -70,6 +71,7 @@ struct SheafApp: App {
         }
 
         Window("Sheaf Demo", id: "sample") { SampleWindow() }
+            .windowStyle(.hiddenTitleBar)
             .defaultSize(width: 1180, height: 760)
     }
 }

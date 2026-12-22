@@ -1,10 +1,7 @@
 import SwiftUI
 import AppKit
 
-/// Three small AppKit fixes that SwiftUI cannot express:
-/// 1. the sidebar can never be dragged shut (there is no toggle to bring it back), and
-/// 2. every scroll view has a bookmark ribbon in place of a scroll bar, shown only while scrolling, and
-/// 3. the toolbar, which lies on dark green, draws its search field for a dark background in light mode too.
+/// Every scroll view gets a bookmark ribbon in place of a scroll bar, shown only while scrolling. SwiftUI cannot say that.
 struct WindowTweaks: NSViewRepresentable {
     func makeNSView(context: Context) -> TweakView { TweakView() }
     func updateNSView(_ view: TweakView, context: Context) { view.apply() }
@@ -30,23 +27,9 @@ struct WindowTweaks: NSViewRepresentable {
 
         func apply() {
             lastRun = Date()
-            guard let content = window?.contentViewController, let root = window?.contentView else { return }
+            guard let root = window?.contentView else { return }
             window?.autorecalculatesKeyViewLoop = false   // adding views no longer re-plans the whole Tab order (it cost ~8% of a screen switch)
-            lockSidebar(in: content)
             slimScrollers(in: root)
-            // The close button sits in the title bar, whose container also holds the toolbar.
-            if let bar = window?.standardWindowButton(.closeButton)?.superview?.superview, bar !== root, bar.appearance?.name != .darkAqua {
-                bar.appearance = NSAppearance(named: .darkAqua)
-            }
-        }
-
-        private func lockSidebar(in vc: NSViewController) {
-            if let split = vc as? NSSplitViewController, let first = split.splitViewItems.first {
-                first.canCollapse = false
-                if first.isCollapsed { first.isCollapsed = false }
-                return
-            }
-            for child in vc.children { lockSidebar(in: child) }
         }
 
         private func slimScrollers(in view: NSView) {
@@ -63,6 +46,24 @@ struct WindowTweaks: NSViewRepresentable {
                 sv.horizontalScroller?.controlSize = .small
             }
             for sub in view.subviews { slimScrollers(in: sub) }
+        }
+    }
+}
+
+/// Empty parts of the top strip and the sidebar move the window, and a double click does what the title bar's would.
+struct WindowHandle: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView { Handle() }
+    func updateNSView(_ view: NSView, context: Context) {}
+
+    final class Handle: NSView {
+        override var mouseDownCanMoveWindow: Bool { true }
+        override func mouseDown(with event: NSEvent) {
+            guard event.clickCount == 2 else { window?.performDrag(with: event); return }
+            switch UserDefaults.standard.string(forKey: "AppleActionOnDoubleClick") {
+            case "None": break
+            case "Minimize": window?.performMiniaturize(nil)
+            default: window?.performZoom(nil)
+            }
         }
     }
 }
