@@ -1,7 +1,7 @@
-/* The wheat in the hero: stalks lie scattered, gather into a sheaf once, and are tied. The app shows the same thing while it reads. */
-(function(){
-  var c=document.getElementById('gather');if(!c||!c.getContext)return;
-  var x=c.getContext('2d'),N=54,calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+/* Wheat: stalks lie scattered, gather into a sheaf, and are tied. The app shows the same thing while it reads.
+   Wheat(canvas, place) draws it; place(W,H) says where the sheaf stands and how large. */
+function Wheat(c,place){
+  var x=c.getContext('2d'),N=54;
   function rnd(i,s){var v=Math.sin(i*127.1+s*311.7)*43758.5453;return v-Math.floor(v)}
   function ease(u){return u<=0?0:u>=1?1:u*u*u*(u*(6*u-15)+10)}
   var C=[['#7FAE95','#A9CDB9'],['#A6C8B5','#CFE3D7'],['#4F8C75','#7FB29C'],['#D8C48A','#EEDFB4'],['#D3E5DA','#F0F7F2'],['#5E9880','#8CBBA5'],['#C2A864','#E2CD93']];
@@ -19,8 +19,7 @@
       x.fillStyle=s.c[1];x.beginPath();x.moveTo(0,-1);x.quadraticCurveTo(d*w,-8,0,-19);x.closePath();x.fill();x.restore()}}
     x.fillStyle=s.c[1];x.beginPath();x.moveTo(0,-84);x.quadraticCurveTo(-4,-94,0,-106);x.quadraticCurveTo(4,-94,0,-84);x.fill();x.restore()}
   var W,H,dpr,k,cx,cy;
-  function size(){dpr=Math.min(2,devicePixelRatio||1);W=c.clientWidth;H=c.clientHeight;c.width=W*dpr;c.height=H*dpr;
-    var small=W<700;k=small?Math.min(.62,W/620):Math.min(1.12,H/620,W/1080);cx=small?W/2:W*(W>1000?.755:.8);cy=small?H-150*k:H*.63}
+  function size(){dpr=Math.min(2,window.devicePixelRatio||1);W=c.clientWidth;H=c.clientHeight;c.width=W*dpr;c.height=H*dpr;var p=place(W,H);k=p.k;cx=p.x;cy=p.y}
   function draw(p,t){
     x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,W,H);
     var o=order;for(var n=0;n<N;n++){var s=S[o[n]],v=ease((p*1.55-s.t*.55)),q=1-v,
@@ -30,8 +29,14 @@
       var m=Math.round(e*9);for(n=0;n<m;n++){var y=-22+n*6.4,w=33+Math.abs(n-4)*1.1;[['#8C7F5E',7.6],['#DCCDA2',6],['#F1E6C6',1.6]].forEach(function(g,h){x.strokeStyle=g[0];x.lineWidth=g[1];x.beginPath();x.moveTo(-w,y-(h==2?1.4:0));x.quadraticCurveTo(0,y+7-(h==2?1.4:0),w,y-(h==2?1.4:0));x.stroke()})}
       if(m>8){var f=ease((p-.95)/.05);x.globalAlpha=f;[[-1,-58,96],[1,52,112]].forEach(function(g){[['#8C7F5E',6.4],['#DCCDA2',4.8]].forEach(function(h){x.strokeStyle=h[0];x.lineWidth=h[1];x.beginPath();x.moveTo(g[0]*4,16);x.bezierCurveTo(g[1]*.6,12,g[1]*.95,48,g[1],g[2]);x.stroke()})})}
       x.restore()}}
-  size();var t0=null,D=3400,done=calm;
-  if(calm)draw(1,0);else{draw(0,0);requestAnimationFrame(function f(t){if(done)return;if(t0===null)t0=t+350;var p=Math.min(1,Math.max(0,(t-t0)/D));draw(p,t/1000);if(p<1)requestAnimationFrame(f);else done=true})}
-  var r;addEventListener('resize',function(){clearTimeout(r);r=setTimeout(function(){size();if(done)draw(1,0)},80)});
-  window.__gather=function(p){size();done=true;draw(p,1)};
+  size();return{draw:draw,size:size};
+}
+(function(){
+  var c=document.getElementById('gather');if(!c||!c.getContext)return;
+  var calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  var w=Wheat(c,function(W,H){var s=W<700;var k=s?Math.min(.62,W/620):Math.min(1.12,H/620,W/1080);return{k:k,x:s?W/2:W*(W>1000?.755:.8),y:s?H-150*k:H*.63}});
+  var t0=null,D=3400,done=calm;
+  if(calm)w.draw(1,0);else{w.draw(0,0);requestAnimationFrame(function f(t){if(done)return;if(t0===null)t0=t+350;var p=Math.min(1,Math.max(0,(t-t0)/D));w.draw(p,t/1000);if(p<1)requestAnimationFrame(f);else done=true})}
+  var r;addEventListener('resize',function(){clearTimeout(r);r=setTimeout(function(){w.size();if(done)w.draw(1,0)},80)});
+  window.__gather=function(p){w.size();done=true;w.draw(p,1)};
 })();
