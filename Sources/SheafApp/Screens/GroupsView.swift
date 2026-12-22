@@ -113,7 +113,7 @@ struct GroupsView: View {
     var body: some View {
         VStack(spacing: 0) {
             InkHeader("Collections", detail: summary) {
-                HStack(spacing: Gap.small) {
+                HStack(spacing: 20) {
                     SheafField(prompt: "Filter collections or files", text: $groupFilter, onInk: true).frame(width: 214)
                     Menu {
                         Picker("Sort", selection: $groupSort) { ForEach(GroupSort.allCases, id: \.rawValue) { Text($0.rawValue).tag($0.rawValue) } }
@@ -184,7 +184,7 @@ struct GroupsView: View {
         let lit = !highlight.isOn || c.memberIDs.contains { state.allFiles[$0].map(highlight.matches) ?? false }
         let on = opened == c.id
         // A tappable shape rather than a button: a button would keep the mouse, and the book could not be dragged.
-        return LiftingBook(label: c.label, count: c.memberIDs.count, cloth: state.cloth(c.id), photo: Book.photo(of: c, in: state), width: width, on: on)
+        return LiftingBook(label: c.label, count: c.memberIDs.count, cloth: state.cloth(c.id), width: width, on: on)
         .onTapGesture { opened = c.id }
         .accessibilityAction { opened = c.id }
         .opacity(lit ? 1 : 0.3)
@@ -768,12 +768,11 @@ final class GroupsCache {
 /// A book that lifts under the pointer and stays lifted while it is open.
 private struct LiftingBook: View {
     let label: String, count: Int, cloth: Int
-    let photo: String?
     let width: CGFloat
     let on: Bool
     @State private var hover = false
     var body: some View {
-        Book(label: label, count: count, cloth: cloth, photo: photo, width: width, lifted: hover || on)
+        Book(label: label, count: count, cloth: cloth, width: width, lifted: hover || on)
             .contentShape(Rectangle()).onHover { hover = $0 }
     }
 }

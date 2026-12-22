@@ -45,6 +45,14 @@ enum Look {
         let c = cloths[((i % cloths.count) + cloths.count) % cloths.count]
         return Color(red: c.0, green: c.1, blue: c.2)
     }
+    /// Whether light lettering reads better on this cloth than dark.
+    static func isDark(_ i: Int) -> Bool {
+        let c = cloths[((i % cloths.count) + cloths.count) % cloths.count]
+        func lin(_ v: Double) -> Double { v <= 0.03928 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
+        return 0.2126 * lin(c.0) + 0.7152 * lin(c.1) + 0.0722 * lin(c.2) < 0.22
+    }
+    /// Lettering straight on the cloth.
+    static func lettering(_ i: Int) -> Color { isDark(i) ? .white : Theme.deep }
 }
 
 /// The five distances and text sizes every screen is built from.
@@ -88,12 +96,12 @@ struct LookPicture: View {
 
 // MARK: Collections
 
-/// A collection as a cloth-bound book. More files make a thicker book; a photo collection shows one of its photos.
+/// A collection as a cloth-bound book. More files make a thicker book, and a small
+/// picture of its subject is stamped into the cover, as on old clothbound books.
 struct Book: View {
     let label: String
     let count: Int
     let cloth: Int
-    var photo: String? = nil
     var width: CGFloat = 124
     var lifted = false
 
@@ -117,12 +125,12 @@ struct Book: View {
                     }
                 }
                 .clipShape(UnevenRoundedRectangle(topLeadingRadius: 3, bottomLeadingRadius: 3, bottomTrailingRadius: 5, topTrailingRadius: 5))
-            VStack(alignment: .leading, spacing: width * 0.05) {
+            VStack(spacing: 0) {
                 BookLabel(label: label, count: count, width: width)
-                if let photo {
-                    FileThumbnail(path: photo, size: CGSize(width: width * 0.7, height: width * 0.4)).allowsHitTesting(false)
-                }
+                // The stamp sits in the middle of the cloth left under the label, however long the name is.
+                stamp.frame(maxWidth: .infinity, maxHeight: .infinity)
             }
+            .frame(width: width * 0.7, height: h - width * 0.18)
             .offset(x: width * 0.19, y: width * 0.14)
         }
         .frame(width: Self.outer(width), height: h, alignment: .topLeading)
@@ -130,6 +138,14 @@ struct Book: View {
         .animation(Motion.quick, value: lifted)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(label.isEmpty ? "Unnamed collection" : label), \(count) \(count == 1 ? "file" : "files")")
+    }
+
+    /// Pale gold on dark cloth, ink on light cloth.
+    private var stamp: some View {
+        let dark = Look.isDark(cloth)
+        return SheafIcons.sized("stamp." + BookStamp.forName(label).rawValue, (width * 0.33).rounded())
+            .foregroundStyle(dark ? Color(red: 0.918, green: 0.863, blue: 0.698) : Theme.deep).opacity(dark ? 0.9 : 0.62)
+            .allowsHitTesting(false)
     }
 }
 
@@ -539,41 +555,116 @@ struct SheafInkStyle: ButtonStyle {
 extension ButtonStyle where Self == SheafLightStyle { static var sheafLight: SheafLightStyle { SheafLightStyle() } }
 extension ButtonStyle where Self == SheafInkStyle { static var sheafInk: SheafInkStyle { SheafInkStyle() } }
 
-/// A text field on ink, or on paper.
+/// Something to write on: a ruled line, as on an index card. `plate` puts it on a label, for use over a picture.
 struct SheafField: View {
     let prompt: String
     @Binding var text: String
     var onInk = false
+    var plate = false
+    var icon: String? = "magnifyingglass"
     var body: some View {
-        TextField("", text: $text, prompt: Text(prompt).foregroundStyle(onInk ? Theme.onInk : Color.secondary))
-            .textFieldStyle(.plain).font(.line).foregroundStyle(onInk ? Color.white : Color.primary)
-            .padding(.horizontal, Gap.item).frame(height: 34)
-            .background(RoundedRectangle(cornerRadius: 5).fill(onInk ? Color.white.opacity(0.13) : Theme.card))
-            .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(onInk ? Color.clear : Theme.ink.opacity(0.35)))
-            .accessibilityLabel(prompt)
+        HStack(spacing: Gap.small) {
+            if let icon { SheafIcons.sized(icon, 15).foregroundStyle(onInk ? Color.white : Theme.ink).accessibilityHidden(true) }
+            TextField("", text: $text, prompt: Text(prompt).foregroundStyle(onInk ? Theme.onInk : Color.secondary))
+                .textFieldStyle(.plain).font(.line).foregroundStyle(onInk ? Color.white : Color.primary)
+                .accessibilityLabel(prompt)
+            if !text.isEmpty {
+                Button { text = "" } label: { SheafIcons.sized("xmark", 13).foregroundStyle(onInk ? Theme.onInk : Color.secondary).contentShape(Rectangle()) }
+                    .buttonStyle(.plain).focusEffectDisabled().help("Clear").accessibilityLabel("Clear")
+            }
+        }
+        .padding(.horizontal, plate ? 10 : 0).frame(height: 34)
+        .background(plate ? Theme.cream : .clear)
+        .overlay(alignment: .bottom) { Rectangle().fill(onInk ? Color.white.opacity(0.55) : Theme.ink).frame(height: 1.5) }
+        .contentShape(Rectangle())
     }
 }
 
-/// A few choices side by side; the chosen one is inked.
+/// A few choices as the tabs of card dividers. On a page the chosen tab is inked and stands on a line;
+/// on a band (`onBand`) the chosen one is the page itself coming up.
 struct SheafTabs<T: Hashable>: View {
     let options: [(value: T, title: String)]
     @Binding var selection: T
+    var icons: [T: String] = [:]
+    var onBand = false
     var body: some View {
-        HStack(spacing: 0) {
+        HStack(alignment: .bottom, spacing: 3) {
             ForEach(options, id: \.value) { o in
+                let on = selection == o.value
                 Button { selection = o.value } label: {
-                    Text(o.title).font(.noteStrong).lineLimit(1).fixedSize()
-                        .foregroundStyle(selection == o.value ? Color.white : Theme.ink)
-                        .padding(.horizontal, 10).frame(maxWidth: .infinity).frame(height: 30)
-                        .background(selection == o.value ? Theme.deep : Theme.card)
-                        .contentShape(Rectangle())
+                    HStack(spacing: 6) {
+                        if let i = icons[o.value] { SheafIcons.sized(i, 14) }
+                        Text(o.title).font(onBand ? .system(size: 13, weight: .semibold) : .noteStrong).lineLimit(1).fixedSize()
+                    }
+                    .foregroundStyle(on && !onBand ? Color.white : Theme.ink)
+                    .padding(.horizontal, onBand ? 14 : 8).frame(maxWidth: onBand ? nil : .infinity)
+                    .frame(height: (onBand ? 30 : 28) + (on ? 5 : 0))
+                    .background(on ? (onBand ? Theme.page : Theme.tab) : Theme.sage, in: TabShape())
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).focusEffectDisabled()
-                .accessibilityAddTraits(selection == o.value ? [.isButton, .isSelected] : .isButton)
+                .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 5))
-        .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Theme.ink.opacity(0.6)))
+        .overlay(alignment: .bottom) { if !onBand { Rectangle().fill(Theme.tab).frame(height: 2) } }
+        .animation(Motion.quick, value: selection)
+    }
+}
+
+/// A divider's tab: round shoulders, flat where it meets the page.
+struct TabShape: Shape {
+    var radius: CGFloat = 6
+    func path(in rect: CGRect) -> Path {
+        UnevenRoundedRectangle(topLeadingRadius: radius, bottomLeadingRadius: 0, bottomTrailingRadius: 0, topTrailingRadius: radius).path(in: rect)
+    }
+}
+
+/// A real folder on the Mac, as a card folder. The ones every Mac has carry a mark: a screen for Desktop,
+/// a page for Documents, an arrow for Downloads. `size` is its width.
+struct FolderIcon: View {
+    let path: String
+    var size: CGFloat = 20
+
+    static func emblem(_ path: String) -> String? {
+        switch (path as NSString).lastPathComponent.lowercased() {
+        case "desktop": return "folder.desktop"
+        case "documents": return "folder.documents"
+        case "downloads": return "folder.downloads"
+        case "pictures", "photos": return "folder.pictures"
+        case "movies", "videos": return "folder.movies"
+        case "music": return "folder.music"
+        case "com~apple~clouddocs", "icloud drive": return "folder.cloud"
+        default: return nil
+        }
+    }
+
+    var body: some View {
+        let small = size < 30
+        ZStack {
+            Canvas { ctx, s in
+                ctx.scaleBy(x: s.width / 100, y: s.width / 100)   // drawn on a sheet 100 by 82
+                var back = Path()
+                back.move(to: CGPoint(x: 4, y: 40)); back.addLine(to: CGPoint(x: 4, y: 12))
+                back.addQuadCurve(to: CGPoint(x: 9, y: 7), control: CGPoint(x: 4, y: 7)); back.addLine(to: CGPoint(x: 35, y: 7))
+                back.addQuadCurve(to: CGPoint(x: 40, y: 10), control: CGPoint(x: 38, y: 7)); back.addLine(to: CGPoint(x: 45, y: 16)); back.addLine(to: CGPoint(x: 91, y: 16))
+                back.addQuadCurve(to: CGPoint(x: 96, y: 21), control: CGPoint(x: 96, y: 16)); back.addLine(to: CGPoint(x: 96, y: 40)); back.closeSubpath()
+                ctx.fill(back, with: .color(Color(red: 0.435, green: 0.612, blue: 0.518)))
+                if !small {
+                    for (x, y) in [(11.0, 13.0), (14.0, 18.0)] {
+                        let sheet = Path(CGRect(x: x, y: y, width: 75, height: 40))
+                        ctx.fill(sheet, with: .color(.white)); ctx.stroke(sheet, with: .color(Theme.deep.opacity(0.25)), lineWidth: 1)
+                    }
+                }
+                let front = Path(roundedRect: CGRect(x: 4, y: 27, width: 92, height: 52), cornerRadius: 5)
+                ctx.fill(front, with: .color(Color(red: 0.663, green: 0.780, blue: 0.706)))
+                ctx.fill(Path(CGRect(x: 7, y: 27, width: 86, height: 1.5)), with: .color(.white.opacity(0.4)))
+            }
+            if let e = Self.emblem(path) {
+                SheafIcons.sized(e, (size * (small ? 0.5 : 0.31)).rounded()).foregroundStyle(Theme.deep).offset(y: size * 0.12)
+            }
+        }
+        .frame(width: size, height: (size * 0.82).rounded())
+        .accessibilityHidden(true)
     }
 }
 
@@ -620,8 +711,8 @@ struct InkMenuLabel: View {
     var body: some View {
         HStack(spacing: 6) { Text(text).font(.lineStrong).lineLimit(1); SheafIcons.sized("chevron.down", 12) }
             .foregroundStyle(.white)
-            .padding(.horizontal, Gap.item).frame(height: 34)
-            .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(.white.opacity(0.45)))
+            .frame(height: 34)
+            .overlay(alignment: .bottom) { Rectangle().fill(.white.opacity(0.55)).frame(height: 1.5) }
             .contentShape(Rectangle())
     }
 }

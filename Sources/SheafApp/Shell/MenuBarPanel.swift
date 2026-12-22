@@ -94,7 +94,7 @@ struct MenuBarPanel: View {
     var standing: some View {
         HStack(alignment: .top, spacing: Gap.item) {
             ForEach(state.clusters.filter { !$0.label.isEmpty }.sorted { $0.memberIDs.count > $1.memberIDs.count }.prefix(6)) { c in
-                ShelfBook(cluster: c, cloth: state.cloth(c.id), photo: Book.photo(of: c, in: state), width: Self.bookWidth) { showGroup(c.id) }
+                ShelfBook(cluster: c, cloth: state.cloth(c.id), width: Self.bookWidth) { showGroup(c.id) }
             }
         }
         .padding(.horizontal, Gap.panel - 4).padding(.top, 6)

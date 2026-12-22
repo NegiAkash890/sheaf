@@ -163,7 +163,7 @@ struct OverviewView: View {
             ScrollView(.horizontal) {
                 HStack(alignment: .top, spacing: Gap.item) {
                     ForEach(ranked.prefix(12)) { c in
-                        ShelfBook(cluster: c, cloth: state.cloth(c.id), photo: Book.photo(of: c, in: state)) { state.showGroup(c.id) }
+                        ShelfBook(cluster: c, cloth: state.cloth(c.id)) { state.showGroup(c.id) }
                     }
                 }
                 .padding(.top, 8).padding(.bottom, 4)
@@ -318,27 +318,17 @@ struct OverviewView: View {
 struct ShelfBook: View {
     let cluster: Cluster
     let cloth: Int
-    var photo: String? = nil
     var width: CGFloat = 132
     let open: () -> Void
     @State private var hover = false
     var body: some View {
         Button(action: open) {
-            Book(label: cluster.label, count: cluster.memberIDs.count, cloth: cloth, photo: photo, width: width, lifted: hover)
+            Book(label: cluster.label, count: cluster.memberIDs.count, cloth: cloth, width: width, lifted: hover)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain).focusEffectDisabled()
         .onHover { hover = $0 }
         .help(cluster.description.isEmpty ? "Open “\(cluster.label)”" : cluster.description)
-    }
-}
-
-extension Book {
-    /// A photo to put on the cover, for collections that are mostly photos.
-    @MainActor static func photo(of c: Cluster, in state: AppState) -> String? {
-        let files = c.memberIDs.prefix(40).compactMap { state.allFiles[$0] }.filter { !$0.missing }
-        let photos = files.filter { TextExtractor.isImage(path: $0.path, uti: $0.uti) }
-        return photos.count * 2 > files.count ? photos.first?.path : nil
     }
 }
 

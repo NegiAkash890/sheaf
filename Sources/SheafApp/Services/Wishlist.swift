@@ -125,7 +125,7 @@ struct WishesStep: View {
             }
             VStack(spacing: 8) {
                 ForEach(0..<3, id: \.self) { i in
-                    SheafField(prompt: i == 0 ? "For example: passport" : "Another one (optional)", text: $draft[i])
+                    SheafField(prompt: i == 0 ? "For example: passport" : "Another one (optional)", text: $draft[i], icon: nil)
                 }
             }
             Text("Or tap one").font(.caption).foregroundStyle(.secondary)

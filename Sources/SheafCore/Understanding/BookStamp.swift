@@ -1,0 +1,46 @@
+import Foundation
+
+/// The small picture stamped on a collection's cover, chosen from the words in its name.
+/// A name that says nothing recognisable gets Sheaf's own ear of wheat.
+public enum BookStamp: String, CaseIterable, Sendable {
+    case plane, house, flower, utensils, briefcase, code, receipt, bank, study, health, shield, scales
+    case camera, film, music, book, chart, car, card, palette, box, calendar, sport, slides, robot, wheat
+
+    /// Tried in this order, so "Rent receipts" is a house and "Insurance bills" a shield.
+    private static let words: [(BookStamp, Set<String>)] = [
+        (.shield, ["insurance", "policy", "policies", "warranty", "warranties", "security"]),
+        (.health, ["medical", "health", "hospital", "prescription", "doctor", "clinic", "lab", "dental", "medicine", "vaccine", "vaccination"]),
+        (.house, ["rental", "rent", "lease", "flat", "apartment", "home", "house", "property", "housing", "hostel", "tenant", "landlord", "electricity"]),
+        (.plane, ["trip", "travel", "flight", "visa", "holiday", "vacation", "tour", "hotel", "itinerary", "boarding"]),
+        (.flower, ["bird", "flower", "nature", "garden", "plant", "animal", "wildlife", "pet"]),
+        (.utensils, ["food", "recipe", "grocery", "groceries", "restaurant", "cooking", "menu", "kitchen", "meal"]),
+        (.briefcase, ["career", "job", "resume", "resumes", "cv", "interview", "offer", "hiring", "employment", "placement", "internship", "recruitment"]),
+        (.bank, ["bank", "finance", "financial", "tax", "taxes", "investment", "salary", "payslip", "loan", "pension", "stock", "accounting"]),
+        (.receipt, ["invoice", "receipt", "bill", "payment", "expense", "order", "purchase", "billing"]),
+        (.scales, ["legal", "contract", "agreement", "court", "law", "compliance"]),
+        (.robot, ["ai", "llm", "model", "agent", "chatbot", "gpt", "claude"]),
+        (.code, ["code", "software", "sync", "api", "app", "developer", "github", "engineering", "technical", "programming", "script", "website", "web", "database"]),
+        (.study, ["course", "class", "lecture", "study", "studies", "exam", "college", "university", "assignment", "academic", "school", "syllabus", "semester", "term", "learning", "student", "education", "pgdm", "mba", "case"]),
+        (.chart, ["marketing", "sales", "market", "strategy", "business", "analysis", "report", "analytics", "data", "survey", "metrics", "product", "growth"]),
+        (.slides, ["presentation", "deck", "slide", "pitch"]),
+        (.camera, ["photo", "picture", "image", "screenshot", "camera", "portrait", "wallpaper"]),
+        (.film, ["video", "movie", "film", "recording"]),
+        (.music, ["music", "song", "audio", "playlist", "podcast"]),
+        (.car, ["car", "vehicle", "bike", "driving", "scooter"]),
+        (.card, ["identity", "id", "aadhaar", "certificate", "licence", "license", "passport", "personal"]),
+        (.palette, ["design", "brand", "branding", "logo", "art", "icon", "illustration", "poster"]),
+        (.box, ["installer", "setup", "download", "archive", "package"]),
+        (.sport, ["fitness", "running", "workout", "sport", "gym", "race", "marathon", "training"]),
+        (.calendar, ["event", "wedding", "meeting", "schedule", "calendar", "party", "conference"]),
+        (.book, ["book", "reading", "novel", "article", "research", "paper", "note", "guide", "manual", "document"]),
+    ]
+
+    public static func forName(_ name: String) -> BookStamp {
+        let found = Set(name.lowercased().split { !$0.isLetter }.flatMap { w -> [String] in
+            let s = String(w)
+            // "Invoices" and "Classes" match "invoice" and "class".
+            return s.count > 3 && s.hasSuffix("s") ? [s, String(s.dropLast()), s.hasSuffix("es") ? String(s.dropLast(2)) : s] : [s]
+        })
+        return words.first { !$0.1.isDisjoint(with: found) }?.0 ?? .wheat
+    }
+}

@@ -35,6 +35,8 @@ enum Theme {
 
     /// The dark green of the band at the top of every screen, and of whatever is chosen. The same in light and dark.
     static let deep = Color(red: 0.055, green: 0.231, blue: 0.188)
+    /// A chosen divider tab, and the line it stands on.
+    static let tab = adaptive((0.055, 0.231, 0.188), (0.176, 0.396, 0.325))
     /// A line of text on the dark green.
     static let onInk = Color(red: 0.780, green: 0.855, blue: 0.812)
     /// Book labels, and the filled button on the dark green.

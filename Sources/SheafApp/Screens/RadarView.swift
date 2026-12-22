@@ -36,8 +36,8 @@ struct RadarView: View {
             } else {
                 if let next { band(next) } else { InkHeader("Nothing coming up", detail: "Every date Sheaf found has passed") }
                 ScrollViewReader { proxy in
-                    ScrollView {
-                        HStack(alignment: .top, spacing: Gap.section) {
+                    HStack(alignment: .top, spacing: 0) {
+                        ScrollView {
                             LazyVStack(alignment: .leading, spacing: 0) {
                                 ForEach(buckets) { b in
                                     Text(b.id).font(.blockTitle).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
@@ -45,17 +45,20 @@ struct RadarView: View {
                                     ForEach(b.items) { item in row(item).id(item.id) }
                                 }
                             }
-                            .frame(maxWidth: 620, alignment: .topLeading)
+                            .padding(Gap.page)
+                            .frame(maxWidth: .infinity, alignment: .topLeading)
+                        }
+                        // The year stays put while the list moves. It only scrolls by itself in a window too short to hold it.
+                        ScrollView {
                             YearOfDots(items: items, picked: $picked) { id in
                                 picked = id
                                 if let i = items.first(where: { $0.id == id }) { state.selectedFileID = i.fileID }
                                 withAnimation(Motion.standard) { proxy.scrollTo(id, anchor: .center) }
                             }
-                            .frame(width: 372)
-                            Spacer(minLength: 0)
+                            .padding(.vertical, Gap.page).padding(.leading, Gap.inside).padding(.trailing, Gap.page)
                         }
-                        .padding(Gap.page)
-                        .frame(maxWidth: .infinity, alignment: .topLeading)
+                        .scrollIndicators(.never).scrollBounceBehavior(.basedOnSize)
+                        .frame(width: 372 + Gap.inside + Gap.page)
                     }
                 }
             }

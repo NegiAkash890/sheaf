@@ -115,7 +115,7 @@ struct OrganiseView: View {
                             SwiftUI.Section {
                                 ForEach(byFolder[folder] ?? []) { op in row(op, folder: folder) }
                             } header: {
-                                header(folder).padding(.horizontal, Gap.page).padding(.top, Gap.panel).padding(.bottom, 6)
+                                header(folder).padding(.horizontal, Gap.page).padding(.top, Gap.panel)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     .background(Theme.page)
                             }
@@ -147,7 +147,7 @@ struct OrganiseView: View {
                 Text("Send to folder").font(.headline)
                 List(folders, id: \.self) { f in
                     Button { if let id = sending { state.retarget([id], to: f) }; sending = nil } label: {
-                        Label(FolderTrail.tidy(rel(f)), systemImage: "folder").frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                        HStack(spacing: Gap.small) { FolderIcon(path: f, size: 20); Text(FolderTrail.tidy(rel(f))).lineLimit(1) }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                     }.buttonStyle(.plain)
                 }
                 .frame(width: 360, height: 300)
@@ -192,29 +192,33 @@ struct OrganiseView: View {
         } message: { Text(state.styleOffer?.sample.map { "For example: \($0)" } ?? "") }
     }
 
+    /// A folder's divider: its name lettered on a cloth tab, standing on a line of the same cloth.
     func header(_ folder: String) -> some View {
         let existing = layout.existing[folder] ?? true
-        return HStack(spacing: Gap.small) {
-            HStack(spacing: Gap.small) {
-                Text(FolderTrail.tidy(rel(folder))).font(.lineStrong).lineLimit(1)
-                Button { newName = (folder as NSString).lastPathComponent; renaming = folder } label: { SheafIcons.sized("pencil", 14) }
-                    .buttonStyle(.plain).help("Rename this folder").accessibilityLabel("Rename folder")
+        let c = cloth(of: folder), ops = byFolder[folder] ?? []
+        let all = !ops.isEmpty && ops.allSatisfy { $0.approved }
+        return VStack(spacing: 0) {
+            HStack(alignment: .bottom, spacing: Gap.inside) {
+                HStack(spacing: 10) {
+                    Text(FolderTrail.tidy(rel(folder))).font(.system(size: 15, weight: .semibold)).lineLimit(1).truncationMode(.middle)
+                    Button { newName = (folder as NSString).lastPathComponent; renaming = folder } label: { SheafIcons.sized("pencil", 13).contentShape(Rectangle()) }
+                        .buttonStyle(.plain).help("Rename this folder").accessibilityLabel("Rename folder")
+                }
+                .foregroundStyle(Look.lettering(c))
+                .padding(.horizontal, Gap.inside).frame(height: 36)
+                .background { ClothFill(index: c) }
+                .clipShape(TabShape(radius: 7))
+                Text("\(existing ? "Existing folder" : "New folder"), \(ops.count) \(ops.count == 1 ? "file" : "files")")
+                    .font(.line).foregroundStyle(.secondary).lineLimit(1).fixedSize().padding(.bottom, 9)
+                Spacer(minLength: Gap.small)
+                Button(all ? "Leave these" : "Move these") { state.setApproved(ops, !all) }
+                    .buttonStyle(.sheafLink).font(.lineStrong).fixedSize().padding(.bottom, 9)
+                    .help("Approve or deselect every file in this folder")
             }
-            .foregroundStyle(Theme.deep).padding(.horizontal, Gap.item).frame(height: 30).background(Theme.cream)
-            let n = byFolder[folder]?.count ?? 0
-            Text("\(existing ? "Existing folder" : "New folder"), \(n) \(n == 1 ? "file" : "files")").font(.line).lineLimit(1)
-                .foregroundStyle(Theme.deep).padding(.horizontal, Gap.item).frame(height: 30).background(Theme.cream)
-            Spacer(minLength: Gap.small)
-            let ops = byFolder[folder] ?? []
-            let all = !ops.isEmpty && ops.allSatisfy { $0.approved }
-            Button { state.setApproved(ops, !all) } label: {
-                Text(all ? "Leave these" : "Move these").font(.lineStrong).foregroundStyle(Theme.deep).padding(.horizontal, Gap.item).frame(height: 30).background(Theme.cream)
-            }
-            .buttonStyle(.plain).help("Approve or deselect every file in this folder")
+            ClothFill(index: c).frame(height: 4)
         }
-        .padding(.horizontal, 10).frame(height: 46)
-        .background { ClothFill(index: cloth(of: folder)) }
-        .overlay { if dropTarget == folder { Rectangle().strokeBorder(Theme.mark, lineWidth: 3) } }
+        .background(dropTarget == folder ? Theme.sage : .clear)
+        .contentShape(Rectangle())
         .dropDestination(for: String.self) { items, _ in drop(items, on: folder) } isTargeted: { dropTarget = $0 ? folder : (dropTarget == folder ? nil : dropTarget) }
     }
 

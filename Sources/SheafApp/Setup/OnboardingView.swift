@@ -218,9 +218,9 @@ struct OnboardingView: View {
         VStack(alignment: .leading, spacing: 16) {
             header("Pick a folder to start with", "Sheaf only reads it. You can add more folders later.")
             HStack(spacing: 12) {
-                folderCard("Downloads", "arrow.down.circle", "~/Downloads")
-                folderCard("Desktop", "menubar.dock.rectangle", "~/Desktop")
-                folderCard("Documents", "doc", "~/Documents")
+                folderCard("Downloads", "~/Downloads")
+                folderCard("Desktop", "~/Desktop")
+                folderCard("Documents", "~/Documents")
             }
             if let d = state.deniedFolder {
                 HStack(alignment: .top, spacing: 8) {
@@ -246,16 +246,19 @@ struct OnboardingView: View {
         }
     }
 
-    func folderCard(_ name: String, _ icon: String, _ path: String) -> some View {
+    func folderCard(_ name: String, _ path: String) -> some View {
         let full = (path as NSString).expandingTildeInPath
         let added = state.roots.contains { $0.path == full }
         let denied = state.deniedFolder == full
         return Button { if !added { state.addProtectedFolder(path: full) } } label: {
             VStack(spacing: 8) {
-                SIcon(added ? "checkmark.circle.fill" : (denied ? "exclamationmark.triangle.fill" : icon)).font(.system(size: 26))
-                    .foregroundStyle(denied ? Theme.rustText : Theme.accent)
+                FolderIcon(path: full, size: 72)
                 Text(name).fontWeight(.medium)
-                Text(added ? "Added" : (denied ? "Not allowed" : "Add")).font(.caption).foregroundStyle(denied ? Theme.rustText : Color.secondary)
+                HStack(spacing: 4) {
+                    if added || denied { SIcon(added ? "checkmark.circle.fill" : "exclamationmark.triangle.fill") }
+                    Text(added ? "Added" : (denied ? "Not allowed" : "Add"))
+                }
+                .font(.caption).foregroundStyle(denied ? Theme.rustText : (added ? Theme.accent : Color.secondary))
             }
             .frame(maxWidth: .infinity).padding(.vertical, 16)
             .background(RoundedRectangle(cornerRadius: 5).fill(added ? Theme.sage : Theme.card))

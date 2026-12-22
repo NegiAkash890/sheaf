@@ -163,7 +163,7 @@ struct LibraryView: View {
                         TableColumn("Name", value: \.name, comparator: .localizedStandard) { n in
                             HStack(spacing: 7) {
                                 if n.isFolder {
-                                    SheafIcons.sized("folder", 18).foregroundStyle(Theme.accent).frame(width: 20)
+                                    FolderIcon(path: n.path, size: 20)
                                 } else {
                                     FileIcon(path: n.path, size: 20)
                                 }
@@ -236,7 +236,7 @@ struct LibraryView: View {
         .onChange(of: LibraryNode.fileOrder(rows), initial: true) { _, ids in state.libraryOrder = ids }
     }
 
-    /// The Library opens on a stack of paper, with its name on a label.
+    /// The Library opens on a stack of paper, with its name on a label. List and Grid are divider tabs coming up from the page.
     var band: some View {
         HStack(alignment: .bottom, spacing: Gap.inside) {
             VStack(alignment: .leading, spacing: 2) {
@@ -246,14 +246,16 @@ struct LibraryView: View {
             }
             .padding(.horizontal, Gap.inside).padding(.vertical, Gap.item)
             .background(Theme.cream)
+            .padding(.vertical, Gap.inside)
             Spacer(minLength: Gap.inside)
-            SheafField(prompt: "Filter by name", text: $filter).frame(width: 200)
-            SheafTabs(options: [(value: "folders", title: "List"), (value: "grid", title: "Grid")], selection: $layout).frame(width: 128)
+            SheafField(prompt: "Filter by name", text: $filter, plate: true).frame(width: 210).padding(.bottom, Gap.inside)
+                .environment(\.colorScheme, .light)
+            SheafTabs(options: [(value: "folders", title: "List"), (value: "grid", title: "Grid")], selection: $layout,
+                      icons: ["folders": "list.bullet", "grid": "square.grid.2x2"], onBand: true).fixedSize()
         }
-        .padding(.horizontal, Gap.page).padding(.vertical, Gap.inside)
+        .padding(.horizontal, Gap.page)
         .frame(maxWidth: .infinity)
         .background { LookPicture(name: "paper-edges") }
-        .environment(\.colorScheme, .light)
     }
 
     /// The collection the list is narrowed to, or the trail down to the open folder.
@@ -294,7 +296,7 @@ struct LibraryView: View {
         let selected = !n.isFolder && state.selectedFileID == n.id
         return VStack(spacing: 6) {
             if n.isFolder {
-                SheafIcons.sized("folder", 58).foregroundStyle(Theme.accent).frame(height: 76)
+                FolderIcon(path: n.path, size: 84).frame(height: 76)
             } else {
                 FileIcon(path: n.path, size: 68).frame(height: 76)
             }
