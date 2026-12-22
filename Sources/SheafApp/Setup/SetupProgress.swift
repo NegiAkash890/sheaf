@@ -2,23 +2,6 @@ import SwiftUI
 import Charts
 import SheafCore
 
-/// One bar for everything first-run setup is fetching (Ollama and the models), so every screen shows the same thing.
-struct SetupProgressBar: View {
-    @EnvironmentObject var state: AppState
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            if let f = state.setupFraction { ProgressView(value: f).progressViewStyle(.sheafBar) }
-            else { ProgressView().progressViewStyle(.sheafBar) }
-            HStack {
-                Text(state.setupLabel)
-                Spacer()
-                if let f = state.setupFraction { Text("\(Int((f * 100).rounded()))%").monospacedDigit() }
-            }
-            .font(.caption).foregroundStyle(.secondary)
-        }
-    }
-}
-
 /// Bottom-right pill that shows setup progress anywhere in the app, including after the first-run screens close.
 struct SetupPill: View {
     @EnvironmentObject var state: AppState
@@ -82,53 +65,5 @@ struct KindBreakdown: View {
             }
         }
         .frame(maxWidth: .infinity)
-    }
-}
-
-/// Space Sheaf can free with no AI: exact duplicates and installers for apps already installed.
-/// Everything goes to the Trash, so it can be put back.
-struct QuickWinsCard: View {
-    @EnvironmentObject var state: AppState
-    var body: some View {
-        Group {
-            if let q = state.quickWins {
-                if q.isEmpty {
-                    Label("No duplicates or leftover installers found in \(q.checked) files.", systemImage: "checkmark.seal")
-                        .font(.callout).foregroundStyle(.secondary)
-                } else {
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack(alignment: .firstTextBaseline) {
-                            Text(ByteCountFormatter.string(fromByteCount: q.reclaimableBytes, countStyle: .file))
-                                .font(.title2.weight(.semibold)).foregroundStyle(Theme.ink)
-                            Text("you can clear right now").foregroundStyle(.secondary)
-                        }
-                        if !q.duplicates.isEmpty {
-                            let n = q.duplicates.reduce(0) { $0 + $1.extras.count }
-                            Label("\(n) extra cop\(n == 1 ? "y" : "ies") of files you already have, \(ByteCountFormatter.string(fromByteCount: q.duplicateBytes, countStyle: .file))", systemImage: "doc.on.doc")
-                                .font(.callout)
-                        }
-                        if !q.installers.isEmpty {
-                            Label("\(q.installers.count) installer\(q.installers.count == 1 ? "" : "s") for apps already installed, \(ByteCountFormatter.string(fromByteCount: q.installerBytes, countStyle: .file))", systemImage: "shippingbox")
-                                .font(.callout)
-                        }
-                        HStack(spacing: 10) {
-                            Button("Move to Trash") { state.trashQuickWins() }.buttonStyle(.sheafSecondary)
-                            Text("One copy of each stays. You can put everything back.").font(.caption).foregroundStyle(.secondary)
-                        }
-                    }
-                }
-            } else if let p = state.quickWinsProgress, p.total > 0 {
-                VStack(alignment: .leading, spacing: 4) {
-                    ProgressView(value: Double(p.done), total: Double(p.total)).progressViewStyle(.sheafBar)
-                    Text("Comparing files that look alike: \(p.done) of \(p.total)").font(.caption).foregroundStyle(.secondary)
-                }
-            } else {
-                Label("Looking for duplicates and old installers", systemImage: "magnifyingglass").font(.callout).foregroundStyle(.secondary)
-            }
-        }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 9).fill(Color.primary.opacity(0.04)))
-        .task { state.findQuickWins() }
     }
 }

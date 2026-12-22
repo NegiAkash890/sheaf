@@ -106,10 +106,10 @@ enum Snapshotter {
             let noModels = ProcessInfo.processInfo.environment["SHEAF_SHOT_NOMODELS"] != nil
             for step in OnboardingView.Step.allCases {
                 if noModels { state.installedModels = []; state.ollamaRunning = true }
-                let h = NSHostingView(rootView: OnboardingView(start: step).environmentObject(state))
-                let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 520), styleMask: [.titled], backing: .buffered, defer: false)
+                let h = NSHostingView(rootView: OnboardingView(start: step).environmentObject(state).progressViewStyle(.sheafRing))
+                let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 840, height: 480), styleMask: [.titled], backing: .buffered, defer: false)
                 w.contentView = h; w.center(); w.orderFront(nil)
-                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                try? await Task.sleep(nanoseconds: step == .gathering ? 1_300_000_000 : 3_000_000_000)
                 if let img = windowServerImage(w) {
                     try? NSBitmapImageRep(cgImage: img).representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent("onboarding-\(step.rawValue).png"))
                 }

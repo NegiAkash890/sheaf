@@ -77,17 +77,3 @@ struct PDFPageView: NSViewRepresentable {
         return out
     }
 }
-
-/// How far reading ahead has got while the models download.
-struct ReadAheadLine: View {
-    @EnvironmentObject var state: AppState
-    var body: some View {
-        if let p = state.readAheadProgress, p.total > 0 {
-            HStack(spacing: 8) {
-                ProgressView(value: Double(p.done), total: Double(p.total)).progressViewStyle(.sheafBar).frame(width: 120)
-                Text("Making words searchable: \(p.done) of \(p.total) files")
-                    .font(.caption).foregroundStyle(.secondary).monospacedDigit()
-            }
-        }
-    }
-}
