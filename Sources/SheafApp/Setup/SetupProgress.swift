@@ -27,9 +27,9 @@ struct SetupPill: View {
             if let message = state.setupError {
                 SIcon("exclamationmark.triangle.fill").foregroundStyle(Theme.rustText)
                 Text("AI setup stopped").font(.callout).help(message)
-                Button("Try Again") { state.startSetup() }.controlSize(.small)
+                Button("Try Again") { state.startSetup() }.buttonStyle(.sheafSecondary).controlSize(.small)
             } else {
-                ProgressView(value: state.setupFraction ?? 0).progressViewStyle(.circular).controlSize(.small)
+                ProgressView(value: state.setupFraction ?? 0).progressViewStyle(.sheafRing).controlSize(.small)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(state.setupLabel).font(.callout)
                     Text("\(Int(((state.setupFraction ?? 0) * 100).rounded()))%")
@@ -38,9 +38,7 @@ struct SetupPill: View {
             }
         }
         .padding(.horizontal, 14).padding(.vertical, 8)
-        .background(RoundedRectangle(cornerRadius: 5).fill(Theme.card))
-        .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Theme.hairline))
-        .shadow(color: .black.opacity(0.12), radius: 8, y: 3)
+        .modifier(FloatingCard())
     }
 }
 

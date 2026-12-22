@@ -4,6 +4,9 @@ import SheafCore
 
 struct RootView: View {
     @EnvironmentObject var state: AppState
+    /// True for a few seconds after a real read has finished, while the tied sheaf is shown.
+    @State private var gathered = false
+    @State private var workBegan = Date.distantPast
     @Environment(\.openWindow) private var openWindow
     /// The sidebar can shrink to a rail of icons instead of disappearing.
     @AppStorage("compactSidebar") private var compactSidebar = false
@@ -46,7 +49,7 @@ struct RootView: View {
                         SIcon("arrow.uturn.backward.circle.fill").foregroundStyle(Theme.accent)
                         Text(n.text).font(.callout).lineLimit(1).truncationMode(.middle)
                         Spacer()
-                        Button(n.action) { state.runUndo() }
+                        Button(n.action) { state.runUndo() }.buttonStyle(.sheafSecondary).controlSize(.small)
                         Button { state.undoNote = nil } label: { SIcon("xmark") }.buttonStyle(.plain).foregroundStyle(.secondary)
                             .help("Dismiss. It stays in History, where it can still be undone.")
                     }
@@ -74,15 +77,22 @@ struct RootView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .layoutPriority(1)
                 .overlay(alignment: .bottomTrailing) {
-                    if onboarded && (state.busy || state.settingUp || (state.setupError != nil && !state.modelsReady)) {
+                    if onboarded && (state.busy || gathered || state.settingUp || (state.setupError != nil && !state.modelsReady)) {
                         VStack(alignment: .trailing, spacing: 8) {
                             if !state.busy && (state.settingUp || (state.setupError != nil && !state.modelsReady)) { SetupPill() }
-                            if state.busy { ProgressPanel() }
+                            if state.busy || gathered { ProgressPanel(done: gathered && !state.busy) }
                         }
                         .padding(14).transition(.move(edge: .bottom).combined(with: .opacity))
                     }
                 }
-                .animation(.easeOut(duration: 0.2), value: state.busy)
+                .animation(.easeOut(duration: 0.2), value: state.busy || gathered)
+                .onChange(of: state.busy) { _, busy in
+                    if busy { workBegan = Date(); gathered = false; return }
+                    // A real read ends with the sheaf tied for a moment. A quick check, or one you stopped, just goes away.
+                    guard Date().timeIntervalSince(workBegan) > 8, !state.stopped, !state.clusters.isEmpty else { return }
+                    gathered = true
+                    Task { try? await Task.sleep(for: .seconds(5)); if !state.busy { gathered = false } }
+                }
                 .animation(.easeOut(duration: 0.2), value: state.undoNote?.id)
                 Rule()
                 HStack(spacing: 8) {
@@ -135,6 +145,7 @@ struct RootView: View {
         .tint(Theme.accent)
         // Belt and braces: if the sidebar is ever hidden anyway, bring it straight back.
         .onChange(of: columns) { _, v in if v != .all { columns = .all } }
+        .progressViewStyle(.sheafRing)
         .quickLookPreview($state.previewURL)
         .task { await state.refreshAI() }
         .task(id: onboarded) { if onboarded { try? await Task.sleep(for: .seconds(5)); Updater.shared.askOnce() } }
@@ -150,7 +161,7 @@ struct RootView: View {
         }
         .sheet(isPresented: Binding(get: { !onboarded || (state.needsSetup && !state.setupDismissed) },
                                     set: { if !$0 { state.setupDismissed = true; onboarded = true } })) {
-            OnboardingView().environmentObject(state).tint(Theme.accent)
+            OnboardingView().environmentObject(state).tint(Theme.accent).progressViewStyle(.sheafRing)
         }
         // Space (Quick Look) is handled in AppState with a key monitor, so it works whichever control has focus.
         .onAppear {
@@ -352,13 +363,32 @@ struct ProgressPanel: View {
 
     static let steps: [(title: String, prefixes: [String])] = [
         ("Looking for files", ["Scanning"]),
-        ("Starting the local models", ["Checking local models"]),
+        ("Starting the AI", ["Checking local models"]),
         ("Reading files", ["Reading", "Looking at"]),
         ("Finding connections", ["Finding connections"]),
-        ("Naming collections", ["Naming collection", "Finishing", "Thinking of clearer names"]),
+        ("Naming collections", ["Naming collection", "Sorting into", "Finishing", "Thinking of clearer names"]),
     ]
 
-    var current: Int? { ProgressPanel.steps.firstIndex { s in s.prefixes.contains { state.status.hasPrefix($0) } } }
+    /// Everything is read and sorted: the sheaf is tied, and stays a moment before the card goes.
+    var done = false
+
+    static func step(_ status: String) -> Int? { steps.firstIndex { s in s.prefixes.contains { status.hasPrefix($0) } } }
+    var current: Int? { ProgressPanel.step(state.status) }
+
+    /// How far the whole job has got, from 0 to 1. Each step counts its own files from nought, so the steps are laid end to end;
+    /// reading takes nearly all the time. Nil when the status says nothing about it, as while stopping.
+    static func gathered(_ status: String, _ progress: Double?) -> Double? {
+        let p = min(1, max(0, progress ?? 0))
+        switch step(status) {
+        case 0?: return 0
+        case 1?: return 0.02
+        case 2?: return 0.05 + 0.75 * p
+        case 3?: return 0.80 + 0.10 * p
+        case 4?: return 0.90 + 0.09 * p
+        default: return nil
+        }
+    }
+    private var gatheredSoFar: Double? { done ? 1 : ProgressPanel.gathered(state.status, state.progress) }
 
     var detail: String? {
         guard let r = state.status.range(of: ": ") else { return nil }
@@ -408,93 +438,97 @@ struct ProgressPanel: View {
 
     var pill: some View {
         Button { withAnimation(.easeOut(duration: 0.2)) { minimised = false } } label: {
-            HStack(spacing: 8) {
-                if let ping {
-                    SIcon("checkmark.circle.fill").foregroundStyle(Theme.accent)
-                    Text(ping.text)
-                } else if let p = state.progress {
-                    ProgressView(value: p).progressViewStyle(.circular).controlSize(.small)
-                    Text("\(current.map { ProgressPanel.steps[$0].title } ?? "Working") · \(Int((p * 100).rounded()))%")
+            HStack(spacing: 11) {
+                GatheringSheaf(target: gatheredSoFar, small: true).frame(width: 40, height: 46)
+                if done {
+                    Text("All gathered").font(.lineStrong).foregroundStyle(Theme.ink)
+                } else if let ping {
+                    Text(ping.text).font(.lineStrong).foregroundStyle(Theme.ink)
                 } else {
-                    ProgressView().controlSize(.small)
-                    Text(current.map { ProgressPanel.steps[$0].title } ?? "Working")
+                    Text(current.map { ProgressPanel.steps[$0].title } ?? "Working").font(.lineStrong).foregroundStyle(Theme.ink)
+                    if let p = state.progress { Text("\(Int((p * 100).rounded()))%").font(.line).monospacedDigit().foregroundStyle(.secondary) }
                 }
-                SIcon("chevron.up").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+                SheafIcons.sized("chevron.up", 14).foregroundStyle(.secondary).padding(.trailing, 14)
             }
-            .font(.callout)
-            .padding(.horizontal, 12).padding(.vertical, 7)
-            .background(RoundedRectangle(cornerRadius: 5).fill(Theme.card))
-            .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Theme.hairline))
-            .shadow(color: .black.opacity(0.12), radius: 8, y: 3)
+            .modifier(FloatingCard())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).focusEffectDisabled()
         .help("Show progress")
     }
 
     var panel: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("Working on this Mac").font(.headline)
-                Spacer()
-                if state.progress != nil { Button("Stop") { state.cancel() }.buttonStyle(.sheafSecondary).controlSize(.small) }
-                Button { withAnimation(.easeOut(duration: 0.2)) { minimised = true } } label: {
-                    SIcon("minus").font(.system(size: 14, weight: .semibold)).frame(width: 26, height: 24).contentShape(Rectangle())
+        HStack(spacing: 0) {
+            GatheringSheaf(target: gatheredSoFar).frame(width: 150).frame(maxHeight: .infinity)
+            VStack(alignment: .leading, spacing: Gap.item) {
+                HStack(spacing: Gap.small) {
+                    Text(done ? "All gathered" : "Reading your files").font(.system(size: 17, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(1)
+                    Spacer(minLength: 0)
+                    if !done, state.progress != nil { Button("Stop") { state.cancel() }.buttonStyle(.sheafSecondary).controlSize(.small) }
+                    Button { withAnimation(.easeOut(duration: 0.2)) { minimised = true } } label: { SheafIcons.sized("minus", 15).frame(width: 24, height: 24).contentShape(Rectangle()) }
+                        .buttonStyle(.plain).foregroundStyle(.secondary).help("Fold this away").accessibilityLabel("Fold this away")
                 }
-                .buttonStyle(.plain).foregroundStyle(.secondary).help("Minimise")
-            }
-            if let ping {
-                Label(ping.text, systemImage: "checkmark.circle.fill").font(.caption.weight(.medium)).foregroundStyle(Theme.accent)
-                    .transition(.move(edge: .top).combined(with: .opacity))
-            }
-            VStack(alignment: .leading, spacing: 5) {
-                ForEach(Array(ProgressPanel.steps.enumerated()), id: \.offset) { i, s in
-                    let done = (current ?? -1) > i, now = current == i
-                    HStack(spacing: 8) {
-                        Circle()
-                            .fill(done ? Theme.sage : (now ? Theme.accent : Color.secondary.opacity(0.3)))
-                            .frame(width: 7, height: 7)
-                        // While the models still download, the second step says so, with the percentage: one card
-                        // instead of a card and a pill on top of each other.
-                        Text(i == 1 && state.settingUp ? "Downloading the AI models · \(Int(((state.setupFraction ?? 0) * 100).rounded()))%" : s.title)
-                            .font(.callout.weight(now ? .semibold : .regular))
-                            .foregroundStyle(now ? Color.primary : Color.secondary)
-                        // What a finished step makes ready, one click away, while the rest carries on.
-                        if let u = unlock(i), done || (now && i == 4) {
-                            Spacer(minLength: 4)
-                            Button(u.title) { u.go() }.buttonStyle(.sheafLink).font(.caption)
-                                .scaleEffect(ping?.step == i ? 1.08 : 1).animation(.spring(duration: 0.35), value: ping?.step)
-                        }
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(Array(ProgressPanel.steps.enumerated()), id: \.offset) { i, s in stepLine(i, s.title) }
+                }
+                Spacer(minLength: 0)
+                if done {
+                    let n = state.clusters.count
+                    Text("\(n) \(n == 1 ? "collection" : "collections") from \(state.files.filter { !$0.missing }.count) files").font(.note).foregroundStyle(.secondary).monospacedDigit()
+                } else {
+                    if let d = detail, d.range(of: "^\\d+ of \\d+$", options: .regularExpression) == nil {
+                        Text(d).font(.note).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                    }
+                    HStack {
+                        Text(count ?? state.progress.map { "\(Int(($0 * 100).rounded()))%" } ?? "").monospacedDigit()
+                        Spacer(minLength: Gap.small)
+                        if let s = state.secondsLeft { Text(timeLeft(s)) }
+                    }
+                    .font(.note).foregroundStyle(.secondary)
+                    if state.resumedRun {
+                        Text("Picking up where it stopped. Nothing is read twice.").font(.note).foregroundStyle(Theme.accent).fixedSize(horizontal: false, vertical: true)
+                    }
+                    // A long first read (or a model download) is a good moment to see what Sheaf does.
+                    if ((state.secondsLeft ?? 0) > 60 || state.settingUp) && !state.isSample && SampleLibrary.available {
+                        OpenSampleButton().buttonStyle(.sheafLink).font(.noteStrong)
                     }
                 }
             }
-            if let p = state.progress {
-                ProgressView(value: p).progressViewStyle(.sheafBar)
-                HStack {
-                    Text("\(Int((p * 100).rounded()))%" + (count.map { " · \($0)" } ?? "")).monospacedDigit()
-                    Spacer()
-                    if let s = state.secondsLeft { Text(timeLeft(s)) }
-                }
-                .font(.caption).foregroundStyle(.secondary)
-            } else {
-                ProgressView().progressViewStyle(.sheafBar)
+            .padding(Gap.inside)
+            .frame(width: 290, alignment: .topLeading).frame(minHeight: 236, alignment: .topLeading)
+        }
+        .fixedSize()
+        .modifier(FloatingCard())
+    }
+
+    /// A step: ticked once done, a green dot while it runs, an empty ring until then. What it makes ready is one click away.
+    func stepLine(_ i: Int, _ title: String) -> some View {
+        let past = done || (current ?? -1) > i, now = !done && current == i
+        return HStack(spacing: Gap.small) {
+            Group {
+                if past { SheafIcons.sized("checkmark", 14).foregroundStyle(Theme.accent) }
+                else if now { Circle().fill(Theme.accent).frame(width: 9, height: 9) }
+                else { Circle().strokeBorder(Theme.accent.opacity(0.45), lineWidth: 1.5).frame(width: 9, height: 9) }
             }
-            if let d = detail, d.range(of: "^\\d+ of \\d+$", options: .regularExpression) == nil {
-                Text(d).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-            }
-            if state.resumedRun {
-                Label("Picking up where it stopped. Everything already done is kept.", systemImage: "arrow.uturn.forward.circle.fill")
-                    .font(.caption).foregroundStyle(Theme.accent).fixedSize(horizontal: false, vertical: true)
-            }
-            // A long first read (or a model download) is a good moment to see what Sheaf does.
-            if ((state.secondsLeft ?? 0) > 60 || state.settingUp) && !state.isSample && SampleLibrary.available {
-                OpenSampleButton().buttonStyle(.sheafLink).font(.caption)
+            .frame(width: 16, height: 18)
+            Text(i == 1 && state.settingUp ? "Downloading the AI · \(Int(((state.setupFraction ?? 0) * 100).rounded()))%" : title)
+                .font(now ? .lineStrong : .line).foregroundStyle(now ? Theme.ink : Color.secondary).lineLimit(1)
+            Spacer(minLength: Gap.hair)
+            if let u = unlock(i), past || (now && i == 4) {
+                Button(u.title) { u.go() }.buttonStyle(.sheafLink).font(.noteStrong).fixedSize()
+                    .scaleEffect(ping?.step == i ? 1.08 : 1).animation(Motion.spring, value: ping?.step)
             }
         }
-        .padding(14)
-        .frame(width: 290)
-        .background(RoundedRectangle(cornerRadius: 5).fill(Theme.card))
-        .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Theme.hairline))
-        .shadow(color: .black.opacity(0.14), radius: 12, y: 4)
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(past ? "done" : (now ? "in progress" : "to do"))
+    }
+}
+
+/// The paper a floating card is on.
+struct FloatingCard: ViewModifier {
+    func body(content: Content) -> some View {
+        content.background(Theme.page).clipShape(RoundedRectangle(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.ink.opacity(0.14)))
+            .shadow(color: Theme.deep.opacity(0.22), radius: 14, y: 6)
     }
 }
 

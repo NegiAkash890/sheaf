@@ -121,7 +121,7 @@ final class QuickPanel {
         if let p = panel, p.isVisible { p.orderOut(nil); return }
         if panel != nil, fromMenuBar != (anchor != nil) {
             fromMenuBar = anchor != nil
-            panel?.contentView = Self.content(MenuBarPanel(onDismiss: { [weak panel] in panel?.orderOut(nil) }, fromMenuBar: fromMenuBar).environmentObject(state).focusEffectDisabled())
+            panel?.contentView = Self.content(MenuBarPanel(onDismiss: { [weak panel] in panel?.orderOut(nil) }, fromMenuBar: fromMenuBar).environmentObject(state).progressViewStyle(.sheafRing).focusEffectDisabled())
         }
         fromMenuBar = anchor != nil
         if panel == nil {
@@ -133,7 +133,7 @@ final class QuickPanel {
             p.hidesOnDeactivate = false
             p.isMovableByWindowBackground = true
             p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-            p.contentView = Self.content(MenuBarPanel(onDismiss: { [weak p] in p?.orderOut(nil) }, fromMenuBar: fromMenuBar).environmentObject(state).focusEffectDisabled())
+            p.contentView = Self.content(MenuBarPanel(onDismiss: { [weak p] in p?.orderOut(nil) }, fromMenuBar: fromMenuBar).environmentObject(state).progressViewStyle(.sheafRing).focusEffectDisabled())
             panel = p
         }
         guard let p = panel else { return }

@@ -1345,6 +1345,8 @@ final class AppState: ObservableObject {
 
     nonisolated var cancelFlag: Bool { _cancel.value }
     private let _cancel = Flag()
+    /// The last run was stopped by hand.
+    var stopped: Bool { _cancel.value }
     func cancel() { _cancel.value = true; status = "Stopping after the current step" }
     private func reloadFilesOnly() {
         let everything = (try? store.files()) ?? []

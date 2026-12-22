@@ -113,7 +113,7 @@ struct SetupView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     switch state.ollamaInstall {
                     case .working(let message, let fraction):
-                        if let f = fraction { ProgressView(value: f) } else { ProgressView().controlSize(.small) }
+                        if let f = fraction { ProgressView(value: f).progressViewStyle(.sheafBar) } else { ProgressView().controlSize(.small) }
                         Text(message).font(.caption).foregroundStyle(.secondary)
                     case .failed(let error):
                         Text(error).font(.callout).foregroundStyle(Theme.rustText)

@@ -93,8 +93,11 @@ enum Snapshotter {
             state.busy = true; state.status = "Reading 12 of 41: IMG_4831.jpg"; state.progress = 0.05
             try? await Task.sleep(nanoseconds: 400_000_000)
             state.progress = 0.3
-            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
             capture(to: dir.appendingPathComponent("progress.png"))
+            state.status = "Naming collections: 5 of 6"; state.progress = 0.9
+            try? await Task.sleep(nanoseconds: 3_500_000_000)
+            capture(to: dir.appendingPathComponent("progress-late.png"))
             state.busy = false; state.progress = nil
             // The menu bar panel and its icon, rendered in a plain window so they can be checked.
             state.query = "flight ticket"; state.runSearch()
