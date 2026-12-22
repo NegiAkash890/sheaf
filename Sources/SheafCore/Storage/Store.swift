@@ -397,12 +397,16 @@ public final class Store: @unchecked Sendable {
             """).compactMap { r in r["vector"].data.map { (r["id"].int!, r["file_id"].int!, r["text"].string ?? "", VectorMath.decode($0)) } }
     }
     /// Changes whenever the set of searchable passages changes, so an in-memory copy knows when to reload.
+    /// Changes whenever the passages search uses change. Row ids are reused by SQLite, so counts and the highest
+    /// id are not enough: a file read again with as many passages as before would look unchanged. The time each
+    /// file was read, and which files are present, are part of the key too.
     public func passageKey() -> String {
         let r = try? db.query("""
             SELECT (SELECT count(*) FROM chunks) n, (SELECT ifnull(max(id), 0) FROM chunks) m,
-                   (SELECT count(*) FROM files WHERE status='indexed' AND missing=0) f
+                   count(*) f, total(id) ids, total(analyzed_at) read
+            FROM files WHERE status='indexed' AND missing=0
             """).first
-        return "\(r?["n"].int ?? 0)-\(r?["m"].int ?? 0)-\(r?["f"].int ?? 0)"
+        return "\(r?["n"].int ?? 0)-\(r?["m"].int ?? 0)-\(r?["f"].int ?? 0)-\(r?["ids"].double ?? 0)-\(r?["read"].double ?? 0)"
     }
     /// Passages of indexed files with their vectors as stored, for building the in-memory search index.
     public func passageRows() throws -> [(chunkID: Int64, fileID: Int64, text: String, vector: Data)] {

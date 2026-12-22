@@ -1240,7 +1240,7 @@ final class AppState: ObservableObject {
                         self.progress = p.total == 0 ? nil : Double(p.done) / Double(p.total)
                         self.liveRead = p.done
                         if !p.current.isEmpty { self.status = "Reading \(p.done + 1) of \(p.total)" }
-                        if p.done % 3 == 0 { self.reloadFilesOnly() }
+                        self.refreshFilesThrottled()
                     }
                 }, isCancelled: { self.cancelFlag })
                 return s
@@ -1319,10 +1319,25 @@ final class AppState: ObservableObject {
     nonisolated var cancelFlag: Bool { _cancel.value }
     private let _cancel = Flag()
     func cancel() { _cancel.value = true; status = "Stopping after the current step" }
-    private func reloadFilesOnly() {
-        let everything = (try? store.files()) ?? []
-        allFiles = Dictionary(uniqueKeysWithValues: everything.map { ($0.id, $0) })
-        files = selectedRoot == nil ? everything : everything.filter { $0.rootID == selectedRoot }
+    private var refreshingFiles = false
+    private var nextFileRefresh = Date.distantPast
+    /// While reading: re-reads the file list off the main thread, one at a time, at most every second. A large
+    /// library waits longer between refreshes, so they never take more than about a tenth of the time.
+    private func refreshFilesThrottled() {
+        guard !refreshingFiles, Date() >= nextFileRefresh else { return }
+        refreshingFiles = true
+        let store = self.store, ticket = reloadTicket, started = Date()
+        Task {
+            let everything = await Task.detached(priority: .utility) { try? store.files() }.value
+            refreshingFiles = false
+            // A full reload started meanwhile is newer than this list.
+            if let everything, ticket == reloadTicket {
+                allFiles = Dictionary(uniqueKeysWithValues: everything.map { ($0.id, $0) })
+                files = selectedRoot == nil ? everything : everything.filter { $0.rootID == selectedRoot }
+            }
+            let took = Date().timeIntervalSince(started)
+            nextFileRefresh = Date().addingTimeInterval(max(1, took * 10))
+        }
     }
 
     /// "broad" (default) or "detailed": how finely collections are split.
