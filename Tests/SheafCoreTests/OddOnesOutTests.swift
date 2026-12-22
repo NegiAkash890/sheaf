@@ -71,3 +71,30 @@ private func sorted(_ groups: [[Int64]], _ kinds: [Int64: String]) -> (groups: [
     #expect(DocKind.guess(name: "Annexure_1.pdf", text: "Employee No.: 1 Name: A B TAN of Employer: X Assessment Year: 2023-2024") == "form 16")
     #expect(DocKind.guess(name: "a.pdf", text: "Net payable on delivery") == nil)
 }
+
+@Test func thePapersMostPeopleKeepAreKnown() {
+    let named = ["Domicile _ UP.pdf": "government certificate", "COVID _ Dose 1 + 2.pdf": "medical paper", "EPFO Form.pdf": "investment paper",
+                 "Sale Deed Flat 4B.pdf": "property paper", "RC Book.pdf": "vehicle paper", "Home Loan Sanction Letter.pdf": "loan paper",
+                 "Cover Letter Acme.docx": "cover letter", "Wedding Invitation.jpg": "invitation", "NDA _ Acme.pdf": "agreement",
+                 "Birth Certificate.pdf": "government certificate", "Hotel Voucher Goa.pdf": "hotel booking"]
+    for (name, kind) in named { #expect(DocKind.guess(name: name, text: "") == kind) }
+    // What was known before stays as it was.
+    #expect(DocKind.guess(name: "Rental Agreement.pdf", text: "") == "rent agreement")
+    #expect(DocKind.guess(name: "TC.pdf", text: "") == "transfer certificate")
+    #expect(DocKind.guess(name: "scan.pdf", text: "Payslip Gross earnings 50,000 Employees Provident Fund 1,800") == "payslip")
+    #expect(DocKind.shelf("lab report") == "medical paper")
+    #expect(DocKind.ownShelf.map(DocKind.shelf).allSatisfy { ClusterEngine.kindNames[$0] != nil })
+}
+
+@Test func anAlbumIsNamedAfterWhatMostOfItShows() {
+    let w = "Shows: people, wedding, sari", p = "Shows: people, crowd", egg = "Shows: easter egg, art"
+    #expect(ImageKind.scene([w, w, p]) == "Wedding")
+    #expect(ImageKind.scene([w, p, p, p]) == nil)
+    #expect(ImageKind.scene([egg, egg, egg]) == nil)
+}
+
+@Test func marksheetsAndExperienceLettersHaveANamePattern() {
+    #expect(NameTemplate.assemble(kind: "marksheet", values: [.subject: "Class 12", .year: "2018"]) == "Class 12 Marksheet 2018")
+    #expect(NameTemplate.assemble(kind: "experience letter", values: [.issuer: "Orbit Learning", .year: "2024", .month: "Mar"]) == "Orbit Learning Experience Letter Mar 2024")
+    #expect(NameTemplate.assemble(kind: "marksheet", values: [.subject: "Class 12"]) == nil)
+}

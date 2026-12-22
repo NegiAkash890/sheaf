@@ -457,7 +457,7 @@ public final class ClusterEngine: @unchecked Sendable {
 
     func memberKinds(_ members: [FileRecord]) -> [Int64: String] {
         var k: [Int64: String] = [:]
-        for f in members { if let g = DocKind.guess(name: f.name, text: (try? store.excerpt(fileID: f.id, maxChars: 1500)) ?? "") { k[f.id] = g } }
+        for f in members { if let g = DocKind.guess(name: f.name, text: (try? store.excerpt(fileID: f.id, maxChars: 1500)) ?? "") { k[f.id] = DocKind.shelf(g) } }
         return k
     }
 
@@ -470,7 +470,11 @@ public final class ClusterEngine: @unchecked Sendable {
                      "software": "Software Files", "photo": "Photos", "portrait photo": "Portrait Photos",
                      "course certificate": "Course Certificates", "tax return": "Tax Returns", "form 16": "Form 16",
                      "utility bill": "Utility Bills", "rent agreement": "Rent Agreements", "insurance policy": "Insurance Papers",
-                     "lab report": "Lab Reports", "ticket": "Tickets"]
+                     "medical paper": "Medical Papers", "ticket": "Tickets",
+                     "government certificate": "Government Certificates", "vehicle paper": "Vehicle Papers", "property paper": "Property Papers",
+                     "loan paper": "Loan Papers", "investment paper": "Investment Papers", "cover letter": "Cover Letters",
+                     "recommendation letter": "Recommendation Letters", "visa paper": "Visa Papers", "hotel booking": "Hotel Bookings",
+                     "invitation": "Invitations", "question paper": "Question Papers", "manual": "Manuals", "agreement": "Agreements"]
     static let imageKinds: Set<String> = ["photo", "portrait photo"]
     static func kindLabel(_ ids: [Int64], kinds: [Int64: String]) -> String {
         let names = kindNames
@@ -569,6 +573,11 @@ public final class ClusterEngine: @unchecked Sendable {
         }
         guard described * 2 < max(kinds.count, 1),
               let n = ImageKind.collectionName(kinds: kinds, total: members.count, names: members.map(\.name), years: years) else { return nil }
+        // Photos say what they are of when the Mac sees the same thing in at least half of them ("Wedding Photos").
+        if n.label.hasPrefix("Photos") {
+            let shows = members.map { (try? store.excerpt(fileID: $0.id, maxChars: 800)) ?? "" }
+            if let scene = ImageKind.scene(shows) { return (n.label.replacingOccurrences(of: "Photos", with: "\(scene) Photos"), n.description) }
+        }
         // Screenshots have words on them: the one they share says what they are of ("Rapido Screenshots").
         if n.label.hasPrefix("Screenshots"), let w = screenWord(members), let l = tidy("\(w) Screenshots"), l != "Screenshots" { return (l, n.description) }
         let label = tidy(n.label).flatMap { $0.isEmpty ? nil : $0 } ?? ImageKind.collectionName(kinds: kinds, total: members.count, names: [], years: years)!.label
@@ -750,9 +759,9 @@ public final class ClusterEngine: @unchecked Sendable {
         var kinds: [Int64: String] = [:], sure: [Int64: String] = [:]
         for f in files.values {
             let page = (try? store.excerpt(fileID: f.id, maxChars: 1500)) ?? ""
-            guard let k = DocKind.guess(name: f.name, text: page) else { continue }
+            guard let k = DocKind.guess(name: f.name, text: page).map(DocKind.shelf) else { continue }
             kinds[f.id] = k
-            if DocKind.ownShelf.contains(k) { sure[f.id] = DocKind.sure(name: f.name, text: page) }
+            if DocKind.ownShelf.contains(k) { sure[f.id] = DocKind.sure(name: f.name, text: page).map(DocKind.shelf) }
         }
         // Files the user placed by hand are taken out before automatic grouping and put back exactly where the user
         // wants them afterwards. Papers of a kind placed by hand before go where the others were put (see Lessons).

@@ -26,7 +26,7 @@ public struct Lesson: Identifiable, Equatable {
 
 public enum Learning {
     /// These say little about where a paper belongs: a receipt or a ticket goes with its trip or its flat, not with other receipts.
-    static let goAnywhere: Set<String> = ["receipt", "ticket", "certificate", "photo", "portrait photo", "software"]
+    static let goAnywhere: Set<String> = ["receipt", "ticket", "certificate", "photo", "portrait photo", "software", "hotel booking", "visa paper", "invitation", "manual", "agreement", "question paper"]
     static let small: Set<String> = ["the", "a", "an", "and", "for", "with", "from", "of", "in", "on", "to", "my", "is", "are", "was", "does", "do", "did", "when", "what", "where", "who", "how", "file", "files", "find", "show"]
 
     /// A search as the set of words that matter, so "my rent agreement" and "agreement rent" are the same search.
@@ -70,13 +70,13 @@ extension Store {
     public func filingRules() -> [String: String] {
         guard let pins = try? pins(), !pins.isEmpty else { return [:] }
         var kinds: [Int64: String] = [:]
-        for f in pins.keys { if let r = try? file(f), let k = DocKind.guess(name: r.name, text: (try? excerpt(fileID: f, maxChars: 1500)) ?? "") { kinds[f] = k } }
+        for f in pins.keys { if let r = try? file(f), let k = DocKind.guess(name: r.name, text: (try? excerpt(fileID: f, maxChars: 1500)) ?? "").map(DocKind.shelf) { kinds[f] = k } }
         return Learning.filing(pins: pins, kinds: kinds, forgotten: forgottenFiling)
     }
 
     /// Why a file is in `label` when a lesson put it there, or nil.
     public func taughtReason(fileID: Int64, label: String) -> String? {
-        guard let r = try? file(fileID), let k = DocKind.guess(name: r.name, text: (try? excerpt(fileID: fileID, maxChars: 1500)) ?? ""),
+        guard let r = try? file(fileID), let k = DocKind.guess(name: r.name, text: (try? excerpt(fileID: fileID, maxChars: 1500)) ?? "").map(DocKind.shelf),
               filingRules()[k]?.caseInsensitiveCompare(label) == .orderedSame else { return nil }
         return "You put other \(NameLearning.plural(k)) here, so this one went here too."
     }

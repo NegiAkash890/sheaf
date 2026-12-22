@@ -49,6 +49,11 @@ public enum NameTemplate {
         "rent agreement":   Recipe(parts: [.word("Rent Agreement"), .slot(.place), .slot(.year)], required: [.year]),
         "offer letter":     Recipe(parts: [.slot(.issuer), .word("Offer Letter"), .date], required: [.issuer, .year]),
         "admit card":       Recipe(parts: [.slot(.subject), .word("Admit Card"), .slot(.year)], required: [.subject]),
+        "experience letter": Recipe(parts: [.slot(.issuer), .word("Experience Letter"), .date], required: [.issuer, .year]),
+        "receipt":          Recipe(parts: [.slot(.issuer), .word("Receipt"), .date], required: [.issuer, .year, .month]),
+        "loan paper":       Recipe(parts: [.slot(.issuer), .word("Loan Papers"), .slot(.year)], required: [.issuer, .year]),
+        "marksheet":        Recipe(parts: [.slot(.subject), .word("Marksheet"), .slot(.year), .slot(.holder)], required: [.subject, .year]),
+        "course certificate": Recipe(parts: [.slot(.subject), .word("Certificate"), .slot(.year), .slot(.holder)], required: [.subject]),
     ]
 
     public static func hasRecipe(_ kind: String) -> Bool { recipes[kind] != nil }
@@ -325,7 +330,12 @@ public enum NameTemplate {
             switch s {
             case .issuer: lines.append("- issuer: the organisation that issued this \(kind) (company, bank, utility, insurer, lab, airline), not the person it is addressed to.")
             case .place: lines.append(kind == "ticket" ? "- place: the two cities of the journey, origin then destination, joined by the word to." : "- place: the locality and city of the property.")
-            case .subject: lines.append("- subject: the name of the exam or event, for example CAT or GATE.")
+            case .subject:
+                switch kind {
+                case "marksheet": lines.append("- subject: the class or degree the marks are for, for example Class 12 or B.Tech.")
+                case "course certificate": lines.append("- subject: the course, training or competition the certificate is for, in its own words.")
+                default: lines.append("- subject: the name of the exam or event, for example CAT or GATE.")
+                }
             case .holder: lines.append("- holder: the full name of the person this \(kind) belongs to.")
             case .year: lines.append(kind == "bank statement" ? "- year: the four-digit year the statement period starts." : "- year: the four-digit year the document is dated or covers.")
             case .month: lines.append(kind == "bank statement" ? "- month: the month number 1 to 12 the statement period starts." : "- month: the month number 1 to 12 the document is dated or covers.")

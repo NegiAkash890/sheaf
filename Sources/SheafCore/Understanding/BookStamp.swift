@@ -50,11 +50,11 @@ public enum BookStamp: String, CaseIterable, Sendable {
         (.idea, ["idea", "brainstorm", "startup"]),
         (.mail, ["mail", "email", "letter", "correspondence"]),
         (.car, ["car", "vehicle", "bike", "driving", "scooter"]),
-        (.card, ["identity", "id", "aadhaar", "certificate", "licence", "license", "passport", "personal"]),
+        (.card, ["identity", "government", "id", "aadhaar", "certificate", "licence", "license", "passport", "personal"]),
         (.palette, ["design", "brand", "branding", "logo", "art", "icon", "illustration", "poster"]),
         (.box, ["installer", "setup", "download", "archive", "package"]),
         (.sport, ["fitness", "running", "workout", "sport", "gym", "race", "marathon", "training"]),
-        (.calendar, ["event", "wedding", "meeting", "schedule", "calendar", "party", "conference"]),
+        (.calendar, ["event", "graduation", "wedding", "invitation", "meeting", "schedule", "calendar", "party", "conference"]),
         (.book, ["book", "reading", "novel", "article", "research", "paper", "note", "guide", "manual", "document"]),
     ]
 
