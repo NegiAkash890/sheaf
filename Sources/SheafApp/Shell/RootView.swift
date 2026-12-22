@@ -95,15 +95,13 @@ struct RootView: View {
                 HStack(spacing: 8) {
                     StatusLine()
                     Spacer()
-                    HStack(spacing: 14) {
-                        if [Section.library, .search, .groups, .people, .organise].contains(state.section) {
-                            KeyHint(key: "Space", label: "Preview")
-                        }
-                        // The sidebar lists these when it is open.
-                        if compactSidebar { KeyHint(key: "⌘F", label: "Search") }
-                        if compactSidebar && state.quickPanelShortcut && !state.shortcutTaken {
-                            KeyHint(key: state.quickShortcutLabel, label: "Quick panel")
-                        }
+                    HStack(spacing: 6) {
+                        if [Section.library, .search, .groups, .people, .organise].contains(state.section) { ShortcutHint(guide: .preview) }
+                        ShortcutHint(guide: .search)
+                        if state.quickPanelShortcut && !state.shortcutTaken { ShortcutHint(guide: .panel) }
+                        ShortcutHint(guide: .collection)
+                        ShortcutHint(guide: .jump)
+                        ShortcutHint(guide: .tips)
                     }
                     .font(.caption).foregroundStyle(.secondary)
                 }
@@ -179,11 +177,10 @@ struct RootView: View {
             .padding(.leading, 10).padding(.trailing, compactSidebar ? 10 : 0)
             Spacer(minLength: Gap.small)
             if !compactSidebar {
-                // As much of the shelf as the window has room for. The shortcuts are always there.
+                // As much of the shelf as the window has room for.
                 ViewThatFits(in: .vertical) {
-                    VStack(spacing: Gap.inside) { shelf(5); shortcuts }
-                    VStack(spacing: Gap.inside) { shelf(3); shortcuts }
-                    shortcuts
+                    shelf(5)
+                    shelf(3)
                     Color.clear.frame(height: 0)
                 }
                 .padding(.leading, 10).padding(.trailing, 14)
@@ -229,30 +226,6 @@ struct RootView: View {
             }
         }
     }
-
-    /// The quickest ways to get about. Each line also does what it says when clicked.
-    var shortcuts: some View {
-        VStack(spacing: 0) {
-            sidebarHeading("Shortcuts")
-            shortcut("Search", "⌘F") { state.searchTick &+= 1 }
-            if state.quickPanelShortcut && !state.shortcutTaken {
-                shortcut("Quick panel", state.quickShortcutLabel) { QuickPanel.shared.toggle(state: state) }
-            }
-            shortcut("In a collection", "@") { startSearch("@") }
-            shortcut("Jump to", ">") { startSearch(">") }
-            shortcut("Search tips", "?") { startSearch("?") }
-        }
-    }
-    func shortcut(_ name: String, _ key: String, _ action: @escaping () -> Void) -> some View {
-        SidebarLine(help: name, action: action) {
-            Text(name)
-            Spacer(minLength: Gap.hair)
-            Text(key).font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.ink)
-                .padding(.horizontal, 6).frame(minWidth: 20).frame(height: 18)
-                .background(RoundedRectangle(cornerRadius: 3).fill(Theme.ink.opacity(0.1)))
-        }
-    }
-    func startSearch(_ sign: String) { state.query = sign; state.searchTick &+= 1 }
 
     var sidebarFooter: some View {
         let layout = compactSidebar ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 6))
@@ -759,8 +732,8 @@ struct TopSearch: View {
         .onChange(of: state.searchTick) { _, _ in
             focused = false
             DispatchQueue.main.async { focused = true }
-            // Taking the cursor selects what is there. After a lone "@", ">" or "?" the next letter must follow it, not replace it.
-            if state.query.count == 1 {
+            // Taking the cursor selects what is there. After "@", ">" or "?" the next letter must follow, not replace it.
+            if let c = state.query.first, "@>?".contains(c) {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
                     if let t = NSApp.keyWindow?.firstResponder as? NSTextView { t.setSelectedRange(NSRange(location: (t.string as NSString).length, length: 0)) }
                 }
