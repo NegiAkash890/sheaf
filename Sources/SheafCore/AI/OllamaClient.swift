@@ -152,7 +152,7 @@ public final class OllamaClient: @unchecked Sendable {
         guard let model = visionModel else { throw AIError("No vision model is installed") }
         var body: [String: Any] = [
             "model": model, "stream": false, "keep_alive": keepAlive,
-            "options": ["temperature": 0, "num_predict": 90, "seed": 7],
+            "options": ["temperature": 0, "num_ctx": OllamaClient.smallContext, "num_predict": 90, "seed": 7],
             "messages": [["role": "user",
                           "content": "Describe this picture in one or two short plain sentences: who or what is in it, what is happening, and the setting. Mention any occasion that is clearly visible. No preamble.",
                           "images": [jpeg.base64EncodedString()]]],
@@ -239,7 +239,7 @@ public final class OllamaClient: @unchecked Sendable {
             "stream": false,
             "format": schema,
             "keep_alive": chatKeepAlive,
-            "options": ["temperature": 0, "num_ctx": 2048, "num_predict": maxTokens, "seed": 7],
+            "options": ["temperature": 0, "num_ctx": OllamaClient.smallContext, "num_predict": maxTokens, "seed": 7],
             "messages": turns,
         ]
         if thinkingModels.contains(chatModel) { body["think"] = false }
@@ -252,14 +252,33 @@ public final class OllamaClient: @unchecked Sendable {
         return parsed
     }
 
-    /// A plain written answer (no JSON), for questions about the person's files. A longer context than the
-    /// short naming calls, since it carries several passages.
+    /// The context used for short calls. Ollama loads a model again whenever this size changes, so calls share
+    /// it wherever they fit.
+    static let smallContext = 2048
+
+    /// The smallest shared context that surely holds a prompt and its reply. The estimate leans high: digits and
+    /// punctuation count one token each, other scripts one per byte, and a word one per three letters.
+    static func contextSize(for prompt: String, reply: Int) -> Int {
+        var tokens = 80, letters = 0      // 80: the chat template around the messages
+        func endWord() { tokens += (letters + 2) / 3; letters = 0 }
+        for u in prompt.unicodeScalars {
+            if u.isASCII, u.properties.isAlphabetic { letters += 1; continue }
+            endWord()
+            if u == " " { continue }
+            tokens += u.isASCII ? 1 : String(u).utf8.count
+        }
+        endWord()
+        return tokens + reply <= smallContext ? smallContext : 4096
+    }
+
+    /// A plain written answer (no JSON), for questions about the person's files. It carries several passages,
+    /// so it gets a longer context when they need one.
     public func generateText(system: String, user: String, maxTokens: Int = 220) async throws -> String {
         var body: [String: Any] = [
             "model": chatModel,
             "stream": false,
             "keep_alive": chatKeepAlive,
-            "options": ["temperature": 0, "num_ctx": 4096, "num_predict": maxTokens, "seed": 7],
+            "options": ["temperature": 0, "num_ctx": OllamaClient.contextSize(for: system + user, reply: maxTokens), "num_predict": maxTokens, "seed": 7],
             "messages": [["role": "system", "content": system], ["role": "user", "content": user]],
         ]
         if thinkingModels.contains(chatModel) { body["think"] = false }

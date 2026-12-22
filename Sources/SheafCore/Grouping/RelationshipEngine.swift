@@ -30,17 +30,30 @@ public final class RelationshipEngine: @unchecked Sendable {
         var sims: [Float] = []
         let totalPairs = n * (n - 1) / 2
         let stride = max(1, totalPairs / 60_000)
-        var k = 0
-        for i in 0..<n { for j in (i + 1)..<n {
-            if k % stride == 0 { sims.append(VectorMath.dot(vectors[i], vectors[j])) }
-            k += 1
-        } }
+        // Every stride-th pair, stepping straight to it instead of counting through the pairs in between.
+        var skip = 0
+        for i in 0..<(n - 1) {
+            var j = i + 1 + skip
+            while j < n { sims.append(VectorMath.dot(vectors[i], vectors[j])); j += stride }
+            skip = j - n
+        }
         sims.sort()
         let median = sims[sims.count / 2]
         let deviations = sims.map { abs($0 - median) }.sorted()
         let mad = deviations[deviations.count / 2]
         // The floor is low enough for EmbeddingGemma, whose similarities run lower than Nomic's.
         return min(0.9, max(Float(ProcessInfo.processInfo.environment["SHEAF_SIM_FLOOR"].flatMap(Double.init) ?? 0.42), median + 1.3 * 1.4826 * mad))
+    }
+
+    /// A file's similarity to its k-th closest file, or -1 when there are fewer than k others.
+    static func kthSimilarity(of id: Int64, _ v: [Float], among vectors: [(id: Int64, vector: [Float])], k: Int) -> Float {
+        var top: [Float] = []
+        for b in vectors where b.id != id {
+            let s = VectorMath.dot(v, b.vector)
+            if top.count < k { top.append(s); if top.count == k { top.sort() } }
+            else if s > top[0] { top[0] = s; top.sort() }
+        }
+        return top.count < k ? -1 : top[0]
     }
 
     /// Recomputes relationships for the given files only (incremental update).
@@ -61,17 +74,16 @@ public final class RelationshipEngine: @unchecked Sendable {
             }
         }
         let byID = Dictionary(uniqueKeysWithValues: vectors.map { ($0.id, $0.vector) })
-        // Each file's similarity to its k-th closest file, for the "each other's closest" test.
-        let k = config.mutualK
-        var kth: [Int64: Float] = [:]
-        for a in vectors {
-            var top: [Float] = []
-            for b in vectors where b.id != a.id {
-                let s = VectorMath.dot(a.vector, b.vector)
-                if top.count < k { top.append(s); if top.count == k { top.sort() } }
-                else if s > top[0] { top[0] = s; top.sort() }
-            }
-            kth[a.id] = top.count < k ? -1 : top[0]
+        // Each file's similarity to its k-th closest file, for the "each other's closest" test. Worked out only
+        // for the files being updated and the few they link to: one new file compares about 13 files with the
+        // library, not every file with every other.
+        var known: [Int64: Float] = [:]
+        func kth(_ id: Int64) -> Float {
+            if let s = known[id] { return s }
+            guard let v = byID[id] else { return 0 }
+            let s = RelationshipEngine.kthSimilarity(of: id, v, among: vectors, k: config.mutualK)
+            known[id] = s
+            return s
         }
         let entityIndex = try store.entityIndex()
         let names = try store.entityNames()
@@ -93,7 +105,7 @@ public final class RelationshipEngine: @unchecked Sendable {
                     // Only a pair that are among each other's closest files counts fully. A generic file
                     // ("notes.txt") is close to many files without any of them being close to it, and
                     // would otherwise tie unrelated groups together.
-                    let mutual = s >= (kth[o] ?? 0) && s >= (kth[id] ?? 0)
+                    let mutual = s >= kth(o) && s >= kth(id)
                     let w = mutual ? s : s - 0.06
                     try store.upsertRelationship(id, o, kind: "semantic", weight: Double(w),
                                                  explanation: "Their content is \(Int((s * 100).rounded()))% similar in meaning.")
