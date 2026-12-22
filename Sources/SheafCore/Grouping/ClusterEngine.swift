@@ -802,11 +802,15 @@ public final class ClusterEngine: @unchecked Sendable {
                           isCancelled: @escaping () -> Bool = { false }) async throws -> [Cluster] {
         let available = try store.files()
         let files = Dictionary(uniqueKeysWithValues: available.filter { $0.status == .indexed }.map { ($0.id, $0) })
-        // A model change can queue the entire library for reading. An empty
-        // index during that interval must not overwrite the previous groups.
-        if files.isEmpty && available.contains(where: { $0.status == .pending }) {
+        // Files that wait to be read again are not known well enough to sort. While any of them is in a collection the collections
+        // stay exactly as they are, and are made again once reading is done. New files wait for nobody.
+        let waiting = try store.waitingInCollections()
+        if !waiting.ready.isEmpty || (files.isEmpty && available.contains(where: { $0.status == .pending })) {
             return try store.clusters()
         }
+        // Files on a drive that is not connected cannot be read now. They keep their place (see below).
+        let away = waiting.away
+        let before = away.isEmpty ? [] : try store.clusters()
         let rels = try store.allRelationships().filter { files[$0.a] != nil && files[$0.b] != nil }
         let rawEdges = RelationshipEngine.combinedEdges(rels)
         // Files with almost no text ("untitled.txt", an empty note) look like everything; they never
@@ -871,6 +875,12 @@ public final class ClusterEngine: @unchecked Sendable {
             .union(pins.values.filter { !$0.isEmpty }.map { $0.lowercased() })
         let previous = try store.clusters().filter { !$0.label.isEmpty }
             .filter { store.setting("namingVersion") == namingVersion || userTyped.contains($0.label.lowercased()) }
+            .map { (c: Cluster) -> Cluster in
+                // Compared without the files that are away, or a collection would lose its name for missing half of itself.
+                var c = c
+                if !away.isEmpty { c.memberIDs = c.memberIDs.filter { !away.contains($0) } }
+                return c
+            }
 
         var out: [(label: String, description: String, rationale: String, members: [(Int64, Double)])] = []
         var used = Set<String>()
@@ -926,6 +936,23 @@ public final class ClusterEngine: @unchecked Sendable {
             if out.contains(where: { $0.label.lowercased() == label.lowercased() }) { label += " 2" }
             out.append((label, "\(members.count) files a program generated in \((dir as NSString).lastPathComponent).",
                         "Folders that differ only by a number: output of a tool, kept together.", members))
+        }
+        // Files that are away go back where they were: into the collection of the same name, or the one that now holds most of
+        // their companions, or a collection of their own.
+        for old in before {
+            let ids = old.memberIDs.filter { away.contains($0) }
+            guard !ids.isEmpty else { continue }
+            let members = ids.map { ($0, 0.0) }
+            let companions = Set(old.memberIDs).subtracting(away)
+            var place = out.firstIndex { !$0.label.isEmpty && $0.label.caseInsensitiveCompare(old.label) == .orderedSame }
+            if place == nil {
+                var most = 0
+                for (i, item) in out.enumerated() {
+                    let shared = item.members.filter { companions.contains($0.0) }.count
+                    if shared > most { most = shared; place = i }
+                }
+            }
+            if let place { out[place].members += members } else { out.append((old.label, old.description, old.rationale, members)) }
         }
         try store.replaceClusters(out, tiers: tier.mapValues(\.rawValue))
         store.setSetting("namingVersion", namingVersion)

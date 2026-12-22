@@ -150,6 +150,10 @@ public struct ScanSummary: Equatable {
     public var added = 0, changed = 0, unchanged = 0, removed = 0
     /// Software projects and dependency folders the scan deliberately stayed out of.
     public var skippedFolders = 0
+    /// Folders inside that could not be opened. Their files are left as they were.
+    public var unreadableFolders = 0
+    /// Added folders that could not be read at all, such as one on a drive that is not connected.
+    public var offlineRoots: [Int64] = []
     public init(added: Int = 0, changed: Int = 0, unchanged: Int = 0, removed: Int = 0) {
         self.added = added; self.changed = changed; self.unchanged = unchanged; self.removed = removed
     }

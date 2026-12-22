@@ -12,7 +12,9 @@ struct CLI {
             print("root \(id): \(p)")
         case "scan":
             for r in try store.roots() {
-                let s = try Scanner(store: store).scan(root: r, topLevelOnly: a.contains("--top-level"))
+                guard let s = try? Scanner(store: store).scan(root: r, topLevelOnly: a.contains("--top-level")) else {
+                    print("could not read \(r.path), its files are left as they were"); continue
+                }
                 print("scanned \(r.path): +\(s.added) ~\(s.changed) =\(s.unchanged) -\(s.removed), stayed out of \(s.skippedFolders) project/dependency folders")
             }
         case "files":

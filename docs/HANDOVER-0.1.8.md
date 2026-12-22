@@ -16,19 +16,19 @@ people, dates and a graph. Everything runs on the Mac: Swift, SwiftUI, SQLite, a
 
 - **0.1.7 is live** (app, website, README). `main` is what is public.
 - **0.1.8 is on the branch `book-design`.** Nothing of it is released.
-- **Commit `f148ecd` is the last one built on a Mac.** It built and all tests passed.
-- **Everything after `f148ecd` has never been compiled or tested.** It was written without a Swift compiler: only its syntax was
-  checked, and the document rules were tried in a Python copy. Expect a few type errors. Fix those before anything new.
+- **Up to the commit "Life areas, 216 kinds of papers…" everything has been built, and 155 tests passed.**
+- **The commit after it ("A folder that is away…") was written without a compiler.** Build it and run the tests first.
 
-Commits after `f148ecd`, oldest first:
+What came after `f148ecd`:
 
-| Commit | What it does |
-|---|---|
-| `1f74d12` | `@name` opens a collection or person (Tab searches inside it). `?` in front of a search is ignored. Photos holds only photos. |
-| `3bf9ed0` | Plain sentences in search. Types, dates and sizes never wait for the AI. The newest search replaces a waiting one. "Last month" is the calendar month. |
-| `f5da508` | One collection, one thing (`sortByKind`). Names have to be true (`isTrue`). Screenshots named after what they show, no numbered names. |
-| `91a6d5d` | More kinds of papers, albums named after what they show, name patterns for five more kinds. |
-| `febabef` and later | The paper catalogue, one collection per job, school and college marksheets apart, Form 130 and Form 168. |
+- `@name` opens a collection or person, plain sentences in search, types, dates and sizes without the AI.
+- One collection, one thing: `sortByKind`, `isTrue`, no numbered names.
+- The paper catalogue, one collection per job, school and college marksheets apart.
+- Life areas (`LifeBrowser`, `LifeIndex`), shared fields (`FilingContext`), questions as sheets (`Ask`).
+- A folder that is away or locked is passed by (`Scanner.scanAll`, `Store.readable`), and collections wait until every file in them
+  has been read (`Store.waitingInCollections`).
+
+The rule behind the last two: **what Sheaf cannot see or has not read stays as it was.**
 
 ## First three things to do
 

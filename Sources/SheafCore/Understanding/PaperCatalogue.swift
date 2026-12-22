@@ -182,7 +182,7 @@ public enum PaperCatalogue {
     growth | volunteering | Volunteering | topic | volunteer certificate; volunteer agreement; volunteering record | -
     growth | professional licence | Professional Licences | topic | professional license; professional licence; practising certificate; practicing certificate; professional registration; chartered accountant certificate; cfa charter; bar admission certificate; cpa license | -
     growth | continuing education | Continuing Education | topic | continuing education credit; cpd record; cpe certificate; professional development certificate | -
-    growth | award | Awards | topic | award certificate; certificate of achievement; certificate of appreciation; merit certificate | -
+    growth | award | Awards | topic | award certificate; certificate of appreciation; merit certificate | -
     """
     static let aliases = """
     work | payslip | Payslips | own | bulletin de paie; fiche de paie; slip gaji; cedolino paga; busta paga; salaire net à payer; قسيمة راتب; talon de paie; contracheque; recibo de sueldo; nómina; gehaltsabrechnung; lohnabrechnung; entgeltabrechnung; payslip; pay stub; earnings statement; holerite; 給与明細; 工资单 | -

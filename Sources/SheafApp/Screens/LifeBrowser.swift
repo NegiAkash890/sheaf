@@ -29,7 +29,9 @@ struct LifeBrowser: View {
     }
 
     private func load() async {
-        loading = true
+        // While files are read the library changes every second. What is shown stays, and is refreshed once reading is done.
+        if state.busy && !entries.isEmpty { return }
+        loading = entries.isEmpty
         failed = false
         let db = state.store, files = state.files, groups = state.clusters
         if let raw = db.setting(key), let saved = try? JSONDecoder().decode([String: String].self, from: Data(raw.utf8)) { labels = saved }
@@ -54,7 +56,7 @@ struct LifeBrowser: View {
                 TextField("Find files or topics", text: $query).textFieldStyle(.roundedBorder).frame(width: 230)
                 Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
             }
-            Text("Browse by subject without changing your collections or moving files").foregroundStyle(.secondary)
+            Text(state.busy ? "Files are being read. This view updates when reading finishes" : "Browse by subject without changing your collections or moving files").foregroundStyle(.secondary)
             HStack {
                 Button { if !path.isEmpty { path.removeLast() } } label: { Image(systemName: "chevron.left") }
                     .disabled(path.isEmpty).help("Go back")
@@ -83,7 +85,7 @@ struct LifeBrowser: View {
             }
         }
         .padding(24).frame(width: 760, height: 530).background(Theme.page)
-        .task(id: "\(state.filesRevision)-\(state.clustersRevision)") { await load() }
+        .task(id: state.busy ? "reading" : "\(state.filesRevision)-\(state.clustersRevision)") { await load() }
         .alert("Name in Life areas", isPresented: $editing) {
             TextField("Name", text: $title)
             Button("Cancel", role: .cancel) {}

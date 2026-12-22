@@ -287,7 +287,7 @@ struct RootView: View {
             }
             ForEach(state.roots) { r in
                 Toggle(isOn: Binding(get: { state.selectedRoot == r.id || (state.roots.count == 1) }, set: { if $0 { state.selectFolder(state.roots.count == 1 ? nil : r.id) } })) {
-                    Text(r.name)
+                    Text(state.offlineRoots.contains(r.id) ? "\(r.name) (not connected)" : r.name)
                 }
                 .help(r.path)
             }

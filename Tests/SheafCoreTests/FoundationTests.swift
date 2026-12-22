@@ -167,3 +167,53 @@ func makeStore() -> Store { try! Store(path: tempDir().appendingPathComponent("t
     #expect(throws: (any Error).self) { try scanner.scan(root: root) }
     #expect(try s.files().count == 1)
 }
+
+@Test func oneFolderThatIsAwayDoesNotStopTheOthers() throws {
+    let dir = tempDir(), a = dir.appendingPathComponent("Drive"), b = dir.appendingPathComponent("Papers")
+    write("on the drive", a.appendingPathComponent("a.txt"))
+    write("at home", b.appendingPathComponent("b.txt"))
+    let s = makeStore()
+    let drive = try s.addRoot(path: a.path)
+    _ = try s.addRoot(path: b.path)
+    #expect(Scanner.scanAll(store: s).added == 2)
+    let id = try #require(s.files().first { $0.name == "a.txt" }).id
+    try s.saveIndexed(fileID: id, analysis: .init(summary: "", docType: "", topics: [], suggestedName: nil, entities: []),
+                      extractMethod: "text", chunks: [("on the drive", [1])], fileVector: [1])
+
+    let elsewhere = dir.appendingPathComponent("Unplugged")
+    try FileManager.default.moveItem(at: a, to: elsewhere)
+    write("new", b.appendingPathComponent("c.txt"))
+    let away = Scanner.scanAll(store: s)
+    #expect(away.offlineRoots == [drive] && away.added == 1 && away.removed == 0)
+    #expect(try s.files().count == 3)
+    #expect(s.offlineRoots() == [drive])
+    // Reading everything again leaves out what cannot be read, so what is known about it is not lost.
+    #expect(try s.markReadablePending() == 2)
+    #expect(try s.file(id)?.status == .indexed)
+    try s.requeue(fileID: id)
+    let pending = try s.pendingFiles()
+    #expect(s.readable(pending).map(\.name).sorted() == ["b.txt", "c.txt"])
+
+    try FileManager.default.moveItem(at: elsewhere, to: a)
+    let back = Scanner.scanAll(store: s)
+    #expect(back.offlineRoots.isEmpty && back.unchanged == 3 && back.removed == 0)
+}
+
+@Test func aFolderThatCannotBeOpenedIsPassedBy() throws {
+    let dir = tempDir()
+    for n in ["a.txt", "locked/b.txt", "locked too/d.txt", "z/c.txt"] { write("text of \(n)", dir.appendingPathComponent(n)) }
+    let s = makeStore()
+    let root = try s.root(try s.addRoot(path: dir.path))!
+    #expect(try Scanner(store: s).scan(root: root).added == 4)
+
+    let locked = dir.appendingPathComponent("locked").path
+    try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: locked)
+    defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked) }
+    try FileManager.default.removeItem(at: dir.appendingPathComponent("a.txt"))
+    try FileManager.default.removeItem(at: dir.appendingPathComponent("locked too"))
+    write("new", dir.appendingPathComponent("z/e.txt"))
+    let sum = try Scanner(store: s).scan(root: root)
+    // The locked file stays. The deleted ones go, also from a folder whose name begins the same. The rest is read.
+    #expect(sum.unreadableFolders == 1 && sum.removed == 2 && sum.added == 1 && sum.unchanged == 1)
+    #expect(try s.files().map(\.name).sorted() == ["b.txt", "c.txt", "e.txt"])
+}

@@ -156,3 +156,55 @@ private func sorted(_ groups: [[Int64]], _ kinds: [Int64: String]) -> (groups: [
     #expect(saved.first?.label == "Notes")
     #expect(Set(saved.first?.memberIDs ?? []) == Set(ids))
 }
+
+private func read(_ store: Store, _ id: Int64, _ text: String) throws {
+    try store.saveIndexed(fileID: id, analysis: .init(summary: "", docType: "", topics: [], suggestedName: nil, entities: []),
+                          extractMethod: "text", chunks: [(text, [1])], fileVector: [1])
+}
+
+@Test func collectionsWaitForTheirFilesButNotForNewOnes() async throws {
+    let job = ["Offer letter.pdf", "Payslip.pdf", "Relieving letter.pdf"], notes = (1...7).map { "note \($0).txt" }
+    let sb = try Sandbox(job + notes)
+    let ids = try (job + notes).map { try sb.id($0) }
+    func text(_ i: Int) -> String { i < 3 ? "Employer: Acorn LLC" : "note number \(i)" }
+    for (i, id) in ids.enumerated() { try read(sb.store, id, text(i)) }
+    try sb.store.replaceClusters([("Old", "", "", ids.map { ($0, 1.0) })])
+    let engine = ClusterEngine(store: sb.store, ai: OllamaClient())
+
+    // One of ten still has to be read again: nothing changes.
+    try sb.store.requeue(fileID: ids[9])
+    let held = try await engine.recluster()
+    #expect(held.map(\.label) == ["Old"] && Set(held[0].memberIDs) == Set(ids))
+    #expect(try sb.store.waitingInCollections().ready == [ids[9]])
+
+    // Read, with a new file waiting that is in no collection: the collections are made again.
+    try read(sb.store, ids[9], text(9))
+    write("new", sb.dir.appendingPathComponent("new.txt"))
+    #expect(try Scanner(store: sb.store).scan(root: sb.root).added == 1)
+    let after = try await engine.recluster()
+    #expect(after.contains { Set($0.memberIDs) == Set(ids.prefix(3)) })
+}
+
+@Test func filesThatAreAwayKeepTheirCollection() async throws {
+    let sb = try Sandbox(["a.txt", "b.txt"])
+    let drive = tempDir().appendingPathComponent("Drive")
+    for n in ["x.txt", "y.txt"] { write("trip \(n)", drive.appendingPathComponent(n)) }
+    _ = try sb.store.addRoot(path: drive.path)
+    _ = Scanner.scanAll(store: sb.store)
+    let files = try sb.store.files()
+    for f in files { try read(sb.store, f.id, f.name) }
+    let trip = files.filter { $0.path.hasPrefix(drive.path) }.map(\.id)
+    try #require(trip.count == 2)
+    try sb.store.replaceClusters([("Goa Trip", "", "", trip.map { ($0, 1.0) })])
+
+    // Everything has to be read again, and the drive is not there.
+    for id in trip { try sb.store.requeue(fileID: id) }
+    try FileManager.default.removeItem(at: drive)
+    #expect(try sb.store.waitingInCollections().away == Set(trip))
+    let after = try await ClusterEngine(store: sb.store, ai: OllamaClient()).recluster()
+    #expect(Set(after.first { $0.label == "Goa Trip" }?.memberIDs ?? []) == Set(trip))
+}
+
+@Test func aCertificateOfAchievementIsACourseCertificate() {
+    #expect(DocKind.guess(name: "11.png", text: "Certificate of Achievement\nThis is awarded to Riya Kapoor") == "course certificate")
+}

@@ -97,11 +97,13 @@ public final class Store: @unchecked Sendable {
     }
 
     /// Marks files under a root that were not seen in the latest scan. Returns count.
-    public func markMissing(rootID: Int64, seen: Set<String>) throws -> Int {
+    /// Files at or under a path in `keeping` were out of sight, not gone, so they stay.
+    public func markMissing(rootID: Int64, seen: Set<String>, keeping: [String] = []) throws -> Int {
         var n = 0
         try db.transaction {
             for r in try db.query("SELECT id, path FROM files WHERE root_id=? AND missing=0", [.int(rootID)]) {
-                if !seen.contains(r["path"].string!) {
+                let path = r["path"].string!
+                if !seen.contains(path), !keeping.contains(where: { path == $0 || path.hasPrefix($0 + "/") }) {
                     try db.run("UPDATE files SET missing=1 WHERE id=?", [r["id"]])
                     try db.run("DELETE FROM relationships WHERE a=? OR b=?", [r["id"], r["id"]])
                     n += 1
@@ -125,6 +127,32 @@ public final class Store: @unchecked Sendable {
     public func pendingFiles() throws -> [FileRecord] {
         try db.query("SELECT * FROM files WHERE status='pending' AND missing=0 ORDER BY id").map(FileRecord.init(row:))
     }
+    /// Added folders that cannot be read now, such as one on a drive that is not connected.
+    public func offlineRoots() -> Set<Int64> {
+        Set(((try? roots()) ?? []).filter { !FileManager.default.isReadableFile(atPath: $0.path) }.map(\.id))
+    }
+
+    /// The files that can be read now. One that was read before and cannot be opened at the moment waits: reading it anyway
+    /// would replace what is known about it with nothing but its name.
+    public func readable(_ files: [FileRecord]) -> [FileRecord] {
+        guard !files.isEmpty else { return [] }
+        let offline = offlineRoots()
+        return files.filter { f in
+            if offline.contains(f.rootID) { return false }
+            return f.analyzedAt == nil || FileManager.default.isReadableFile(atPath: f.path)
+        }
+    }
+
+    /// Files in a collection that wait to be read again: those that can be read now, and those that are away with their folder.
+    public func waitingInCollections() throws -> (ready: Set<Int64>, away: Set<Int64>) {
+        let pending = try pendingFiles()
+        guard !pending.isEmpty else { return ([], []) }
+        let placed = Set(try clusters().flatMap(\.memberIDs))
+        let waiting = pending.filter { placed.contains($0.id) }
+        let ready = Set(readable(waiting).map(\.id))
+        return (ready, Set(waiting.map(\.id)).subtracting(ready))
+    }
+
     public func counts() throws -> (total: Int, indexed: Int, pending: Int, failed: Int) {
         var t = 0, i = 0, p = 0, f = 0
         for r in try db.query("SELECT status, COUNT(*) c FROM files WHERE missing=0 GROUP BY status") {
@@ -336,6 +364,19 @@ public final class Store: @unchecked Sendable {
     public func markAllPending() throws -> Int {
         try db.run("UPDATE files SET status='pending', error=NULL WHERE missing=0")
         return db.changes
+    }
+
+    /// Queues every file that can be read now. Those on a drive that is not connected keep what is known about them.
+    @discardableResult
+    public func markReadablePending() throws -> Int {
+        let known = try files().filter { $0.status == .indexed }
+        let away = Set(known.map(\.id)).subtracting(readable(known).map(\.id))
+        var queued = 0
+        try db.transaction {
+            queued = try markAllPending()
+            for id in away { try db.run("UPDATE files SET status='indexed' WHERE id=?", [.int(id)]) }
+        }
+        return queued - away.count
     }
 
     /// The description the vision model wrote for a photo, if the file is byte-for-byte the one

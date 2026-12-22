@@ -367,7 +367,7 @@ public final class Indexer: @unchecked Sendable {
     @discardableResult
     public func readAhead(progress: @escaping (Int, Int, String) -> Void = { _, _, _ in },
                           isCancelled: @escaping () -> Bool = { false }) async -> Int {
-        let todo = (try? store.unreadFiles()) ?? []
+        let todo = store.readable((try? store.unreadFiles()) ?? [])
         var done = 0
         for f in todo {
             if isCancelled() { break }
@@ -403,7 +403,7 @@ public final class Indexer: @unchecked Sendable {
     public func indexPending(progress: @escaping (IndexProgress) -> Void = { _ in },
                              isCancelled: @escaping () -> Bool = { false }) async -> IndexSummary {
         var summary = IndexSummary()
-        let pending = (try? store.pendingFiles()) ?? []
+        let pending = store.readable((try? store.pendingFiles()) ?? [])
         // Pictures are looked at first, all together. On a small Mac the vision model and
         // the embedding model push each other out of memory, so alternating between them
         // for every file would reload a model each time.

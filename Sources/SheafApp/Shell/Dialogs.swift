@@ -160,13 +160,30 @@ enum Ask {
         override func cancelOperation(_ sender: Any?) { finish(.cancel) }
     }
 
+    /// The window a question belongs to. Never the quick panel, which closes by itself.
+    private static var window: NSWindow? {
+        for w in [NSApp.mainWindow, NSApp.keyWindow] { if let w, !(w is NSPanel), w.isVisible { return w } }
+        return NSApp.windows.first { $0.isVisible && $0.canBecomeMain && !($0 is NSPanel) }
+    }
+
     /// Return to SwiftUI before waiting for a response. A nested modal loop can
     /// prevent the button actions from running when called during a view update.
     static func run(_ title: String, _ message: String, confirm: String, cancel: String? = "Cancel",
                     art: DialogArt, onConfirm: @escaping @MainActor () -> Void = {}) {
-        // A Settings action may arrive before the app becomes key.
-        guard let parent = NSApp.mainWindow ?? NSApp.keyWindow
-            ?? NSApp.windows.first(where: { $0.isVisible && $0.canBecomeMain }) else { return }
+        guard let parent = window else {
+            // Asked from the menu bar with the window closed: open it, then ask. A question is never dropped.
+            AppState.current?.openMainWindow?()
+            NSApp.windows.first(where: \.isMiniaturized)?.deminiaturize(nil)
+            later(0.6) {
+                if window != nil { run(title, message, confirm: confirm, cancel: cancel, art: art, onConfirm: onConfirm); return }
+                let plain = NSAlert()
+                plain.messageText = title; plain.informativeText = message
+                plain.addButton(withTitle: confirm)
+                if let cancel { plain.addButton(withTitle: cancel) }
+                if plain.runModal() == .alertFirstButtonReturn { onConfirm() }
+            }
+            return
+        }
         let w = Card(contentRect: NSRect(x: 0, y: 0, width: 520, height: 232), styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false)
         QuickPanel.dress(w)
         w.isReleasedWhenClosed = false

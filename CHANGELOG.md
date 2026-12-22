@@ -4,8 +4,8 @@
 
 - Open Life areas in Collections to browse by school, employer, trip, home and more. You can rename a heading without moving files.
 - Sheaf recognises more local names for qualifications, work papers, taxes, benefits and housing documents. Shared details help keep different jobs and journeys apart.
-- Regroup keeps your collections while the whole library is waiting to be read.
-
+- Collections stay exactly as they are until every file in them has been read. Stopping halfway no longer loses any.
+- A folder on a drive that is not connected keeps its files and collections, and says so beside its name. Your other folders are read as usual, and it is picked up again when the drive is back.
 - Type @ and a name to open a collection or a person. Press Tab instead of Return to search inside the collection, for example "@goa hotel". Works in the quick panel, the menu bar and the main window.
 - Type > to jump somewhere, with a name if you like: "> people riya", "> graph goa", "> open rent", "> due passport". Type ? and what you want, for example "? screenshots from today", or ? alone to see everything you can type.
 - Search in your own words: "I want to search for screenshots from this week", "rent agreement from the last month", "photos from november". No sign in front is needed.

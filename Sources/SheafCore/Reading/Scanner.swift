@@ -44,6 +44,20 @@ public struct Scanner {
                                            skipCodeFiles: store.setting("skipCodeFiles") != "0")
     }
 
+    /// Scans every added folder. One that is not connected is noted and left as it was; the others are scanned all the same.
+    public static func scanAll(store: Store, topLevelOnly: Bool = false) -> ScanSummary {
+        var total = ScanSummary()
+        for root in (try? store.roots()) ?? [] {
+            do {
+                let s = try Scanner(store: store).scan(root: root, topLevelOnly: topLevelOnly)
+                total.added += s.added; total.changed += s.changed; total.unchanged += s.unchanged; total.removed += s.removed
+                total.skippedFolders += s.skippedFolders
+                total.unreadableFolders += s.unreadableFolders
+            } catch { total.offlineRoots.append(root.id) }
+        }
+        return total
+    }
+
     /// `topLevelOnly` limits the scan to files directly inside the folder (subfolders are left alone).
     public func scan(root: RootFolder, topLevelOnly: Bool = false) throws -> ScanSummary {
         var summary = ScanSummary()
@@ -56,22 +70,23 @@ public struct Scanner {
         let options: FileManager.DirectoryEnumerationOptions = topLevelOnly
             ? [.skipsHiddenFiles, .skipsPackageDescendants, .skipsSubdirectoryDescendants]
             : [.skipsHiddenFiles, .skipsPackageDescendants]
-        // An offline root can yield a non-nil, empty enumerator. Only a successful
-        // walk can tell us that previously indexed files have disappeared.
-        var walkError: Error?
+        // An offline root can yield a non-nil, empty enumerator, which says nothing about its files.
+        let offline = NSError(domain: "Sheaf", code: 1, userInfo: [NSLocalizedDescriptionKey: "Cannot read \(root.path)"])
+        // What could not be opened. The walk goes on past it, and the files in it are not taken for deleted.
+        var unreadable: [String] = []
         guard FileManager.default.isReadableFile(atPath: root.path),
               let en = FileManager.default.enumerator(at: url, includingPropertiesForKeys: keys, options: options,
-                errorHandler: { _, error in walkError = error; return false }) else {
-            throw NSError(domain: "Sheaf", code: 1, userInfo: [NSLocalizedDescriptionKey: "Cannot read \(root.path)"])
-        }
+                errorHandler: { at, _ in unreadable.append(at.standardizedFileURL.path); return true }) else { throw offline }
         // Folders inside this one that were added on their own are scanned as themselves.
         let inner = Set(try store.roots().filter { $0.id != root.id && $0.path.hasPrefix(root.path + "/") }.map { $0.path })
         try store.db.transaction {
             for case let f as URL in en {
                 // Launch Services can fail to supply a type even for a readable file.
                 // Keep the file in the index when only that optional metadata is unavailable.
-                guard let v = (try? f.resourceValues(forKeys: Set(keys))) ?? (try? f.resourceValues(forKeys: requiredKeys)),
-                      v.isSymbolicLink != true else { continue }
+                guard let v = (try? f.resourceValues(forKeys: Set(keys))) ?? (try? f.resourceValues(forKeys: requiredKeys)) else {
+                    unreadable.append(f.standardizedFileURL.path); continue
+                }
+                guard v.isSymbolicLink != true else { continue }
                 if v.isDirectory == true {
                     if inner.contains(f.standardizedFileURL.path) { en.skipDescendants(); continue }
                     if ScanPolicy.dependencyFolders.contains(f.lastPathComponent)
@@ -98,9 +113,11 @@ public struct Scanner {
                 case .unchanged: summary.unchanged += 1
                 }
             }
-            if let walkError { throw walkError }
+            // Disconnected halfway through: nothing learned in this walk is kept.
+            guard FileManager.default.isReadableFile(atPath: root.path), !unreadable.contains(url.standardizedFileURL.path) else { throw offline }
         }
-        summary.removed = try store.markMissing(rootID: root.id, seen: seen)
+        summary.removed = try store.markMissing(rootID: root.id, seen: seen, keeping: unreadable)
+        summary.unreadableFolders = Set(unreadable).count
         summary.skippedFolders = skipped.count
         store.setSkippedFolders(rootID: root.id, skipped)
         return summary

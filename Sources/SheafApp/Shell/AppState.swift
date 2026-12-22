@@ -296,6 +296,12 @@ final class AppState: ObservableObject {
         interrupted = (sample || shotSample) ? [] : ((try? FileOperator(store: store).recoverInterrupted()) ?? [])
         if !isSample {
             watcher = FolderWatcher { [weak self] in self?.foldersChanged() }
+            // A drive that comes back is looked at again, and one that leaves is shown as not connected.
+            for name in [NSWorkspace.didMountNotification, NSWorkspace.didUnmountNotification] {
+                NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.drivesChanged() }
+                }
+            }
             applyShortcut()
         }
         reload()
@@ -327,6 +333,15 @@ final class AppState: ObservableObject {
         set { store.setSetting("watchFolders", newValue ? "1" : "0"); objectWillChange.send(); reload() }
     }
 
+    private func drivesChanged() {
+        guard store.offlineRoots() != offlineRoots else { return }
+        // The event stream does not follow a folder that was away when it was started.
+        watcher?.stop()
+        refusedRoots = []
+        reload()
+        foldersChanged()
+    }
+
     /// Something changed on disk. Wait for the burst of changes to settle, then rescan
     /// (read-only) and read whatever is new.
     private func foldersChanged() {
@@ -334,7 +349,18 @@ final class AppState: ObservableObject {
         let work = DispatchWorkItem { [weak self] in
             guard let self, self.watchFolders else { return }
             guard !self.busy else { self.foldersChanged(); return }      // try again after the current run
-            self.scan { if self.pendingCount > 0 { self.watchedNew = self.pendingCount; self.runIndex() } }
+            self.scan {
+                // Counted in the library itself: the lists on screen are refreshed a moment later.
+                let ready = self.store.readable((try? self.store.pendingFiles()) ?? []).count
+                guard ready > 0 else { return }
+                Task { @MainActor in
+                    await self.refreshAI()
+                    // Nobody asked for this run, so a model that is not there is no reason for a message.
+                    guard self.searchReady else { self.readAhead(); return }
+                    self.watchedNew = ready
+                    self.runIndex()
+                }
+            }
         }
         pendingRescan = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 4, execute: work)
@@ -708,9 +734,12 @@ final class AppState: ObservableObject {
                  transactions: (try? store.transactions()) ?? [],
                  planOps: pid.flatMap { try? store.planOps($0) },
                  planFolders: pid.flatMap { try? store.planFolders($0) },
-                 suggestions: (try? store.suggestions()) ?? [])
+                 suggestions: (try? store.suggestions()) ?? [],
+                 offline: store.offlineRoots())
             }.value
             guard ticket == reloadTicket else { return }          // a newer reload is coming
+            let offline = snap.offline.union(refusedRoots)
+            if offlineRoots != offline { offlineRoots = offline }
             apply(snap.roots, snap.everything, snap.allClusters, snap.everyEdge, snap.transactions,
                   snap.planOps, snap.planFolders, snap.suggestions)
         }
@@ -759,7 +788,12 @@ final class AppState: ObservableObject {
     func summaryLine() -> String {
         guard !roots.isEmpty, let c = try? store.counts() else { return "Add a folder to begin." }
         var parts: [String] = []
+        let offline = roots.filter { offlineRoots.contains($0.id) }
+        if offline.count == 1 { parts.append("“\(offline[0].name)” is not connected") }
+        if offline.count > 1 { parts.append("\(offline.count) folders are not connected") }
+        if closedFolders > 0 { parts.append("\(closedFolders) \(closedFolders == 1 ? "folder" : "folders") could not be opened") }
         if c.pending > 0 { parts.append("\(c.pending) waiting to be read") }
+        if c.pending > 0, let w = try? store.waitingInCollections(), !w.ready.isEmpty { parts.append("Collections will update when reading finishes") }
         if c.failed > 0 { parts.append("\(c.failed) could not be read") }
         if !clusters.isEmpty { parts.append("\(clusters.count) \(clusters.count == 1 ? "collection" : "collections")") }
         return parts.isEmpty ? "Ready" : parts.joined(separator: " · ")
@@ -953,32 +987,26 @@ final class AppState: ObservableObject {
         reload()
     }
 
+    /// Added folders that cannot be read now, such as one on a drive that is not connected. Shown quietly beside their names.
+    @Published var offlineRoots: Set<Int64> = []
+    /// Folders inside the added ones that the last scan could not open.
+    private var closedFolders = 0
+    /// Added folders the last scan could not read. macOS can refuse a folder that looks readable.
+    private var refusedRoots: Set<Int64> = []
+
     func scan(reread: Bool = false, then: (() -> Void)? = nil) {
         guard !busy else { return }
         busy = true
         status = "Scanning"
         let store = self.store
         Task.detached {
-            var t = ScanSummary()
-            do {
-                for r in try store.roots() {
-                    let s = try Scanner(store: store).scan(root: r)
-                    t.added += s.added; t.changed += s.changed; t.unchanged += s.unchanged; t.removed += s.removed
-                    t.skippedFolders += s.skippedFolders
-                }
-                if reread { _ = try store.markAllPending() }
-            } catch {
-                await MainActor.run {
-                    self.busy = false
-                    self.reload()
-                    self.status = "Scan stopped"
-                    self.alert = "Couldn’t finish scanning. Check that the folder is connected and readable"
-                }
-                return
-            }
-            let total = t
+            // A folder that is not connected keeps its files as they are, and the others are scanned all the same.
+            let total = Scanner.scanAll(store: store)
+            if reread { _ = try? store.markReadablePending() }
             await MainActor.run {
                 self.busy = false
+                self.closedFolders = total.unreadableFolders
+                self.refusedRoots = Set(total.offlineRoots)
                 self.reload()
                 if total.added + total.changed + total.removed > 0 {
                     self.status += " · scan found \(total.added) new, \(total.changed) changed, \(total.removed) removed"
@@ -1384,6 +1412,11 @@ final class AppState: ObservableObject {
     /// Groups the files again from what is already known (no re-reading), then names new collections.
     func regroup() {
         guard !busy else { return }
+        if let n = try? store.waitingInCollections().ready.count, n > 0 {
+            Ask.run("Finish reading first?", "\(n) \(n == 1 ? "file in your collections is" : "files in your collections are") waiting to be read. Until then your collections stay as they are.",
+                    confirm: "Read Now", art: .wheat) { [weak self] in self?.understand() }
+            return
+        }
         busy = true; progress = 0; status = "Sorting into collections"
         let store = self.store, ai = self.ai
         Task {
