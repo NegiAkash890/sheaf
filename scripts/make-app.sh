@@ -14,7 +14,9 @@ VERSION="$(cat VERSION)"
 SU_FEED_URL="${SU_FEED_URL:-https://github.com/NegiAkash890/sheaf/releases/latest/download/appcast.xml}"
 [ -z "${SU_PUBLIC_ED_KEY:-}" ] && [ -f scripts/update-key.pub ] && SU_PUBLIC_ED_KEY="$(tr -d '[:space:]' < scripts/update-key.pub)"
 [ -z "${SU_PUBLIC_ED_KEY:-}" ] && SU_FEED_URL=""   # no key, no updater
-BUILD="${BUILD_NUMBER:-$(git rev-list --count HEAD 2>/dev/null || echo 1)}"
+# The updater offers a release only when this number is higher than the installed one. 0.1.6 was build 171, made in another
+# repository with a longer history, so the count here starts from 200.
+BUILD="${BUILD_NUMBER:-$((200 + $(git rev-list --count HEAD 2>/dev/null || echo 1)))}"
 swift build -c release --arch arm64
 BIN=".build/arm64-apple-macosx/release"
 APP="dist/Sheaf.app"

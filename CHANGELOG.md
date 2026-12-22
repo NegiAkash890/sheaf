@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.7 (coming next)
+
+- A new look. Collections are cloth-bound books on a shelf, names are wax seals, and dates are calendar leaves.
+- A shorter welcome: pick a folder, see what is in it, watch it gather, open the first book.
+- Reading a folder shows loose wheat gathering into a sheaf, with what is done and what is left.
+- Choose a logo for a collection from 40, or let Sheaf choose.
+- Radar opens on the next date, with the year beside the list.
+- Questions and messages have their own cards instead of plain system alerts.
+
 ## 0.1.6 (2026-12-20)
 
 - Collections with just one file are no longer shown.
