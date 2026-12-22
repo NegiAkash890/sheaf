@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.8 (coming next)
+
+- Type @ and a name to search inside one collection, for example "@goa hotel". Works in the quick panel, the menu bar and the main window.
+- Type > to do something, such as "> radar" or "> check for new files". Type ? to see everything you can type.
+- Cmd 2 to Cmd 9 open the screens in the sidebar.
+- The quick panel and the menu bar panel no longer show a white strip above or below.
+
 ## 0.1.7 (2026-12-22)
 
 - A new look. Collections are cloth-bound books on a shelf, names are wax seals, and dates are calendar leaves.

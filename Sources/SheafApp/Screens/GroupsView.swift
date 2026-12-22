@@ -38,7 +38,8 @@ struct GroupsView: View {
 
     private func computeShown() -> [Cluster] {
         var list = state.clusters
-        let q = groupFilter.trimmingCharacters(in: .whitespaces)
+        var q = groupFilter.trimmingCharacters(in: .whitespaces)
+        if q.hasPrefix("@") { q = String(q.dropFirst()) }      // "@goa" works here as it does in search
         if !q.isEmpty {
             list = list.filter { c in c.label.localizedCaseInsensitiveContains(q)
                 || c.memberIDs.contains { state.allFiles[$0]?.name.localizedCaseInsensitiveContains(q) ?? false } }

@@ -68,6 +68,29 @@ struct WindowHandle: NSViewRepresentable {
     }
 }
 
+/// Makes a small window exactly as tall as its content, keeping its top edge where it is.
+struct WindowFit: NSViewRepresentable {
+    let height: CGFloat
+    func makeNSView(context: Context) -> Fitter { Fitter() }
+    func updateNSView(_ view: Fitter, context: Context) { view.height = height; view.fit() }
+
+    final class Fitter: NSView {
+        var height: CGFloat = 0
+        override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); fit() }
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+        /// On the next turn of the run loop: a window must not be resized while it is laying itself out.
+        func fit() {
+            DispatchQueue.main.async { [weak self] in
+                guard let self, let w = self.window, self.height > 1, abs(w.frame.height - self.height) > 0.5 else { return }
+                var f = w.frame
+                f.origin.y += f.height - self.height
+                f.size.height = self.height
+                w.setFrame(f, display: true)
+            }
+        }
+    }
+}
+
 /// A bookmark in place of the scroll bar: a slim green ribbon with a notched end that shows where you are on the page.
 /// It has no track, fades when you stop, and can still be dragged.
 final class RibbonScroller: NSScroller {

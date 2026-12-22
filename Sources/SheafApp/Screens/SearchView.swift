@@ -10,11 +10,24 @@ struct SearchView: View {
           band
           HSplitView {
             VStack(spacing: 0) {
-                let understood = QueryFilters.parse(state.hitsQuery).filters
-                if !understood.isEmpty && state.scope == nil {
+                let mention = CollectionMention.parse(state.hitsQuery, in: state.clusters)
+                let understood = QueryFilters.parse(mention?.rest ?? state.hitsQuery).filters
+                if (!understood.isEmpty || mention != nil) && state.scope == nil {
                     // What Sheaf took as a filter rather than as words to find; ✕ takes it back out.
                     HStack(spacing: 6) {
                         Text("Showing").font(.caption).foregroundStyle(.secondary)
+                        if let mention {
+                            HStack(spacing: 4) {
+                                SmallBook(cloth: state.cloth(mention.id), size: 14)
+                                Text("In \(mention.label)").font(.caption.weight(.medium))
+                                if !mention.rest.isEmpty {
+                                    Button { state.query = mention.rest; state.runSearch() } label: { SIcon("xmark").font(.caption2.weight(.bold)) }
+                                        .buttonStyle(.plain).help("Search every collection")
+                                }
+                            }
+                            .padding(.horizontal, 8).padding(.vertical, 3)
+                            .background(Theme.sage)
+                        }
                         ForEach(understood) { f in
                             HStack(spacing: 4) {
                                 Text(f.label).font(.caption.weight(.medium))
@@ -125,7 +138,8 @@ struct SearchView: View {
     var words: [String] {
         guard state.scope == nil else { return [] }
         let small: Set<String> = ["the", "and", "for", "with", "from", "that", "this", "does", "when", "what", "where", "who", "are", "was", "how", "did", "has", "have", "about"]
-        return state.hitsQuery.components(separatedBy: CharacterSet.alphanumerics.inverted).filter { $0.count > 2 && !small.contains($0.lowercased()) }
+        let asked = CollectionMention.parse(state.hitsQuery, in: state.clusters)?.rest ?? state.hitsQuery
+        return asked.components(separatedBy: CharacterSet.alphanumerics.inverted).filter { $0.count > 2 && !small.contains($0.lowercased()) }
     }
 
     /// What was searched for, and the collections and names that match it.

@@ -185,16 +185,17 @@ public final class SemanticSearch: @unchecked Sendable {
     /// Meaning-only results below this z-score are held back as noise.
     public static var noiseZ: Double { Double(ProcessInfo.processInfo.environment["SHEAF_NOISE_Z"] ?? "") ?? 2.2 }
 
-    public func search(_ query: String, limit: Int = 200) async throws -> [SearchHit] {
+    public func search(_ query: String, limit: Int = 200, within: Set<Int64>? = nil) async throws -> [SearchHit] {
         var q = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !q.isEmpty else { return [] }
         // Kind, age, size, folder and name ("pkg files", "pdfs from last week about rent") are filters,
         // one lookup on the files table. Only what is left is searched by meaning; with nothing left,
         // no model is called at all.
         let filters = QueryFilters.parse(q)
-        var allowed: Set<Int64>?
+        var allowed: Set<Int64>? = within
         if !filters.isEmpty {
-            let ids = store.fileIDs(passing: filters)
+            var ids = store.fileIDs(passing: filters)
+            if let within { ids.formIntersection(within) }
             allowed = ids
             let rest = filters.rest.trimmingCharacters(in: .whitespaces)
             if rest.isEmpty { return try listing(ids, filters: filters, limit: limit) }

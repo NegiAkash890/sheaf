@@ -1418,14 +1418,22 @@ final class AppState: ObservableObject {
         activeThing = nil
         let q = query.trimmingCharacters(in: .whitespaces)
         guard !q.isEmpty, !searching else { return }
+        // "@goa rent" looks for rent in one collection only. An "@" that names none is just left out.
+        let mention = CollectionMention.parse(q, in: clusters)
+        let members = mention.flatMap { m in clusters.first { $0.id == m.id }.map { Set($0.memberIDs) } }
+        let ask = mention?.rest ?? q.replacingOccurrences(of: "(^|\\s)@", with: "$1", options: .regularExpression).trimmingCharacters(in: .whitespaces)
+        if mention == nil && ask.isEmpty { hits = []; things = []; scope = nil; hitsQuery = q; return }
         searching = true
         let store = self.store, ai = self.ai
         Task {
             do {
                 let (found, related) = try await Task.detached { () -> ([SearchHit], [Thing]) in
                     let engine = SemanticSearch(store: store, ai: ai)
-                    let found = try await engine.search(q)
-                    return (found, try engine.things(for: q, hits: found))
+                    if let mention, ask.isEmpty {
+                        return (try engine.files(for: Thing(kind: .group, refID: mention.id, name: mention.label, detail: "group", fileCount: members?.count ?? 0)), [])
+                    }
+                    let found = try await engine.search(ask, within: members)
+                    return (found, mention == nil ? try engine.things(for: ask, hits: found) : [])
                 }.value
                 hits = found; things = related; scope = nil; hitsQuery = q
             } catch { hits = []; things = []; alert = "\(error)" }

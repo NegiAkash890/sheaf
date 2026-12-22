@@ -14,13 +14,14 @@ struct RootView: View {
     @AppStorage("onboarded") private var onboarded = false
 
     @Namespace private var sidebarPill
+    @Environment(\.colorScheme) private var look
 
     var body: some View {
         // One flat window: the sidebar runs edge to edge from the top to the bottom, and meets the page in a straight line.
         HStack(spacing: 0) {
             sidebar.frame(width: compactSidebar ? 84 : 212)   // 84: room around the window buttons
             VStack(spacing: 0) {
-                topBar
+                topBar.zIndex(1)      // the list under the search field lies over the page
                 if let tx = state.interrupted.first {
                     Banner(icon: "exclamationmark.triangle.fill", tint: Theme.rustText,
                            text: "Sheaf closed while organising files last time. Some files were moved and some were not.",
@@ -97,6 +98,7 @@ struct RootView: View {
                             KeyHint(key: "Space", label: "Preview")
                         }
                         KeyHint(key: "⌘F", label: "Search")
+                        KeyHint(key: "?", label: "Search tips")
                         if state.quickPanelShortcut && !state.shortcutTaken {
                             KeyHint(key: state.quickShortcutLabel, label: "Quick panel")
                         }
@@ -166,8 +168,11 @@ struct RootView: View {
             .frame(maxWidth: .infinity, alignment: compactSidebar ? .center : .leading)
             .padding(.horizontal, compactSidebar ? 0 : 10).padding(.top, TopBar.height).padding(.bottom, 12)
             VStack(spacing: 3) {
-                ForEach(Section.allCases.filter { $0 != .settings && $0 != .search && $0 != .overview && $0 != .ask }) { s in
-                    SidebarRow(section: s, selected: state.section == s, compact: compactSidebar, badge: badge(s), pill: sidebarPill) { state.section = s }
+                let screens = Section.allCases.filter { $0 != .settings && $0 != .search && $0 != .overview && $0 != .ask }
+                ForEach(Array(screens.enumerated()), id: \.element) { i, s in
+                    // ⌘1 is the Overview, so these go from ⌘2 to ⌘9 in the order they stand.
+                    SidebarRow(section: s, selected: state.section == s, compact: compactSidebar, badge: badge(s), pill: sidebarPill, key: i + 2) { state.section = s }
+                        .keyboardShortcut(KeyEquivalent(Character("\(min(i + 2, 9))")), modifiers: .command)
                 }
             }
             .padding(.horizontal, 10)
@@ -213,7 +218,7 @@ struct RootView: View {
                 .overlay(alignment: .topTrailing) {
                     if state.pendingCount > 0 { Circle().fill(Theme.mark).frame(width: 7, height: 7).offset(x: -3, y: 3).allowsHitTesting(false) }
                 }
-            TopSearch(state: state).padding(.leading, Gap.small)
+            TopSearch(state: state, look: look).padding(.leading, Gap.small)
         }
         .padding(.leading, Gap.page - 8).padding(.trailing, Gap.page)
         .frame(height: TopBar.height)
@@ -513,6 +518,7 @@ struct SidebarRow: View {
     let compact: Bool
     let badge: Int
     let pill: Namespace.ID
+    var key: Int? = nil
     let action: () -> Void
     @State private var hover = false
     var body: some View {
@@ -549,7 +555,7 @@ struct SidebarRow: View {
         .buttonStyle(.plain)
         .focusEffectDisabled()
         .onHover { hover = $0 }
-        .help(section.rawValue + (badge > 0 ? " (\(badge))" : ""))
+        .help(section.rawValue + (badge > 0 ? " (\(badge))" : "") + (key.map { ", ⌘\($0)" } ?? ""))
     }
 }
 
@@ -579,7 +585,29 @@ enum TopBar { static let height: CGFloat = 52 }
 /// The search field at the right of the top strip. Return runs the search and shows the results; ⌘F puts the cursor in it.
 struct TopSearch: View {
     @ObservedObject var state: AppState
+    /// The strip is always dark; the list under it is on paper, light or dark like the rest.
+    let look: ColorScheme
     @FocusState private var focused: Bool
+    @State private var chosen = 0
+    private var picks: [QuickOffer] { focused ? Array(state.offers(for: state.query).prefix(8)) : [] }
+
+    private func pick(_ o: QuickOffer) {
+        chosen = 0
+        switch o.act {
+        case .fill(let words):
+            state.query = words
+            if o.cluster != nil { state.runSearch(); state.section = .search }
+        case .open(let s): state.query = ""; focused = false; state.section = s
+        case .run(let act): state.query = ""; focused = false; act(state)
+        }
+    }
+    private func step(_ d: Int) -> KeyPress.Result {
+        let n = picks.count
+        guard n > 0 else { return .ignored }
+        chosen = (min(chosen, n - 1) + d + n) % n
+        return .handled
+    }
+
     var body: some View {
         HStack(spacing: Gap.small) {
             SheafIcons.sized("magnifyingglass", 15).foregroundStyle(Color.white).accessibilityHidden(true)
@@ -587,7 +615,16 @@ struct TopSearch: View {
                 .textFieldStyle(.plain).font(.line).foregroundStyle(Color.white).tint(Color.white)
                 .focused($focused)
                 .accessibilityLabel("Search")
+                .onKeyPress(.downArrow) { step(1) }
+                .onKeyPress(.upArrow) { step(-1) }
+                .onKeyPress(.tab) {
+                    let list = picks
+                    guard !list.isEmpty else { return .ignored }
+                    pick(list[min(chosen, list.count - 1)]); return .handled
+                }
                 .onSubmit {
+                    let list = picks
+                    if !list.isEmpty { pick(list[min(chosen, list.count - 1)]); return }
                     guard !state.query.trimmingCharacters(in: .whitespaces).isEmpty else { return }
                     state.runSearch(); state.section = .search
                 }
@@ -601,6 +638,21 @@ struct TopSearch: View {
         .background(RoundedRectangle(cornerRadius: 5).fill(Color.white.opacity(focused ? 0.2 : 0.12)))
         .contentShape(Rectangle())
         .onTapGesture { focused = true }
+        .overlay(alignment: .topLeading) {
+            let list = picks
+            if !list.isEmpty {
+                VStack(spacing: 0) {
+                    ForEach(Array(list.enumerated()), id: \.element.id) { i, o in
+                        OfferRow(offer: o, cloth: o.cluster.map { state.cloth($0.id) } ?? 0, on: i == min(chosen, list.count - 1)) { pick(o) }
+                    }
+                }
+                .padding(Gap.hair).frame(width: 288)
+                .modifier(FloatingCard())
+                .environment(\.colorScheme, look)
+                .offset(y: 38)
+            }
+        }
+        .onChange(of: state.query) { _, _ in chosen = 0 }
         .onChange(of: state.searchTick) { _, _ in focused = false; DispatchQueue.main.async { focused = true } }
         .onAppear {
             // The window gives the field the cursor when it opens; take it back so Space still previews.

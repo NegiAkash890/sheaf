@@ -60,7 +60,18 @@ struct MenuBarPanel: View {
         next = items.first { (0...120).contains($0.daysLeft()) }
     }
 
-    var words: [String] { typed.components(separatedBy: CharacterSet.alphanumerics.inverted) }
+    /// Collections after "@", actions after ">", examples after "?". They stand in for the files until one is picked.
+    var picks: [QuickOffer] { Array(state.offers(for: state.query).prefix(wide ? 8 : 6)) }
+    func pick(_ o: QuickOffer) {
+        selected = 0
+        switch o.act {
+        case .fill(let words): state.query = words; searching = true
+        case .open(let s): state.query = ""; showWindow(s)
+        case .run(let act): state.query = ""; showWindow(); act(state)
+        }
+    }
+
+    var words: [String] { (CollectionMention.parse(typed, in: state.clusters)?.rest ?? typed).components(separatedBy: CharacterSet.alphanumerics.inverted) }
 
     // MARK: Search
 
@@ -68,11 +79,11 @@ struct MenuBarPanel: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: Gap.item) {
                 SheafIcons.sized("magnifyingglass", 20).foregroundStyle(.white)
-                TextField("", text: $state.query, prompt: Text("Find anything").foregroundStyle(Theme.onInk))
+                TextField("", text: $state.query, prompt: Text(wide ? "Find anything, or type ? for tips" : "Find anything, or ?").foregroundStyle(Theme.onInk))
                     .textFieldStyle(.plain).font(.system(size: 21, weight: .medium)).foregroundStyle(.white).focused($searching)
                     .accessibilityLabel("Find a person, place, thing or idea")
                     .onSubmit {
-                        if typed.isEmpty || state.hitsQuery == typed { openSelected() } else { state.runSearch() }
+                        if !picks.isEmpty { openSelected() } else if typed.isEmpty || state.hitsQuery == typed { openSelected() } else { state.runSearch() }
                     }
                 if state.searching { ProgressView().controlSize(.small) }
                 else if !typed.isEmpty {
@@ -126,8 +137,7 @@ struct MenuBarPanel: View {
                 recentList
             }
         } else {
-            notes
-            VStack(spacing: 0) { ForEach(Array(rows.enumerated()), id: \.element.id) { i, r in row(i, r) } }.padding(Gap.small)
+            found
             more.padding(.horizontal, Gap.panel - 4).padding(.bottom, Gap.item)
         }
         footer
@@ -241,8 +251,7 @@ struct MenuBarPanel: View {
     var wideResults: some View {
         HStack(alignment: .top, spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
-                notes
-                VStack(spacing: 0) { ForEach(Array(rows.enumerated()), id: \.element.id) { i, r in row(i, r) } }.padding(Gap.small)
+                found
                 Spacer(minLength: 0)
                 more.padding(.horizontal, Gap.inside).padding(.bottom, Gap.item)
             }
@@ -253,8 +262,20 @@ struct MenuBarPanel: View {
     }
 
     @ViewBuilder var pagePreview: some View {
-        let list = rows
-        if list.isEmpty {
+        let list = rows, offered = picks
+        if !offered.isEmpty {
+            let o = offered[min(selected, offered.count - 1)]
+            VStack(spacing: Gap.inside) {
+                if let c = o.cluster {
+                    Book(label: c.label, count: c.memberIDs.count, cloth: state.cloth(c.id), logo: state.coverStamp(c.label), width: 168)
+                    Text("Press ↵, then type what to find in it").font(.note).foregroundStyle(Theme.ink)
+                } else {
+                    SheafIcons.sized(o.icon, 56).foregroundStyle(Theme.accent)
+                    Text(o.title).font(.blockTitle).foregroundStyle(Theme.ink)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if list.isEmpty {
             Color.clear
         } else {
             let r = list[min(selected, list.count - 1)]
@@ -286,6 +307,22 @@ struct MenuBarPanel: View {
 
     // MARK: Pieces both share
 
+    /// The files found, or the collections to pick from after "@".
+    @ViewBuilder var found: some View {
+        let offered = picks
+        if offered.isEmpty {
+            notes
+            VStack(spacing: 0) { ForEach(Array(rows.enumerated()), id: \.element.id) { i, r in row(i, r) } }.padding(Gap.small)
+        } else {
+            VStack(spacing: 0) {
+                ForEach(Array(offered.enumerated()), id: \.element.id) { i, o in
+                    OfferRow(offer: o, cloth: o.cluster.map { state.cloth($0.id) } ?? 0, on: i == min(selected, offered.count - 1), key: "⌘\(i + 1)") { pick(o) }
+                }
+            }
+            .padding(Gap.small)
+        }
+    }
+
     @ViewBuilder var notes: some View {
         if !typed.isEmpty && !state.modelsReady {
             Text(state.settingUp ? "Matching exact words for now. Search by meaning starts when the AI finishes downloading (\(Int(((state.setupFraction ?? 0) * 100).rounded()))%)."
@@ -299,7 +336,7 @@ struct MenuBarPanel: View {
     }
 
     @ViewBuilder var more: some View {
-        if moreCount > 0 {
+        if moreCount > 0 && picks.isEmpty {
             Button(action: openAllInSheaf) { Text("All \(state.hits.count) results").font(.lineStrong) + Text("  ⌘O").font(.note) }
                 .buttonStyle(.sheafLink).help("Open the Search view with every match for these words")
         }
@@ -346,12 +383,14 @@ struct MenuBarPanel: View {
         onDismiss?()
     }
     func openSelected(reveal: Bool = false) {
+        let offered = picks
+        if !offered.isEmpty { pick(offered[min(selected, offered.count - 1)]); return }
         let r = rows
         guard !r.isEmpty else { return }
         open(r[min(selected, r.count - 1)], reveal: reveal)
     }
     func move(_ d: Int) {
-        let n = rows.count
+        let n = picks.isEmpty ? rows.count : picks.count
         guard n > 0 else { return }
         selected = (min(selected, n - 1) + d + n) % n
     }
@@ -365,11 +404,18 @@ struct MenuBarPanel: View {
             if wide { wideBody } else { tallBody }
         }
         .frame(width: wide ? 700 : 360)
+        .fixedSize(horizontal: false, vertical: true)
+        // The window is always exactly as tall as what is in it, so no strip of paper shows above or below.
+        .background(GeometryReader { g in WindowFit(height: g.size.height) })
+        .frame(maxHeight: .infinity, alignment: .top)
         .background(Theme.page)
         .onKeyPress(.downArrow) { move(1); return .handled }
         .onKeyPress(.upArrow) { move(-1); return .handled }
+        .onKeyPress(.tab) { if picks.isEmpty { return .ignored }; openSelected(); return .handled }
         .onKeyPress(phases: .down) { press in
             guard press.modifiers == .command else { return .ignored }
+            let offered = picks
+            if !offered.isEmpty, let d = Int(press.characters), d >= 1, d <= offered.count { pick(offered[d - 1]); return .handled }
             if press.key == .return { openSelected(reveal: true); return .handled }
             if press.characters == "y", !rows.isEmpty { preview(); return .handled }
             if press.characters == "o", !typed.isEmpty { openAllInSheaf(); return .handled }
@@ -384,7 +430,7 @@ struct MenuBarPanel: View {
         .task(id: "\(state.quickPanelTick)-\(state.files.count)") { await refreshNext() }
         // Searches as you type, a moment after you pause, so Return is rarely needed.
         .task(id: state.query) {
-            guard !typed.isEmpty else { return }
+            guard !typed.isEmpty, picks.isEmpty else { return }
             try? await Task.sleep(nanoseconds: 300_000_000)
             if !Task.isCancelled { state.runSearch() }
         }
