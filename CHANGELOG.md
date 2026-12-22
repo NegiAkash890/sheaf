@@ -12,7 +12,8 @@
 - While files are being read, the count is shown once, in the progress card, and no longer in the bottom strip as well.
 - Bigger books in Collections. The scroll bar under them is gone: a paper tag at each end says how many more there are and turns to them.
 - A collection called Photos holds only photos: notes and documents stay out of it.
-- Your Form 16, tax returns and payslips no longer end up among work papers that use the same words. They get a collection of their own.
+- One collection, one thing. Every file is checked against the collection it is in: marksheets, IDs, payslips, tax papers, résumés and other personal papers move to a collection of their own kind, or start one.
+- Names have to be true: a collection is called Tickets only when it holds tickets. No more "Screenshots 11": screenshots are named after the app they show, or kept together.
 - Cmd 2 to Cmd 9 open the screens in the sidebar.
 - The quick panel and the menu bar panel no longer show a white strip above or below.
 

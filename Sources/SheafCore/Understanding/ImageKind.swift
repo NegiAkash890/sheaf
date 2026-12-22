@@ -46,7 +46,7 @@ public enum ImageKind: String, CaseIterable {
     public static func classify(name: String, ext: String, text: String, header: Header) -> ImageKind? {
         let n = name.lowercased(), e = ext.lowercased()
         func has(_ pattern: String, _ s: String) -> Bool { s.range(of: pattern, options: .regularExpression) != nil }
-        if has("screen ?shot|screen recording|simulator screen|^scr[_-]|^screencap|^capture", n) { return .screenshot }
+        if has("screen ?shot|screen recording|simulator screen|^scr[_-]|^screencap|^capture|mock ?up|prototype|wireframe", n) { return .screenshot }
         if has("passport|headshot|profile (photo|pic)|selfie|pp size", n) { return .portrait }
         let words = text.replacingOccurrences(of: "(?m)^Shows: .*$", with: "", options: .regularExpression)
             .split(whereSeparator: { !$0.isLetter }).filter { $0.count >= 3 }
@@ -55,6 +55,7 @@ public enum ImageKind: String, CaseIterable {
         if header.camera { return .photo }
         if has("^(dsc|img|pxl|dcim|mvimg|p\\d{6}|photo|wa\\d{4}|whatsapp image)[ _-]?\\d", n), ["jpg", "jpeg", "heic", "heif"].contains(e) { return .photo }
         let shows = text.components(separatedBy: "\n").first { $0.hasPrefix("Shows: ") }?.lowercased() ?? ""
+        if has("screenshot", shows) { return .screenshot }
         // Lots of words on a flat image: a capture of a screen.
         if flat, words.count >= 25 { return .screenshot }
         if has("illustration|cartoon|drawing|clip ?art|sketch|painting|graphic", shows) || (header.alpha && flat) { return .illustration }

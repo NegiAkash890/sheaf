@@ -26,7 +26,7 @@ public enum DocKind {
         ("bank statement", ["bank statement", "account statement"], ["account statement", "opening balance", "closing balance"]),
         ("insurance policy", ["insurance policy", "policy schedule", "policy document", "health insurance", "life insurance", "term insurance", "motor insurance", "car insurance"], ["policy number", "sum insured", "policy schedule"]),
         ("lab report", ["lab report", "blood test", "pathology", "diagnostic report", "lipid profile"], ["reference range", "specimen", "pathology", "sample collected"]),
-        ("ticket", ["e ticket", "eticket", "boarding pass", "itinerary"], ["boarding pass", "pnr no", "pnr:", "pnr number", "e-ticket", "eticket"]),
+        ("ticket", ["e ticket", "eticket", "boarding pass", "itinerary"], ["boarding pass"]),
         // Courses, trainings and competitions: kept apart from school and government certificates.
         ("course certificate", ["semrush", "coursera", "udemy", "hubspot", "linkedin learning", "google analytics", "inhouse training", "in house training", "participation"],
          ["certificate of completion", "has successfully completed", "has completed the course", "certificate of achievement", "certificate of participation", "awarded to", "completed the training"]),
@@ -44,17 +44,45 @@ public enum DocKind {
     /// a file is named after its kind.
     public static func fromText(_ text: String) -> String? {
         let t = String(text.prefix(1500)).lowercased()
-        return rules.first(where: { r in r.text.contains(where: { t.contains($0) }) })?.kind
+        return rules.first(where: { r in r.text.contains(where: { t.contains($0) }) })?.kind ?? (looksLikeTicket(t) ? "ticket" : nil)
+    }
+
+    /// One mention of an "e-ticket" or a PNR does not make a page a ticket (support tickets, booking policies, app screens). A
+    /// boarding pass says so; anything else needs a second sign of a journey.
+    static func looksLikeTicket(_ page: String) -> Bool {
+        let words = Set(page.split(whereSeparator: { !$0.isLetter && $0 != "-" }).map(String.init))
+        guard !words.isDisjoint(with: ["pnr", "e-ticket", "eticket"]) else { return false }
+        let signs: Set<String> = ["pnr", "e-ticket", "eticket", "onward", "passenger", "passengers", "departure", "depart", "arrival", "gate", "seat", "berth", "coach", "flight", "train", "boarding"]
+        return words.intersection(signs).count >= 2
+    }
+
+    /// Papers that stand on their own wherever they turn up: a marksheet belongs with marksheets, an ID with IDs. Receipts,
+    /// tickets, bills, rent papers and photos are not here: they go with their trip or their flat.
+    static let ownShelf: Set<String> = ["identity", "marksheet", "transfer certificate", "form 16", "tax return", "payslip", "resume", "admit card",
+                                        "offer letter", "experience letter", "bank statement", "insurance policy", "lab report", "job description"]
+
+    /// The kind, only when there is no doubt: the file's name says it, or its page does near the top or in two ways. A kind
+    /// mentioned once further down (an Aadhaar number on a vaccination certificate) is not enough to move a file.
+    public static func sure(name: String, text: String) -> String? {
+        guard let kind = guess(name: name, text: text) else { return nil }
+        if guess(name: name, text: "") == kind { return kind }
+        guard let rule = rules.first(where: { $0.kind == kind }) else { return nil }
+        let t = String(text.prefix(1500)).lowercased()
+        let found = rule.text.compactMap { t.range(of: $0)?.lowerBound }
+        guard let first = found.min() else { return nil }
+        return found.count >= 2 || t.distance(from: t.startIndex, to: first) < 300 ? kind : nil
     }
 
     public static func guess(name: String, text: String) -> String? {
         let base = (name as NSString).lastPathComponent
         let ext = (base as NSString).pathExtension.lowercased()
         let n = " " + base.lowercased().replacingOccurrences(of: "[_\\-.]+", with: " ", options: .regularExpression) + " "
-        for r in rules where r.name.contains(where: { n.contains($0) }) { return r.kind }
+        // "transcript.json" is a program's output, not a marksheet.
         if codeExtensions.contains(ext) { return "software" }
+        for r in rules where r.name.contains(where: { n.contains($0) }) { return r.kind }
         let t = String(text.prefix(1500)).lowercased()
         for r in rules where r.text.contains(where: { t.contains($0) }) { return r.kind }
+        if looksLikeTicket(t) { return "ticket" }
         // A picture with little writing in it is a photo; one of a single person (labels from Apple's
         // classifier) is kept apart from trip and event photos.
         if imageExtensions.contains(ext) {

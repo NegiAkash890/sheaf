@@ -211,37 +211,64 @@ public final class ClusterEngine: @unchecked Sendable {
         return (out, tier, margin)
     }
 
-    /// Papers from the tax office and the payroll are personal, whatever the words in them are close to: a Form 16 reads much
-    /// like a tariff petition (financial years, sections, rupees) but is not one of its papers. When such a paper is the odd
-    /// one out in a collection, it joins a collection of its own kind, or starts one with the others like it. A single one
-    /// with nowhere to go is left out and stays loose.
-    static let ownPapers: Set<String> = ["form 16", "tax return", "payslip"]
-    /// Kinds these belong beside: a collection about a job may hold its payslips.
-    static let jobPapers: Set<String> = ["offer letter", "experience letter"]
+    /// One collection, one thing. Every file is checked against the collection it landed in: a marksheet among ID papers, or a
+    /// Form 16 among tariff petitions that use the same words, moves to the collection of its own kind. When there is none yet and
+    /// two or more are looking for it, they start one, named after what set them apart. A single one with nowhere to go is left
+    /// out of a collection that is clearly something else, and otherwise stays.
+    /// `sure` holds only the kinds there is no doubt about; `kinds` holds every guess.
+    static let jobPapers: Set<String> = ["offer letter", "experience letter", "payslip"]
+    static let taxPapers: Set<String> = ["form 16", "tax return", "payslip"]
 
-    static func separateOwnPapers(_ groups: [[Int64]], kinds: [Int64: String]) -> (groups: [[Int64]], moved: Set<Int64>, leftOut: Set<Int64>) {
-        var out = groups
+    static func sortByKind(_ groups: [[Int64]], kinds: [Int64: String], sure: [Int64: String]) -> (groups: [[Int64]], moved: Set<Int64>, leftOut: Set<Int64>) {
+        // What a collection plainly is: six in ten of its files are of one kind.
+        let main: [String?] = groups.map { g in
+            let count = Dictionary(grouping: g.compactMap { kinds[$0] }, by: { $0 }).mapValues(\.count)
+            guard let top = count.max(by: { ($0.value, $1.key) < ($1.value, $0.key) }), top.value * 10 >= g.count * 6 else { return nil }
+            return top.key
+        }
+        var home: [String: Int] = [:]
+        for i in groups.indices {
+            guard let k = main[i], DocKind.ownShelf.contains(k) else { continue }
+            if let h = home[k], groups[h].count >= groups[i].count { continue }
+            home[k] = i
+        }
         var strays: [String: [(file: Int64, from: Int)]] = [:]
         for (i, g) in groups.enumerated() {
-            let own = g.filter { f in kinds[f].map { ownPapers.contains($0) } ?? false }
-            guard !own.isEmpty else { continue }
-            let atHome = g.filter { f in kinds[f].map { ownPapers.contains($0) || jobPapers.contains($0) } ?? false }.count
-            // Several together may be up to half of it (the four parts of a Form 16 among a few petitions); one alone is a guest in a crowd.
-            guard own.count >= 2 ? atHome * 2 <= g.count : atHome * 10 < g.count * 3 else { continue }
-            for f in own { strays[kinds[f]!, default: []].append((f, i)) }
+            // An offer letter, its payslips and the experience letter are one job: they stay together.
+            let job = g.filter { f in kinds[f].map { jobPapers.contains($0) } ?? false }.count * 2 >= g.count
+            for f in g {
+                guard let k = sure[f], DocKind.ownShelf.contains(k), k != main[i], !(job && jobPapers.contains(k)) else { continue }
+                strays[k, default: []].append((f, i))
+            }
         }
+        var out = groups
         var moved = Set<Int64>(), leftOut = Set<Int64>()
         for kind in strays.keys.sorted() {
             let list = strays[kind]!
+            if home[kind] == nil && list.count < 2 {
+                let s = list[0]
+                if main[s.from] != nil || taxPapers.contains(kind) { leftOut.insert(s.file) }
+                continue
+            }
+            for s in list { out[s.from].removeAll { $0 == s.file } }
             let files = list.map(\.file)
-            // A collection that is already mostly this kind takes them in.
-            let home = groups.indices.first { i in groups[i].filter { kinds[$0] == kind }.count * 2 > groups[i].count }
-            if home == nil && files.count < 2 { leftOut.formUnion(files); continue }
-            for (f, i) in list { out[i].removeAll { $0 == f } }
-            if let home { out[home] = (out[home] + files).sorted() } else { out.append(files.sorted()) }
+            if let h = home[kind] { out[h] = (out[h] + files).sorted() } else { out.append(files.sorted()) }
             moved.formUnion(files)
         }
         return (out.filter { $0.count >= 2 }, moved, leftOut)
+    }
+
+    /// What a name promises. "Tickets" is only true of tickets and "Source Code" only of code; a name from the writing model that
+    /// fewer than half of the files bear out is not used.
+    static func isTrue(_ label: String, ids: [Int64], kinds: [Int64: String]) -> Bool {
+        let l = label.lowercased()
+        let kind: String
+        if ["source code", "code", "code files", "scripts"].contains(l) { kind = "software" }
+        else if let k = kindNames.first(where: { $0.value.lowercased() == l })?.key { kind = k }
+        else { return true }
+        let certificate = kind == "certificate"
+        let bear = ids.filter { f in kinds[f].map { $0 == kind || (certificate && $0.contains("certificate")) } ?? false }.count
+        return bear * 2 >= ids.count
     }
 
     /// In a collection that will be called "Photos", whatever is not a photo contradicts the name: notes, documents, and
@@ -436,9 +463,7 @@ public final class ClusterEngine: @unchecked Sendable {
 
     /// A plain name from the kind of papers most of the group is ("ID Documents"), for when the model's
     /// name was only a person's name.
-    static let imageKinds: Set<String> = ["photo", "portrait photo"]
-    static func kindLabel(_ ids: [Int64], kinds: [Int64: String]) -> String {
-        let names = ["resume": "Resumes", "certificate": "Certificates", "marksheet": "Marksheets", "admit card": "Admit Cards",
+    static let kindNames: [String: String] = ["resume": "Resumes", "certificate": "Certificates", "marksheet": "Marksheets", "admit card": "Admit Cards",
                      "offer letter": "Offer Letters", "experience letter": "Experience Letters", "identity": "ID Documents",
                      "payslip": "Payslips", "receipt": "Receipts", "bank statement": "Bank Statements",
                      "transfer certificate": "School Certificates", "job description": "Job Descriptions",
@@ -446,6 +471,9 @@ public final class ClusterEngine: @unchecked Sendable {
                      "course certificate": "Course Certificates", "tax return": "Tax Returns", "form 16": "Form 16",
                      "utility bill": "Utility Bills", "rent agreement": "Rent Agreements", "insurance policy": "Insurance Papers",
                      "lab report": "Lab Reports", "ticket": "Tickets"]
+    static let imageKinds: Set<String> = ["photo", "portrait photo"]
+    static func kindLabel(_ ids: [Int64], kinds: [Int64: String]) -> String {
+        let names = kindNames
         let counts = Dictionary(grouping: ids.compactMap { kinds[$0] }, by: { $0 }).mapValues(\.count)
         guard let top = counts.max(by: { $0.value < $1.value }), top.value * 2 >= ids.count else { return "Related Files" }
         // "Photos" is only true of a collection that is nearly all photos.
@@ -512,7 +540,13 @@ public final class ClusterEngine: @unchecked Sendable {
         var label = ClusterEngine.capWords(PathSafety.sanitizeComponent(PathSafety.spaced(((j["label"] as? String) ?? "").replacingOccurrences(of: "-", with: " "))))
         // People's names ("Riya Kapoor's Files", "Ramesh Singh Rao's") say nothing about a group: take them off.
         label = tidy(label) ?? ClusterEngine.kindLabel(members.map(\.id), kinds: memberKinds(members))
-        if ClusterEngine.looksLikeFileName(label) { label = ClusterEngine.kindLabel(members.map(\.id), kinds: memberKinds(members)) }
+        let kinds = memberKinds(members)
+        if ClusterEngine.looksLikeFileName(label) { label = ClusterEngine.kindLabel(members.map(\.id), kinds: kinds) }
+        if !ClusterEngine.isTrue(label, ids: members.map(\.id), kinds: kinds) {
+            // The words these files share say it better than a name they do not bear out.
+            let words = (try? keywordName(members: members, sharedEntities: shared))?.0 ?? ""
+            label = words.isEmpty || !ClusterEngine.isTrue(words, ids: members.map(\.id), kinds: kinds) ? "Related Files" : words
+        }
         func sentence(_ v: Any?) -> String {
             let t = ((v as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             return t.isEmpty || ".!?".contains(t.last!) ? t : t + "."
@@ -535,8 +569,33 @@ public final class ClusterEngine: @unchecked Sendable {
         }
         guard described * 2 < max(kinds.count, 1),
               let n = ImageKind.collectionName(kinds: kinds, total: members.count, names: members.map(\.name), years: years) else { return nil }
+        // Screenshots have words on them: the one they share says what they are of ("Rapido Screenshots").
+        if n.label.hasPrefix("Screenshots"), let w = screenWord(members), let l = tidy("\(w) Screenshots"), l != "Screenshots" { return (l, n.description) }
         let label = tidy(n.label).flatMap { $0.isEmpty ? nil : $0 } ?? ImageKind.collectionName(kinds: kinds, total: members.count, names: [], years: years)!.label
         return (label, n.description)
+    }
+
+    /// A word on at least six in ten of these screens and on few other files: the app or the subject they show. Nil when nothing
+    /// stands out, as with a pile of unrelated screenshots.
+    func screenWord(_ members: [FileRecord]) -> String? {
+        guard members.count >= 2 else { return nil }
+        let noise: Set<String> = ["screenshot", "screen", "search", "settings", "window", "today", "yesterday", "https", "with", "this", "that", "from", "your", "have"]
+        var count: [String: Int] = [:]
+        for f in members {
+            let text = ((try? store.excerpt(fileID: f.id, maxChars: 1500)) ?? "").replacingOccurrences(of: "(?m)^Shows: .*$", with: "", options: .regularExpression)
+            var words = Set<String>()
+            for w in text.lowercased().split(whereSeparator: { !$0.isLetter }) where w.count >= 4 && !noise.contains(String(w)) { words.insert(String(w)) }
+            for w in words where !personWords.contains(w) { count[w, default: 0] += 1 }
+        }
+        let ids = Set(members.map(\.id)), others = Double(max(1, store.searchableFileCount() - ids.count))
+        var best: (word: String, score: Double)?
+        for (w, n) in count.sorted(by: { $0.key < $1.key }) where n >= 2 && n * 10 >= members.count * 6 {
+            let elsewhere = Double(store.fileIDs(textContaining: w).subtracting(ids).count) / others
+            guard elsewhere <= 0.05 else { continue }
+            let score = Double(n) / Double(members.count) - 4 * elsewhere
+            if score > (best?.score ?? 0) { best = (w, score) }
+        }
+        return best.map { $0.word.capitalized }
     }
 
     /// Names that need no writing model because the files say what they are: pictures (see pictureName),
@@ -551,6 +610,11 @@ public final class ClusterEngine: @unchecked Sendable {
            top.value * 10 >= members.count * 7 {
             let label = ClusterEngine.kindLabel(members.map(\.id), kinds: kinds)
             if label != "Related Files" { return (label, "\(members.count) \(label.lowercased()).") }
+        }
+        // Logs are what a program wrote down, not its source.
+        if members.filter({ $0.ext.lowercased() == "log" }).count * 10 >= members.count * 7 {
+            let word = ImageKind.sharedNameWord(members.map(\.name)).map { $0.capitalized + " " } ?? ""
+            return (tidy(word + "Logs") ?? "Logs", "\(members.count) log files.")
         }
         // Code: named after the project folder the files share, below the added folder.
         let code = members.filter { DocKind.codeExtensions.contains($0.ext.lowercased()) }
@@ -590,8 +654,13 @@ public final class ClusterEngine: @unchecked Sendable {
             if let k = ImageKind.classify(name: f.name, ext: f.ext, text: (try? store.excerpt(fileID: f.id, maxChars: 800)) ?? "",
                                           header: ImageKind.header(path: f.path)) { pics.append(k) }
         }
-        guard pics.count * 10 >= g.count * 7, let word = ImageKind.sharedNameWord(members.map(\.name)) else { return nil }
+        guard pics.count * 10 >= g.count * 7 else { return nil }
         let top = Dictionary(grouping: pics, by: { $0 }).max { $0.value.count < $1.value.count }!.key
+        guard let word = ImageKind.sharedNameWord(members.map(\.name)) else {
+            // Eleven little piles of screenshots with nothing to tell them apart are one pile.
+            guard top == .screenshot, pictureName(members) != nil else { return nil }
+            return "pic:screenshot:" + (screenWord(members)?.lowercased() ?? "")
+        }
         return "pic:\(top.rawValue):\(word)"
     }
 
@@ -650,6 +719,7 @@ public final class ClusterEngine: @unchecked Sendable {
             var label = ClusterEngine.capWords(PathSafety.sanitizeComponent(PathSafety.spaced(((item["label"] as? String) ?? "").replacingOccurrences(of: "-", with: " "))))
             label = tidy(label) ?? ClusterEngine.kindLabel(groups[n - 1].members.map(\.id), kinds: memberKinds(groups[n - 1].members))
             if ClusterEngine.looksLikeFileName(label) { continue }
+            if !ClusterEngine.isTrue(label, ids: groups[n - 1].members.map(\.id), kinds: memberKinds(groups[n - 1].members)) { continue }
             guard !label.isEmpty else { continue }
             var d = ((item["description"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             if let last = d.last, !".!?".contains(last) { d += "." }
@@ -677,8 +747,13 @@ public final class ClusterEngine: @unchecked Sendable {
         let thin = Set(files.values.filter { !photo.contains($0.ext.lowercased()) && (lengths[$0.id] ?? 0) < 40 }.map(\.id))
         // The kind of paper (résumé, certificate, marksheet…) from names and first pages: same kind pulls
         // together, different kinds pull apart. Grouping only; the stored relationships are unchanged.
-        var kinds: [Int64: String] = [:]
-        for f in files.values { if let k = DocKind.guess(name: f.name, text: (try? store.excerpt(fileID: f.id, maxChars: 1500)) ?? "") { kinds[f.id] = k } }
+        var kinds: [Int64: String] = [:], sure: [Int64: String] = [:]
+        for f in files.values {
+            let page = (try? store.excerpt(fileID: f.id, maxChars: 1500)) ?? ""
+            guard let k = DocKind.guess(name: f.name, text: page) else { continue }
+            kinds[f.id] = k
+            if DocKind.ownShelf.contains(k) { sure[f.id] = DocKind.sure(name: f.name, text: page) }
+        }
         // Files the user placed by hand are taken out before automatic grouping and put back exactly where the user
         // wants them afterwards. Papers of a kind placed by hand before go where the others were put (see Lessons).
         let pins = try store.placements(kinds: kinds).filter { files[$0.key] != nil }
@@ -692,8 +767,10 @@ public final class ClusterEngine: @unchecked Sendable {
         let edges = inDataset.isEmpty ? allEdges : allEdges.filter { !inDataset.contains($0.key.a) && !inDataset.contains($0.key.b) }
         let graded = ClusterEngine.refine(ClusterEngine.communities(nodes: files.keys.filter { !inDataset.contains($0) }, edges: edges)
             .map { $0.filter { pins[$0] == nil } }.filter { $0.count >= 2 }, edges: edges, splitAbove: split, thin: thin, kinds: kinds)
-        let apart = ClusterEngine.separateOwnPapers(graded.groups, kinds: kinds)
-        let groups = ClusterEngine.mergeSameKind(apart.groups, key: { evidenceKey($0, files: files, kinds: kinds) }, limit: split)
+        let apart = ClusterEngine.sortByKind(graded.groups, kinds: kinds, sure: sure)
+        var keys: [[Int64]: String] = [:]
+        for g in apart.groups { keys[g] = evidenceKey(g, files: files, kinds: kinds) }
+        let groups = ClusterEngine.mergeSameKind(apart.groups, key: { keys[$0] }, limit: split)
         var tier = graded.tier
         for f in apart.moved { tier[f] = .strong }
         for f in apart.leftOut { tier[f] = .veryWeak }
@@ -721,6 +798,8 @@ public final class ClusterEngine: @unchecked Sendable {
             if userNamed.contains(old.label.lowercased()) { return true }
             if ClusterEngine.looksLikeFileName(old.label) { return false }
             if evidenceName(shown(g).sorted().compactMap { files[$0] }) != nil { return false }
+            let bare = old.label.replacingOccurrences(of: " +[0-9]+$", with: "", options: .regularExpression)
+            if !ClusterEngine.isTrue(bare, ids: Array(shown(g)), kinds: kinds) { return false }
             // "Photos" or "Photos 2026" on files that are no longer mostly photos.
             return !ImageKind.isPlainName(old.label)
         }
@@ -833,6 +912,17 @@ public final class ClusterEngine: @unchecked Sendable {
                     return tidy(o)
                 }
                 if let pick = clean.first(where: { !used.contains($0.lowercased()) }) { unique = pick }
+            }
+            // The month most of them are from tells two piles apart; a number tells nobody anything.
+            if used.contains(unique.lowercased()), !label.contains(" ") {
+                let f = DateFormatter(); f.dateFormat = "MMM yyyy"; f.locale = Locale(identifier: "en_US_POSIX")
+                var months: [String: Int] = [:]
+                for member in members { months[f.string(from: Date(timeIntervalSince1970: member.mtime)), default: 0] += 1 }
+                let common: [String] = months.keys.sorted { a, b in
+                    let x = months[a] ?? 0, y = months[b] ?? 0
+                    return x == y ? a < b : x > y
+                }
+                for m in common where !used.contains("\(label) \(m)".lowercased()) { unique = "\(label) \(m)"; break }
             }
             while used.contains(unique.lowercased()) { unique = "\(label) \(n)"; n += 1 }
             used.insert(unique.lowercased())
