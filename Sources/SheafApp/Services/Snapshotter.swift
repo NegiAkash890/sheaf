@@ -135,7 +135,7 @@ enum Snapshotter {
                 }
             }
             // The pop-ups, each in a window of its own.
-            func popup<V: View>(_ name: String, _ view: V) async {
+            @MainActor func popup<V: View>(_ name: String, _ view: V) async {
                 let h = QuickPanel.content(view.environmentObject(state).tint(Theme.accent))
                 let w = NSWindow(contentRect: NSRect(origin: .zero, size: h.fittingSize), styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false)
                 QuickPanel.dress(w)
