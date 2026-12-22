@@ -7,7 +7,54 @@ public enum DocKind {
     /// The list itself is in PaperCatalogue. Here its words are turned into bytes once: a library has thousands of pages, and
     /// looking for bytes is many times faster than looking for characters.
     private struct Rule: Sendable { let kind: String; let names: [[UInt8]]; let cues: [[UInt8]] }
-    private static let rules: [Rule] = PaperCatalogue.papers.map { Rule(kind: $0.kind, names: $0.names.map { Array($0.utf8) }, cues: $0.cues.map { Array($0.utf8) }) }
+    private static let rules: [Rule] = PaperCatalogue.papers.dropFirst(PaperCatalogue.headingCount).dropLast(PaperCatalogue.aliasCount).map { Rule(kind: $0.kind, names: $0.names.map { Array($0.utf8) }, cues: $0.cues.map { Array($0.utf8) }) }
+
+    // Index phrases by first word so adding another country does not require
+    // scanning every pattern for every token. Prefer longer, more specific titles.
+    private static func tokens(_ text: String) -> [String] {
+        text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+            .split { !$0.isLetter && !$0.isNumber }.map(String.init)
+    }
+    private struct Phrase { let words: [String]; let kind: String }
+    private static let headings: [String: [Phrase]] = {
+        var index: [String: [Phrase]] = [:]
+        let rows = PaperCatalogue.papers.prefix(PaperCatalogue.headingCount) + PaperCatalogue.papers.suffix(PaperCatalogue.aliasCount)
+        for row in rows {
+            for phrase in row.names {
+                let words = tokens(phrase)
+                if let first = words.first { index[first, default: []].append(Phrase(words: words, kind: row.kind)) }
+            }
+        }
+        return index
+    }()
+
+    private static func titleKind(_ text: String) -> String? {
+        let words = tokens(text)
+        // T4 is also a terminal and a trimester. A tax year or explicit
+        // heading is required for the bare Canadian slip code.
+        if words.first == "t4", words.count == 2, let year = Int(words[1]), (1900...2100).contains(year) {
+            return "salary tax certificate"
+        }
+        var best: Phrase?
+        for i in words.indices {
+            guard let candidates = headings[words[i]] else { continue }
+            for phrase in candidates where words[i...].starts(with: phrase.words) {
+                if phrase.words.count > (best?.words.count ?? 0) { best = phrase }
+            }
+        }
+        return best?.kind
+    }
+
+    private static func heading(_ text: String) -> String? {
+        for line in text.prefix(280).split(whereSeparator: \.isNewline).prefix(3) {
+            let words = tokens(String(line))
+            let offset = words.first == "form" && words.count > 1 && headings[words[1]] != nil ? 1 : 0
+            guard words.indices.contains(offset), let list = headings[words[offset]] else { continue }
+            let matches = list.filter { words[offset...].starts(with: $0.words) }
+            if let hit = matches.max(by: { $0.words.count < $1.words.count }) { return hit.kind }
+        }
+        return nil
+    }
 
     /// Where `needle` first appears, in bytes.
     private static func position(_ needle: [UInt8], in hay: [UInt8]) -> Int? {
@@ -37,7 +84,7 @@ public enum DocKind {
     /// a file is named after its kind.
     public static func fromText(_ text: String) -> String? {
         let t = page(text)
-        return kind(ofPage: Array(t.utf8)) ?? (looksLikeTicket(t) ? "ticket" : nil)
+        return heading(text) ?? kind(ofPage: Array(t.utf8)) ?? (looksLikeTicket(t) ? "ticket" : nil)
     }
 
     /// One mention of an "e-ticket" or a PNR does not make a page a ticket (support tickets, booking policies, app screens). A
@@ -64,6 +111,7 @@ public enum DocKind {
     public static func sure(name: String, text: String) -> String? {
         guard let kind = guess(name: name, text: text) else { return nil }
         if guess(name: name, text: "") == kind { return kind }
+        if heading(text) == kind { return kind }
         let t = Array(page(text).utf8)
         let found = rules.filter { $0.kind == kind }.flatMap(\.cues).compactMap { position($0, in: t) }
         guard let first = found.min() else { return nil }
@@ -76,10 +124,12 @@ public enum DocKind {
         let n = " " + base.lowercased().replacingOccurrences(of: "[_\\-.]+", with: " ", options: .regularExpression) + " "
         // "transcript.json" is a program's output, not a marksheet.
         if codeExtensions.contains(ext) { return "software" }
+        let stem = (base as NSString).deletingPathExtension
+        if let kind = titleKind(stem) { return kind }
         let nameBytes = Array(n.utf8)
         if let r = rules.first(where: { r in r.names.contains { position($0, in: nameBytes) != nil } }) { return r.kind }
         let t = page(text)
-        if let k = kind(ofPage: Array(t.utf8)) { return k }
+        if let k = heading(text) ?? kind(ofPage: Array(t.utf8)) { return k }
         if looksLikeTicket(t) { return "ticket" }
         // A picture with little writing in it is a photo; one of a single person (labels from Apple's
         // classifier) is kept apart from trip and event photos.

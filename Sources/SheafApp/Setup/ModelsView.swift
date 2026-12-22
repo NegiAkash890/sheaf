@@ -87,7 +87,10 @@ struct ModelsView: View {
                 Text("More, smaller").tag("detailed")
             }.labelsHidden().fixedSize()
         }
-        SettingRow("Sort the collections again") { Button("Regroup") { state.regroup() }.disabled(state.busy || state.files.isEmpty) }
+        SettingRow("Sort the collections again") {
+            Button("Regroup") { state.regroup() }
+                .disabled(state.busy || !state.files.contains(where: { $0.status == .indexed }))
+        }
         SettingSwitch("Summarise every file (slower)", isOn: Binding(get: { state.summariseEverything }, set: { state.summariseEverything = $0 }))
         SettingSwitch("Look inside software projects", isOn: Binding(get: { state.lookInsideProjects }, set: { state.lookInsideProjects = $0 }))
         SettingRow("Database") { Text(ProcessInfo.processInfo.environment["SHEAF_DB"] ?? Store.defaultPath()).font(.note).foregroundStyle(.secondary).textSelection(.enabled).lineLimit(1).truncationMode(.middle) }
@@ -193,7 +196,7 @@ struct LearnedSettings: View {
             if !lessons.isEmpty {
                 SettingRow("Start again") {
                     Button("Forget Everything") {
-                        if Ask.run("Forget everything Sheaf has learned?", "Your files, collections and the files you placed by hand stay as they are.", confirm: "Forget", art: .sprig) {
+                        Ask.run("Forget everything Sheaf has learned?", "Your files, collections and the files you placed by hand stay as they are.", confirm: "Forget", art: .sprig) {
                             try? state.store.forgetEverythingLearned(); load()
                         }
                     }

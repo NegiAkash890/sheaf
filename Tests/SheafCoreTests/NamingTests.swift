@@ -189,14 +189,14 @@ private final class Calls: @unchecked Sendable { var n = 0; var seen: [Int] = []
 }
 
 @Test func aFileIsOnlyNamedAfterAKindItReallyIs() async {
-    // "Goa itinerary.docx" looks like a ticket by its name; the page is a trip plan, and the model says so.
+    // A day-by-day itinerary is a trip plan even if a ticket recipe was requested.
     let plan = "Day 1: land in Goa, Baga beach. Day 2: Old Goa churches. Budget 20,000. Dec 2026"
     let calls = Calls()
     let n = await NameTemplate.name(kind: "ticket", text: plan, confirmed: false) { sys, _, _ in
         calls.systems.append(sys); return ["is_match": false]
     }
     #expect(n == nil && calls.systems.first?.contains("is_match") == true)
-    #expect(DocKind.fromText(plan) == nil)
+    #expect(DocKind.fromText(plan) == "trip plan")
     #expect(DocKind.fromText("Boarding pass. Gate 12. Seat 14C") == "ticket")
     // When the page itself shows the kind, the model is not asked to confirm it.
     let calls2 = Calls()

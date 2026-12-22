@@ -953,18 +953,28 @@ final class AppState: ObservableObject {
         reload()
     }
 
-    func scan(then: (() -> Void)? = nil) {
+    func scan(reread: Bool = false, then: (() -> Void)? = nil) {
         guard !busy else { return }
         busy = true
         status = "Scanning"
         let store = self.store
         Task.detached {
             var t = ScanSummary()
-            for r in (try? store.roots()) ?? [] {
-                if let s = try? Scanner(store: store).scan(root: r) {
+            do {
+                for r in try store.roots() {
+                    let s = try Scanner(store: store).scan(root: r)
                     t.added += s.added; t.changed += s.changed; t.unchanged += s.unchanged; t.removed += s.removed
                     t.skippedFolders += s.skippedFolders
                 }
+                if reread { _ = try store.markAllPending() }
+            } catch {
+                await MainActor.run {
+                    self.busy = false
+                    self.reload()
+                    self.status = "Scan stopped"
+                    self.alert = "Couldn’t finish scanning. Check that the folder is connected and readable"
+                }
+                return
             }
             let total = t
             await MainActor.run {
@@ -1236,11 +1246,11 @@ final class AppState: ObservableObject {
     func rescanEverything() {
         guard !busy, !roots.isEmpty else { return }
         let n = (try? store.counts().total) ?? 0
-        guard Ask.run("Read all \(n) files again?", "Sheaf reads every file again with the current AI and makes the collections again, keeping their names where it can. Your files are not changed. A large library takes a while.",
-                      confirm: "Read Again", art: .wheat) else { return }
-        _ = try? store.markAllPending()
-        reload()
-        understand()
+        Ask.run("Read all \(n) files again?", "Sheaf reads every file again with the current AI and makes the collections again, keeping their names where it can. Your files are not changed. A large library takes a while.",
+                      confirm: "Read Again", art: .wheat) { [weak self] in
+            guard let self, !busy, !roots.isEmpty else { return }
+            scan(reread: true) { [weak self] in self?.runIndex() }
+        }
     }
 
     /// Scan, then understand every new or changed file, then refresh relationships and groups.
@@ -1647,9 +1657,19 @@ final class AppState: ObservableObject {
     func askToTrash(_ ids: [Int64]) {
         let list = ids.compactMap { allFiles[$0] }.filter { !$0.missing }
         guard !list.isEmpty, !busy else { return }
-        guard Ask.run(list.count == 1 ? "Move “\(list[0].name)” to the Trash?" : "Move \(list.count) files to the Trash?",
+        Ask.run(list.count == 1 ? "Move “\(list[0].name)” to the Trash?" : "Move \(list.count) files to the Trash?",
                       "You can put \(list.count == 1 ? "it" : "them") back with Put Back, from History, or from the Trash in Finder. Sheaf never deletes files outright.",
-                      confirm: "Move to Trash", art: .files(list.prefix(2).map(\.path))) else { return }
+                      confirm: "Move to Trash", art: .files(list.prefix(2).map(\.path))) { [weak self] in
+            guard let self, !busy else { return }
+            guard list.allSatisfy({ self.allFiles[$0.id]?.path == $0.path && self.allFiles[$0.id]?.missing == false }) else {
+                alert = "The files changed. Please review them again"
+                return
+            }
+            trashConfirmed(list)
+        }
+    }
+
+    private func trashConfirmed(_ list: [FileRecord]) {
         do {
             let r = try FileOperator(store: store).trash(fileIDs: list.map(\.id))
             if let s = selectedFileID, list.contains(where: { $0.id == s }) { selectedFileID = nil }

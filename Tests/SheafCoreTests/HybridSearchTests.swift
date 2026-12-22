@@ -65,7 +65,7 @@ func makePDF(_ pages: [String], _ url: URL) {
     #expect(try await engine.search("scan_0042").first?.file.name == "scan_0042.txt")
 
     // Saved text is reused, and a removed file's text leaves search with it.
-    let f = try store.files().first { $0.name == "lease.txt" }!
+    let f = try #require(store.files().first { $0.name == "lease.txt" })
     #expect(store.readText(fileID: f.id, mtime: f.mtime)?.text.contains("Pets") == true)
     try store.db.run("DELETE FROM files WHERE id=?", [.int(f.id)])
     #expect(store.fileIDs(textContaining: "pets").isEmpty)

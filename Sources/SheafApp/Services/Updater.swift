@@ -32,7 +32,7 @@ final class Updater {
         guard controller != nil, !UserDefaults.standard.bool(forKey: "updateAsked") else { return }
         UserDefaults.standard.set(true, forKey: "updateAsked")
         Ask.later { [weak self] in
-            if Ask.run("Check for updates automatically?", "Sheaf looks for a new version now and then. You can change this in Settings.",
+            Ask.run("Check for updates automatically?", "Sheaf looks for a new version now and then. You can change this in Settings.",
                        confirm: "Check Automatically", cancel: "Not Now", art: .wheat) { self?.automaticallyChecks = true }
         }
     }

@@ -154,3 +154,16 @@ func makeStore() -> Store { try! Store(path: tempDir().appendingPathComponent("t
     #expect(OllamaClient.embedPrompt("x", model: "qwen3-embedding:0.6b", kind: .document) == "x")
     #expect(OllamaClient.embedPrompt("x", model: "something-else", kind: .query) == "x")
 }
+
+@Test func disconnectedRootKeepsIndexedFiles() throws {
+    let dir = tempDir()
+    let folder = dir.appendingPathComponent("Mounted")
+    write("test", folder.appendingPathComponent("note.txt"))
+    let s = makeStore()
+    let root = try s.root(try s.addRoot(path: folder.path))!
+    let scanner = Scanner(store: s)
+    _ = try scanner.scan(root: root)
+    try FileManager.default.moveItem(at: folder, to: dir.appendingPathComponent("Disconnected"))
+    #expect(throws: (any Error).self) { try scanner.scan(root: root) }
+    #expect(try s.files().count == 1)
+}

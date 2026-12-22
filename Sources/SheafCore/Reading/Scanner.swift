@@ -52,17 +52,26 @@ public struct Scanner {
         let url = URL(fileURLWithPath: root.path, isDirectory: true)
         let keys: [URLResourceKey] = [.isRegularFileKey, .isDirectoryKey, .isSymbolicLinkKey, .fileSizeKey,
                                       .contentModificationDateKey, .creationDateKey, .contentTypeKey]
+        let requiredKeys = Set(keys).subtracting([.contentTypeKey])
         let options: FileManager.DirectoryEnumerationOptions = topLevelOnly
             ? [.skipsHiddenFiles, .skipsPackageDescendants, .skipsSubdirectoryDescendants]
             : [.skipsHiddenFiles, .skipsPackageDescendants]
-        guard let en = FileManager.default.enumerator(at: url, includingPropertiesForKeys: keys, options: options) else {
+        // An offline root can yield a non-nil, empty enumerator. Only a successful
+        // walk can tell us that previously indexed files have disappeared.
+        var walkError: Error?
+        guard FileManager.default.isReadableFile(atPath: root.path),
+              let en = FileManager.default.enumerator(at: url, includingPropertiesForKeys: keys, options: options,
+                errorHandler: { _, error in walkError = error; return false }) else {
             throw NSError(domain: "Sheaf", code: 1, userInfo: [NSLocalizedDescriptionKey: "Cannot read \(root.path)"])
         }
         // Folders inside this one that were added on their own are scanned as themselves.
         let inner = Set(try store.roots().filter { $0.id != root.id && $0.path.hasPrefix(root.path + "/") }.map { $0.path })
         try store.db.transaction {
             for case let f as URL in en {
-                guard let v = try? f.resourceValues(forKeys: Set(keys)), v.isSymbolicLink != true else { continue }
+                // Launch Services can fail to supply a type even for a readable file.
+                // Keep the file in the index when only that optional metadata is unavailable.
+                guard let v = (try? f.resourceValues(forKeys: Set(keys))) ?? (try? f.resourceValues(forKeys: requiredKeys)),
+                      v.isSymbolicLink != true else { continue }
                 if v.isDirectory == true {
                     if inner.contains(f.standardizedFileURL.path) { en.skipDescendants(); continue }
                     if ScanPolicy.dependencyFolders.contains(f.lastPathComponent)
@@ -89,6 +98,7 @@ public struct Scanner {
                 case .unchanged: summary.unchanged += 1
                 }
             }
+            if let walkError { throw walkError }
         }
         summary.removed = try store.markMissing(rootID: root.id, seen: seen)
         summary.skippedFolders = skipped.count

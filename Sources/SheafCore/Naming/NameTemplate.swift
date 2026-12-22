@@ -37,7 +37,30 @@ public enum NameTemplate {
         }
     }
 
-    static let recipes: [String: Recipe] = [
+    // Only use issuer-based patterns where the organisation and date are
+    // meaningful. The same grounding and learned-style checks apply to each.
+    private static let dated: [String: Recipe] = {
+        let kinds = [
+            "onboarding paper", "employment contract", "appraisal letter", "employment verification",
+            "employment record", "internship certificate", "internship offer", "promotion notice",
+            "transfer letter", "bonus letter", "equity grant", "probation letter", "redundancy notice",
+            "admission letter", "degree certificate", "tuition statement", "enrolment record",
+            "tax assessment", "loan closure", "pension statement", "retirement account", "provident fund",
+            "mortgage", "card statement", "brokerage statement", "rent receipt", "medical bill",
+            "health insurance", "home insurance", "travel insurance", "vehicle insurance",
+            "professional licence", "warranty", "hotel booking", "purchase order", "payment receipt"
+        ]
+        let monthly: Set<String> = ["rent receipt", "card statement", "brokerage statement", "medical bill", "payment receipt", "hotel booking"]
+        var output: [String: Recipe] = [:]
+        for kind in kinds {
+            let label = kind == "onboarding paper" ? "Onboarding" : kind.capitalized
+            output[kind] = Recipe(parts: [.slot(.issuer), .word(label), .date],
+                                  required: monthly.contains(kind) ? [.issuer, .year, .month] : [.issuer, .year])
+        }
+        return output
+    }()
+
+    static let recipes: [String: Recipe] = dated.merging([
         "tax return":       Recipe(parts: [.word("ITR AY"), .slot(.ay), .flags, .slot(.holder)], required: [.ay]),
         "form 16":          Recipe(parts: [.word("Form 16 FY"), .slot(.fy), .slot(.issuer), .slot(.holder)], required: [.fy, .issuer]),
         "payslip":          Recipe(parts: [.slot(.issuer), .word("Payslip"), .date, .slot(.holder)], required: [.year, .month]),
@@ -54,7 +77,7 @@ public enum NameTemplate {
         "loan paper":       Recipe(parts: [.slot(.issuer), .word("Loan Papers"), .slot(.year)], required: [.issuer, .year]),
         "marksheet":        Recipe(parts: [.slot(.subject), .word("Marksheet"), .slot(.year), .slot(.holder)], required: [.subject, .year]),
         "course certificate": Recipe(parts: [.slot(.subject), .word("Certificate"), .slot(.year), .slot(.holder)], required: [.subject]),
-    ]
+    ]) { _, original in original }
 
     public static func hasRecipe(_ kind: String) -> Bool { recipes[kind] != nil }
 
@@ -459,6 +482,32 @@ public enum NameTemplate {
         // A paper in a known series needs no model: its kind is on the page, it is the owner's own (their name is
         // on it, so no other holder to find), its issuer is one the library already knows, and it says plainly
         // which month it is for. Anything less and the model is asked as usual.
+        if confirmed, dated[kind] != nil {
+            let fields = PaperFields(page)
+            let stage = PaperCatalogue.stage(of: kind)
+            let source: String?
+            switch stage {
+            case .work: source = fields.employer
+            case .education: source = fields.school
+            case .retirement, .money: source = fields.provider
+            case .health: source = fields.facility
+            default: source = nil
+            }
+            // Use ISO issue dates only. Local day/month ordering is ambiguous
+            // and the computer's locale need not match the issuer's country.
+            if let issuer = fields.issuer ?? source, let date = fields.issued,
+               date.range(of: #"^\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil {
+                let parts = date.split(separator: "-").compactMap { Int($0) }
+                if parts.count == 3, DateComponents(calendar: Calendar(identifier: .gregorian), year: parts[0], month: parts[1], day: parts[2]).isValidDate {
+                    let fields = checkedValues(["issuer": issuer, "year": parts[0], "month": parts[1]],
+                                               kind: kind, text: page, owners: owners, trusted: trusted)
+                    if fields[.issuer] != nil && fields[.year] != nil && fields[.month] != nil {
+                        values = fields
+                        return done(0)
+                    }
+                }
+            }
+        }
         let fast: Set<Slot> = [.issuer, .year, .month, .holder]
         if confirmed, Set(r.modelSlots).isSubset(of: fast),
            ownerPeople.contains(where: { words($0).count >= 2 && grounded($0, in: page) }) {

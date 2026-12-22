@@ -4,24 +4,12 @@ import Testing
 
 /// End-to-end tests with REAL local inference. They run only when an Ollama server
 /// with the default models is reachable, and are skipped otherwise (for example on CI).
-enum Local {
-    static let ready: Bool = {
-        let sem = DispatchSemaphore(value: 0)
-        var ok = false
-        Task.detached {
-            let c = OllamaClient()
-            if let models = try? await c.installedModels() {
-                ok = OllamaClient.has(c.embedModel, in: models)
-                    && OllamaClient.preferredChatModels.contains { OllamaClient.has($0, in: models) }
-            }
-            sem.signal()
-        }
-        sem.wait()
-        return ok
-    }()
-}
-
-@Suite(.enabled(if: Local.ready, "needs a local Ollama server with nomic-embed-text and a small chat model"), .serialized)
+@Suite(.enabled("needs a local Ollama server with an embedding model and a small chat model", {
+    let client = OllamaClient()
+    guard let models = try? await client.installedModels() else { return false }
+    return OllamaClient.has(client.embedModel, in: models)
+        && OllamaClient.preferredChatModels.contains { OllamaClient.has($0, in: models) }
+}), .serialized)
 struct RealModelTests {
     @Test func embeddingsCaptureMeaning() async throws {
         let ai = OllamaClient()

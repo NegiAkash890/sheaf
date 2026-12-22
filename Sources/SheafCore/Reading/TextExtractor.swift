@@ -31,7 +31,9 @@ public enum TextExtractor {
         var pages: [String]?
         var method = "metadata"
         if size <= maxBytes {
-            if type.conforms(to: .pdf) {
+            // Without Launch Services a PDF can have only a dynamic type. PDFKit
+            // still validates the document before reading its pages.
+            if type.conforms(to: .pdf) || ((type.isDynamic || type == .data) && url.pathExtension.lowercased() == "pdf") {
                 pages = pdf(url); text = pages?.joined(separator: "\n"); method = "pdf"
             } else if type.conforms(to: .rtf) || type.conforms(to: .rtfd)
                         || type.identifier == "org.openxmlformats.wordprocessingml.document"

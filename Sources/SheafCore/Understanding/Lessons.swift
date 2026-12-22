@@ -57,12 +57,26 @@ extension Store {
     private var forgottenFiling: Set<String> { Set((setting("forgottenFiling") ?? "").split(separator: "\n").map(String.init)) }
 
     /// The files you placed, and, by what they teach, the ones like them that you have not touched.
-    func placements(kinds: [Int64: String]) throws -> [Int64: String] {
+    func placements(kinds: [Int64: String], contexts: [Int64: FilingContext] = [:]) throws -> [Int64: String] {
         var placed = try pins()
         let rules = Learning.filing(pins: placed, kinds: kinds, forgotten: forgottenFiling)
         guard !rules.isEmpty else { return placed }
         let no = dismissedSuggestions()
-        for (f, k) in kinds where placed[f] == nil { if let label = rules[k], !no.contains("\(f)|\(label)") { placed[f] = label } }
+        // Learning from two files for one employer or degree must not silently
+        // assign a different employer or degree to the same collection. A user
+        // who explicitly combines different contexts teaches a broader rule.
+        var examples: [String: Set<[String]>] = [:]
+        for (id, label) in placed {
+            guard let kind = kinds[id], rules[kind] == label, let context = contexts[id] else { continue }
+            examples[kind, default: []].insert(context.key)
+        }
+        for (f, k) in kinds where placed[f] == nil {
+            guard let label = rules[k], !no.contains("\(f)|\(label)") else { continue }
+            if let evidence = examples[k], evidence.count == 1 {
+                guard let key = contexts[f]?.key, evidence.contains(key) else { continue }
+            }
+            placed[f] = label
+        }
         return placed
     }
 

@@ -1,8 +1,7 @@
 import Foundation
 
 /// Finds groups of related files from the relationship graph and asks the local
-/// model to name each group. No categories exist ahead of time: groups, names and
-/// descriptions all come from the files themselves.
+/// model to name groups when the catalogue and shared fields cannot name them.
 public final class ClusterEngine: @unchecked Sendable {
     let store: Store
     let ai: OllamaClient
@@ -260,14 +259,24 @@ public final class ClusterEngine: @unchecked Sendable {
 
     /// One job, one collection: at least three papers of at least two kinds from the same company ("Orbit Learning Job"). Payslips alone
     /// stay "Payslips".
-    static func byEmployer(_ groups: [[Int64]], kinds: [Int64: String], employer: [Int64: String]) -> (groups: [[Int64]], moved: Set<Int64>) {
+    static func jobGroups(_ ids: [Int64], kinds: [Int64: String], employer: [Int64: String]) -> [[Int64]] {
         var jobs: [String: [Int64]] = [:]
-        for g in groups { for f in g { if let e = employer[f], let k = kinds[f], jobPapers.contains(k) { jobs[e.lowercased(), default: []].append(f) } } }
-        let real = jobs.filter { j in j.value.count >= 3 && Set(j.value.compactMap { kinds[$0] }).count >= 2 }
-        let moved = Set(real.values.flatMap { $0 })
-        guard !moved.isEmpty else { return (groups, []) }
+        for id in ids {
+            guard let company = employer[id], let kind = kinds[id], jobPapers.contains(kind) else { continue }
+            jobs[company.lowercased(), default: []].append(id)
+        }
+        return jobs.keys.sorted().compactMap { company in
+            guard let files = jobs[company], files.count >= 3,
+                  Set(files.compactMap { kinds[$0] }).count >= 2 else { return nil }
+            return files.sorted()
+        }
+    }
+
+    static func byEmployer(_ groups: [[Int64]], kinds: [Int64: String], employer: [Int64: String]) -> (groups: [[Int64]], moved: Set<Int64>) {
+        let jobs = jobGroups(groups.flatMap { $0 }, kinds: kinds, employer: employer)
+        let moved = Set(jobs.joined())
         let rest = groups.map { $0.filter { !moved.contains($0) } }.filter { $0.count >= 2 }
-        return (rest + real.sorted { $0.key < $1.key }.map { $0.value.sorted() }, moved)
+        return (rest + jobs, moved)
     }
 
     /// Marksheets from school and from college are two collections once each has two. Those that do not say stay with the larger.
@@ -791,7 +800,13 @@ public final class ClusterEngine: @unchecked Sendable {
     @discardableResult
     public func recluster(progress: @escaping (Int, Int) -> Void = { _, _ in },
                           isCancelled: @escaping () -> Bool = { false }) async throws -> [Cluster] {
-        let files = Dictionary(uniqueKeysWithValues: try store.files().filter { $0.status == .indexed }.map { ($0.id, $0) })
+        let available = try store.files()
+        let files = Dictionary(uniqueKeysWithValues: available.filter { $0.status == .indexed }.map { ($0.id, $0) })
+        // A model change can queue the entire library for reading. An empty
+        // index during that interval must not overwrite the previous groups.
+        if files.isEmpty && available.contains(where: { $0.status == .pending }) {
+            return try store.clusters()
+        }
         let rels = try store.allRelationships().filter { files[$0.a] != nil && files[$0.b] != nil }
         let rawEdges = RelationshipEngine.combinedEdges(rels)
         // Files with almost no text ("untitled.txt", an empty note) look like everything; they never
@@ -802,15 +817,21 @@ public final class ClusterEngine: @unchecked Sendable {
         // The kind of paper (résumé, certificate, marksheet…) from names and first pages: same kind pulls
         // together, different kinds pull apart. Grouping only; the stored relationships are unchanged.
         var kinds: [Int64: String] = [:], sure: [Int64: String] = [:]
+        var contexts: [Int64: FilingContext] = [:]
+        var level: [Int64: StudyLevel] = [:]
         for f in files.values {
             let page = (try? store.excerpt(fileID: f.id, maxChars: 1500)) ?? ""
             guard let k = DocKind.guess(name: f.name, text: page).map(DocKind.shelf) else { continue }
             kinds[f.id] = k
+            if ClusterEngine.levelled.contains(k) { level[f.id] = StudyLevel.of(name: f.name, text: page) }
+            if !page.isEmpty, !DocKind.topical.contains(k), k != "software" {
+                contexts[f.id] = FilingContext(kind: k, name: f.name, page: page)
+            }
             if DocKind.ownShelf.contains(k) { sure[f.id] = DocKind.sure(name: f.name, text: page).map(DocKind.shelf) }
         }
         // Files the user placed by hand are taken out before automatic grouping and put back exactly where the user
         // wants them afterwards. Papers of a kind placed by hand before go where the others were put (see Lessons).
-        let pins = try store.placements(kinds: kinds).filter { files[$0.key] != nil }
+        let pins = try store.placements(kinds: kinds, contexts: contexts).filter { files[$0.key] != nil }
         let allEdges = ClusterEngine.withFolderContext(DocKind.adjust(rawEdges, kinds: kinds), files: Array(files.values),
                                                     roots: Set(((try? store.roots()) ?? []).map(\.path)))
         // How finely to split: "broad" (default) keeps larger collections, "detailed" splits anything over 16.
@@ -818,27 +839,24 @@ public final class ClusterEngine: @unchecked Sendable {
         let rootPaths = Set(((try? store.roots()) ?? []).map(\.path))
         let datasets = ClusterEngine.datasets(files: files.values.map { ($0.id, $0.path) }, roots: rootPaths)
         let inDataset = Set(datasets.values.flatMap { $0 })
-        let edges = inDataset.isEmpty ? allEdges : allEdges.filter { !inDataset.contains($0.key.a) && !inDataset.contains($0.key.b) }
-        let graded = ClusterEngine.refine(ClusterEngine.communities(nodes: files.keys.filter { !inDataset.contains($0) }, edges: edges)
-            .map { $0.filter { pins[$0] == nil } }.filter { $0.count >= 2 }, edges: edges, splitAbove: split, thin: thin, kinds: kinds)
-        var employer: [Int64: String] = [:], level: [Int64: StudyLevel] = [:]
-        for (id, k) in kinds {
-            guard let f = files[id] else { continue }
-            if ClusterEngine.jobPapers.contains(k) { employer[id] = Employer.name(in: (try? store.excerpt(fileID: id, maxChars: 1500)) ?? "") }
-            else if ClusterEngine.levelled.contains(k) { level[id] = StudyLevel.of(name: f.name, text: (try? store.excerpt(fileID: id, maxChars: 800)) ?? "") }
-        }
-        // First by the job, then by the kind of paper, then school from college.
-        let jobs = ClusterEngine.byEmployer(graded.groups, kinds: kinds, employer: employer)
-        var apart = ClusterEngine.sortByKind(jobs.groups, kinds: kinds, sure: sure)
-        apart.moved.formUnion(jobs.moved)
+        // Strong contextual evidence can connect even isolated files. Resolve it
+        // before graph refinement so a later same-kind merge cannot undo it.
+        let excluded = inDataset.union(pins.keys)
+        let anchored = FilingContext.groups(contexts, kinds: kinds, excluding: excluded)
+        let reserved = excluded.union(anchored.joined())
+        let edges = reserved.isEmpty ? allEdges : allEdges.filter { !reserved.contains($0.key.a) && !reserved.contains($0.key.b) }
+        let nodes = files.keys.filter { !reserved.contains($0) }
+        let communities = ClusterEngine.communities(nodes: nodes, edges: edges).filter { $0.count >= 2 }
+        let graded = ClusterEngine.refine(communities, edges: edges, splitAbove: split, thin: thin, kinds: kinds)
+        let apart = ClusterEngine.sortByKind(graded.groups, kinds: kinds, sure: sure)
         var keys: [[Int64]: String] = [:]
         for g in apart.groups { keys[g] = evidenceKey(g, files: files, kinds: kinds) }
         let merged = ClusterEngine.mergeSameKind(apart.groups, key: { keys[$0] }, limit: split)
-        let groups = ClusterEngine.byLevel(merged, kinds: kinds, level: level)
+        let groups = anchored + ClusterEngine.byLevel(merged, kinds: kinds, level: level)
         var tier = graded.tier
         for f in apart.moved { tier[f] = .strong }
         for f in apart.leftOut { tier[f] = .veryWeak }
-        for g in groups where pictureName(g.compactMap { files[$0] }) != nil {
+        for g in groups.dropFirst(anchored.count) where pictureName(g.compactMap { files[$0] }) != nil {
             let odd = ClusterEngine.oddOnesOut(amongPictures: g, isPicture: { id in
                 files[id].map { TextExtractor.isImage(path: $0.path, uti: $0.uti) } ?? false
             }, kinds: kinds)
@@ -847,7 +865,7 @@ public final class ClusterEngine: @unchecked Sendable {
         // Very weak members are not shown; name matching uses only the ones that are.
         func shown(_ g: [Int64]) -> Set<Int64> { Set(g.filter { tier[$0] != .veryWeak }) }
         // Names written under older naming rules are dropped once, except the ones the user typed.
-        let namingVersion = "4"
+        let namingVersion = "5"
         // Names of groups the user moved files into count as theirs too.
         let userTyped = Set((store.setting("userLabels") ?? "").split(separator: "\n").map(String.init))
             .union(pins.values.filter { !$0.isEmpty }.map { $0.lowercased() })
@@ -867,7 +885,7 @@ public final class ClusterEngine: @unchecked Sendable {
             // "Photos" or "Photos 2026" on files that are no longer mostly photos.
             return !ImageKind.isPlainName(old.label)
         }
-        for g in groups {
+        for (index, g) in groups.enumerated() {
             let set = shown(g)
             var label = "", desc = "", why = ""
             if let old = previous.max(by: { jaccard(Set($0.memberIDs), set) < jaccard(Set($1.memberIDs), set) }),
@@ -875,6 +893,14 @@ public final class ClusterEngine: @unchecked Sendable {
                 // Kept, but without people's names; if only a name was left, it is named afresh.
                 let cleaned = tidy(old.label) ?? ""
                 (label, desc, why) = (cleaned, cleaned.isEmpty ? "" : old.description, old.rationale)
+                used.insert(label.lowercased())
+            }
+            if index < anchored.count, label.isEmpty, let context = contexts[g[0]],
+               let title = tidy(PathSafety.sanitizeComponent(context.title)), !title.isEmpty,
+               !used.contains(title.lowercased()), !userTyped.contains(title.lowercased()) {
+                label = title
+                desc = context.reason
+                why = context.reason
                 used.insert(label.lowercased())
             }
             let scored = g.map { id in (id, g.reduce(0.0) { $0 + (edges[Pair(id, $1)] ?? 0) }) }

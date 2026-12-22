@@ -15,6 +15,7 @@ struct GroupsView: View {
     @State private var dropTarget: Int64?
     /// The book that is open (-1 is "Not in a collection"). Nil shows the whole bookcase.
     @State private var opened: Int64?
+    @State private var lifeAreas = false
     @State private var groupFilter = ""
     @State private var cache = GroupsCache()
     @AppStorage("visitedGroups") private var visitedGroups = false
@@ -131,6 +132,8 @@ struct GroupsView: View {
         VStack(spacing: 0) {
             InkHeader("Collections", detail: summary) {
                 HStack(spacing: 20) {
+                    Button("Life areas") { lifeAreas = true }.buttonStyle(.plain).foregroundStyle(Theme.cream)
+                        .help("Browse by study, work, home and more")
                     SheafField(prompt: "Filter collections or files", text: $groupFilter, onInk: true).frame(width: 214)
                     Menu {
                         Picker("Sort", selection: $groupSort) { ForEach(GroupSort.allCases, id: \.rawValue) { Text($0.rawValue).tag($0.rawValue) } }
@@ -167,6 +170,7 @@ struct GroupsView: View {
         .onChange(of: state.focusGroup) { _, _ in focus() }
         .onChange(of: state.clustersRevision) { _, _ in settle() }
         .navigationTitle("Collections")
+        .sheet(isPresented: $lifeAreas) { LifeBrowser().environmentObject(state) }
         .onAppear { if !state.isSample && !state.clusters.isEmpty { visitedGroups = true } }   // the sample window does not tick your own steps
         .sheet(item: $moving) { m in moveList(m) }
         .sheet(item: $merging) { m in

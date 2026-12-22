@@ -21,12 +21,17 @@ public enum ImageKind: String, CaseIterable {
     /// What at least half of these photos show, by the labels Apple's on-device classifier gave them. Only things it is good at and
     /// a person would name an album after; its odder guesses ("easter egg") never reach a name.
     static func scene(_ texts: [String]) -> String? {
+        guard texts.count >= 3 else { return nil }
+        return sharedScene(texts)
+    }
+
+    static func sharedScene(_ texts: [String]) -> String? {
         let albums: [(name: String, labels: Set<String>)] = [
             ("Wedding", ["wedding", "bride", "groom", "wedding dress"]), ("Birthday", ["birthday", "birthday cake"]), ("Graduation", ["graduation"]),
             ("Concert", ["concert"]), ("Beach", ["beach"]), ("Mountain", ["mountain"]), ("Snow", ["snow"]), ("Food", ["food"]),
             ("Dog", ["dog"]), ("Cat", ["cat"]), ("Bird", ["bird"]), ("Flower", ["flower"]),
         ]
-        guard texts.count >= 3 else { return nil }
+        guard !texts.isEmpty else { return nil }
         var seen: [Set<String>] = []
         for t in texts {
             guard let line = t.components(separatedBy: "\n").first(where: { $0.hasPrefix("Shows: ") }) else { continue }

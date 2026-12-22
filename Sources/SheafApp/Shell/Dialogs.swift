@@ -149,28 +149,33 @@ struct CollectionNameDialog: View {
 enum Ask {
     private final class Card: NSPanel {
         override var canBecomeKey: Bool { true }
-        override func cancelOperation(_ sender: Any?) { NSApp.stopModal(withCode: .cancel) }
+        private var answered = false
+
+        func finish(_ answer: NSApplication.ModalResponse) {
+            guard !answered, let parent = sheetParent else { return }
+            answered = true
+            parent.endSheet(self, returnCode: answer)
+        }
+
+        override func cancelOperation(_ sender: Any?) { finish(.cancel) }
     }
 
-    /// Waits for the answer. True for the main button.
-    @discardableResult
-    static func run(_ title: String, _ message: String, confirm: String, cancel: String? = "Cancel", art: DialogArt) -> Bool {
-        let over = NSApp.keyWindow ?? NSApp.mainWindow
+    /// Return to SwiftUI before waiting for a response. A nested modal loop can
+    /// prevent the button actions from running when called during a view update.
+    static func run(_ title: String, _ message: String, confirm: String, cancel: String? = "Cancel",
+                    art: DialogArt, onConfirm: @escaping @MainActor () -> Void = {}) {
+        // A Settings action may arrive before the app becomes key.
+        guard let parent = NSApp.mainWindow ?? NSApp.keyWindow
+            ?? NSApp.windows.first(where: { $0.isVisible && $0.canBecomeMain }) else { return }
         let w = Card(contentRect: NSRect(x: 0, y: 0, width: 520, height: 232), styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false)
         QuickPanel.dress(w)
         w.isReleasedWhenClosed = false
-        w.isMovableByWindowBackground = true
-        w.title = title                      // hidden, but read out by VoiceOver
+        w.title = title
         w.contentView = QuickPanel.content(SheafDialog(title, message: message, confirm: confirm, cancel: cancel,
-            onConfirm: { NSApp.stopModal(withCode: .OK) }, onCancel: { NSApp.stopModal(withCode: .cancel) }) { art.picture } extra: { EmptyView() })
-        if let size = w.contentView?.fittingSize { w.setContentSize(size) }
-        if let f = over?.frame {
-            w.setFrameOrigin(NSPoint(x: f.midX - w.frame.width / 2, y: f.midY - w.frame.height / 2 + f.height * 0.08))
-        } else { w.center() }
-        let answer = NSApp.runModal(for: w)
-        w.orderOut(nil)
-        over?.makeKey()
-        return answer == .OK
+            onConfirm: { [weak w] in w?.finish(.OK) }, onCancel: { [weak w] in w?.finish(.cancel) }) { art.picture } extra: { EmptyView() })
+        parent.beginSheet(w) { answer in
+            if answer == .OK { onConfirm() }
+        }
     }
 
     /// Puts a question off until whatever is on screen now has finished, such as a sheet closing.

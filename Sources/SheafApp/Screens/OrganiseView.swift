@@ -183,7 +183,7 @@ struct OrganiseView: View {
             guard let offer else { return }
             state.styleOffer = nil
             Ask.later {
-                if Ask.run("Name the other \(offer.others) \(offer.kindPlural) this way?", offer.sample.map { "For example: \($0)" } ?? "",
+                Ask.run("Name the other \(offer.others) \(offer.kindPlural) this way?", offer.sample.map { "For example: \($0)" } ?? "",
                            confirm: "Name Them All", cancel: "Just This One", art: .files([offer.sample ?? "file"])) { state.adoptStyle(offer) }
             }
         }
@@ -193,10 +193,17 @@ struct OrganiseView: View {
     func confirmMove() {
         let moving = proposed.filter { $0.approved }, places = Set(moving.map { ($0.dst as NSString).deletingLastPathComponent })
         let root = state.organiseRoot?.name ?? ""
-        if Ask.run("Move \(moving.count) \(moving.count == 1 ? "file" : "files") into \(places.count) \(places.count == 1 ? "folder" : "folders")?",
+        let reviewed = state.planOps, plan = state.planID
+        Ask.run("Move \(moving.count) \(moving.count == 1 ? "file" : "files") into \(places.count) \(places.count == 1 ? "folder" : "folders")?",
                    (fromElsewhere ? "Some files come from other folders you added to Sheaf and will move into “\(root)”. " : "Files stay inside “\(root)”. ")
                    + "Nothing is deleted or overwritten, and you can undo the whole change from History.",
-                   confirm: "Move Files", art: .folder(places.count == 1 ? (places.first ?? "") : (state.organiseRoot?.path ?? ""))) { state.applyPlan() }
+                   confirm: "Move Files", art: .folder(places.count == 1 ? (places.first ?? "") : (state.organiseRoot?.path ?? ""))) {
+            guard plan == state.planID, reviewed == state.planOps else {
+                state.alert = "The plan changed. Please review it again"
+                return
+            }
+            state.applyPlan()
+        }
     }
 
     /// A folder's divider: its name lettered on a cloth tab, standing on a line of the same cloth.

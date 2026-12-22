@@ -142,3 +142,17 @@ private func sorted(_ groups: [[Int64]], _ kinds: [Int64: String]) -> (groups: [
     #expect(NameTemplate.assemble(kind: "experience letter", values: [.issuer: "Orbit Learning", .year: "2024", .month: "Mar"]) == "Orbit Learning Experience Letter Mar 2024")
     #expect(NameTemplate.assemble(kind: "marksheet", values: [.subject: "Class 12"]) == nil)
 }
+
+@Test func regroupKeepsCollectionsWhileTheWholeLibraryIsPending() async throws {
+    let sb = try Sandbox(["one.txt", "two.txt"])
+    let ids = try sb.store.files().map(\.id)
+    try #require(ids.count == 2)
+    try sb.store.replaceClusters([("Notes", "", "", ids.map { ($0, 1.0) })])
+    let before = try sb.store.clusters()
+    try #require(before.count == 1)
+    let result = try await ClusterEngine(store: sb.store, ai: OllamaClient()).recluster()
+    #expect(result.first?.id == before.first?.id)
+    let saved = try sb.store.clusters()
+    #expect(saved.first?.label == "Notes")
+    #expect(Set(saved.first?.memberIDs ?? []) == Set(ids))
+}
