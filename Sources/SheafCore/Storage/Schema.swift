@@ -131,6 +131,12 @@ enum Schema {
         CREATE TABLE name_styles(kind TEXT PRIMARY KEY, pattern TEXT NOT NULL);
         CREATE TABLE name_examples(id INTEGER PRIMARY KEY, excerpt TEXT NOT NULL, name TEXT NOT NULL);
         """,
+        // Which file was opened for which search, and how many files were moved by hand when (see Lessons).
+        """
+        CREATE TABLE search_picks(words TEXT NOT NULL, file_id INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
+            seen INTEGER NOT NULL DEFAULT 1, at REAL NOT NULL, PRIMARY KEY(words, file_id));
+        CREATE TABLE corrections(at REAL NOT NULL, files INTEGER NOT NULL);
+        """,
     ]
 
     static func migrate(_ db: Database) throws {

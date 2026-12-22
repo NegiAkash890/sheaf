@@ -378,7 +378,7 @@ struct MenuBarPanel: View {
 
     func open(_ r: QuickRow, reveal: Bool = false) {
         QuickPreview.shared.hide()
-        if !typed.isEmpty { UsageTracker.shared.found(query: typed) }
+        if !typed.isEmpty { UsageTracker.shared.found(query: typed); state.learnPick(r.id, query: typed) }
         let url = URL(fileURLWithPath: r.file.path)
         if reveal { NSWorkspace.shared.activateFileViewerSelecting([url]) } else { NSWorkspace.shared.open(url) }
         onDismiss?()

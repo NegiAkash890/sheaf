@@ -409,6 +409,7 @@ final class AppState: ObservableObject {
         let what = ids.count == 1 ? (allFiles[ids[0]]?.name ?? "1 file") : "\(ids.count) files"
         groupChange(id == nil ? "Took \(what) out of their collection" : "Moved \(what) to \(groupName(id))") {
             if let id { try store.move(fileIDs: ids, toCluster: id) } else { try store.removeFromGroups(fileIDs: ids) }
+            try store.recordCorrection(files: ids.count)
         }
     }
 
@@ -776,6 +777,7 @@ final class AppState: ObservableObject {
     func membershipReason(_ id: Int64) -> String? {
         guard let c = cluster(of: id) else { return nil }
         if (try? store.pins()[id]) != nil { return "You placed this file in this group. Sheaf will keep it here." }
+        if let label = cluster(of: id)?.label, let why = store.taughtReason(fileID: id, label: label) { return why }
         return try? ClusterEngine.explainMembership(fileID: id, cluster: c, store: store)
     }
 
@@ -1587,8 +1589,15 @@ final class AppState: ObservableObject {
 
     /// Opens a search result: a PDF match with a known page opens at that page inside Sheaf,
     /// anything else opens in its own app.
+    /// Remembers which file a search was for, so it comes first the next time.
+    func learnPick(_ id: Int64, query: String) {
+        guard scope == nil || section != .search else { return }
+        try? store.recordPick(query: CollectionMention.parse(query, in: clusters)?.rest ?? query, fileID: id)
+    }
+
     func openHit(_ h: SearchHit) {
         if !isSample { UsageTracker.shared.found(query: hitsQuery) }
+        learnPick(h.file.id, query: hitsQuery)
         if let page = h.page, h.file.ext.lowercased() == "pdf" {
             pdfJump = PDFJump(path: h.file.path, page: page, terms: QueryParts.parse(hitsQuery).all)
         } else {

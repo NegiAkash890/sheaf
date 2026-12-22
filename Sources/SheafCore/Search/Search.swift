@@ -264,15 +264,17 @@ public final class SemanticSearch: @unchecked Sendable {
 
         // 3. One score per file.
         let candidates = Set(bestSim.keys).union(lexical.keys).filter { allowed?.contains($0) ?? true }
+        // The file you usually open for these words comes first; one opened once is only nudged up.
+        let picks = store.picks(for: q)
         var scored: [(fid: Int64, base: Double, exact: Bool)] = []
         for f in candidates {
             let lex = lexical[f] ?? 0, named = inName[f] ?? false
             let base = qv != nil ? (bestSim[f]?.sim ?? 0) + 0.05 * lex + (named ? 0.03 : 0) : lex + (named ? 0.1 : 0)
-            scored.append((f, base, isExact(f)))
+            scored.append((f, base + (picks[f]?.nudge ?? 0), isExact(f)))
         }
         // Exact matches first, then files named with every word typed ("meeting" → "BG for meeting.jpeg"),
         // then the rest by score.
-        func tier(_ x: (fid: Int64, base: Double, exact: Bool)) -> Int { x.exact ? 2 : (nameAll.contains(x.fid) ? 1 : 0) }
+        func tier(_ x: (fid: Int64, base: Double, exact: Bool)) -> Int { picks[x.fid]?.usual == true ? 3 : x.exact ? 2 : (nameAll.contains(x.fid) ? 1 : 0) }
         scored.sort { (tier($0), $0.base) > (tier($1), $1.base) }
         let top = scored.prefix(limit)
         guard !top.isEmpty else { return [] }
@@ -297,10 +299,12 @@ public final class SemanticSearch: @unchecked Sendable {
             // Found by meaning alone and not standing out from the other files (z under 2.2, set on the
             // golden set: every right answer found that way scored 2.3 or more): noise, so held back.
             let z = bestSim[item.fid].map { ($0.sim - mu) / sd }
-            let noise = !item.exact && matched.isEmpty && !nameAll.contains(item.fid) && (z.map { $0 < SemanticSearch.noiseZ } ?? false)
+            let usual = picks[item.fid]?.usual == true
+            let noise = !usual && !item.exact && matched.isEmpty && !nameAll.contains(item.fid) && (z.map { $0 < SemanticSearch.noiseZ } ?? false)
             let weak = noise || !(item.exact || rank < 5 || item.base >= topLoose - 0.12 || !matched.isEmpty)
             var why: String
-            if item.exact { why = "Exact match" }
+            if usual { why = "You usually open this" }
+            else if item.exact { why = "Exact match" }
             else if qv == nil { why = matched.isEmpty ? "Related" : "Word match" }
             else { why = item.base >= topLoose - 0.005 ? "Best match" : (item.base >= topLoose - 0.03 ? "Close match" : "Related") }
             if !matched.isEmpty { why += " · contains “\(matched.joined(separator: "”, “"))”" }

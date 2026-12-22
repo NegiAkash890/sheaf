@@ -623,9 +623,6 @@ public final class ClusterEngine: @unchecked Sendable {
         let files = Dictionary(uniqueKeysWithValues: try store.files().filter { $0.status == .indexed }.map { ($0.id, $0) })
         let rels = try store.allRelationships().filter { files[$0.a] != nil && files[$0.b] != nil }
         let rawEdges = RelationshipEngine.combinedEdges(rels)
-        // Files the user placed by hand are taken out before automatic grouping and put back
-        // exactly where the user wants them afterwards.
-        let pins = try store.pins().filter { files[$0.key] != nil }
         // Files with almost no text ("untitled.txt", an empty note) look like everything; they never
         // count as a strong fit. Photos are judged by what they show, so they are left out of this.
         let lengths = (try? store.textLengths()) ?? [:]
@@ -635,6 +632,9 @@ public final class ClusterEngine: @unchecked Sendable {
         // together, different kinds pull apart. Grouping only; the stored relationships are unchanged.
         var kinds: [Int64: String] = [:]
         for f in files.values { if let k = DocKind.guess(name: f.name, text: (try? store.excerpt(fileID: f.id, maxChars: 1500)) ?? "") { kinds[f.id] = k } }
+        // Files the user placed by hand are taken out before automatic grouping and put back exactly where the user
+        // wants them afterwards. Papers of a kind placed by hand before go where the others were put (see Lessons).
+        let pins = try store.placements(kinds: kinds).filter { files[$0.key] != nil }
         let allEdges = ClusterEngine.withFolderContext(DocKind.adjust(rawEdges, kinds: kinds), files: Array(files.values),
                                                     roots: Set(((try? store.roots()) ?? []).map(\.path)))
         // How finely to split: "broad" (default) keeps larger collections, "detailed" splits anything over 16.

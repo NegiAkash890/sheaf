@@ -129,6 +129,7 @@ struct ModelsView: View {
                         SettingSwitch("Quick panel from any app", isOn: Binding(get: { state.quickPanelShortcut }, set: { state.quickPanelShortcut = $0 }))
                         if state.quickPanelShortcut { ShortcutRecorder().padding(.vertical, 9); Rule() }
                     }
+                    LearnedSettings()
                     UpdateSettings()
                     SettingBlock("Help") {
                         SettingRow("Replay the welcome") { Button("Show") { onboarded = false } }
@@ -161,6 +162,53 @@ struct ModelsView: View {
         }
         .navigationTitle("Settings")
         .task { await state.refreshAI() }
+    }
+}
+
+/// What Sheaf has learned from corrections, one line each, and a way to forget any of it.
+struct LearnedSettings: View {
+    @EnvironmentObject var state: AppState
+    @State private var lessons: [Lesson] = []
+    @State private var count = (recent: 0, before: 0)
+    @State private var all = false
+
+    var body: some View {
+        SettingBlock("Learned") {
+            if lessons.isEmpty {
+                Text("Nothing yet. Move a file, rename one or open a search result a couple of times, and Sheaf remembers. It stays on this Mac.")
+                    .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).padding(.vertical, 11)
+                Rule()
+            }
+            ForEach(all ? lessons : Array(lessons.prefix(6))) { l in
+                SettingRow(l.text) { Button("Forget") { try? state.store.forget(l); load() } }
+            }
+            if lessons.count > 6 {
+                Button(all ? "Show fewer" : "Show all \(lessons.count)") { all.toggle() }.buttonStyle(.sheafLink).font(.lineStrong).padding(.vertical, 11)
+            }
+            if count.recent + count.before > 0 {
+                SettingRow("Files you moved by hand") {
+                    Text("\(count.recent) in the last 30 days, \(count.before) in the 30 before").font(.note).foregroundStyle(.secondary).monospacedDigit()
+                }
+            }
+            if !lessons.isEmpty {
+                SettingRow("Start again") {
+                    Button("Forget Everything") {
+                        if Ask.run("Forget everything Sheaf has learned?", "Your files, collections and the files you placed by hand stay as they are.", confirm: "Forget", art: .sprig) {
+                            try? state.store.forgetEverythingLearned(); load()
+                        }
+                    }
+                }
+            }
+        }
+        .task(id: state.clustersRevision) { load() }
+    }
+
+    private func load() {
+        let store = state.store
+        Task {
+            let (l, c) = await Task.detached(priority: .userInitiated) { (store.lessons(), store.corrections()) }.value
+            lessons = l; count = c
+        }
     }
 }
 
