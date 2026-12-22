@@ -1,86 +1,116 @@
-# Sheaf
+[![Sheaf for macOS. Messy folders, turned into tidy collections. Free, local and reversible.](site/img/og.png)](https://github.com/NegiAkash890/sheaf/releases/latest)
 
-![Downloads](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FNegiAkash890%2Fsheaf%2Fmetrics%2Fmetrics%2Fbadges%2Fdownloads.json) ![Stars](https://img.shields.io/github/stars/NegiAkash890/sheaf?style=flat&color=285f50)
+<p align="center">
+  <strong><a href="https://github.com/NegiAkash890/sheaf/releases/latest">Download for Mac ↓</a></strong>
+  &nbsp; <a href="docs/INSTALL.md">Setup</a>
+  <br>
+  <img alt="Downloads" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FNegiAkash890%2Fsheaf%2Fmetrics%2Fmetrics%2Fbadges%2Fdownloads.json">
+  &nbsp; <a href="https://github.com/NegiAkash890/sheaf/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/NegiAkash890/sheaf?style=flat&amp;color=285f50"></a>
+  <br>
+  <sub>Apple silicon &nbsp; · &nbsp; macOS 14+ &nbsp; · &nbsp; Models from 1.6 GB</sub>
+</p>
 
-**Messy folders, turned into tidy collections.** Sheaf is a free Mac app that reads what is inside your files, groups the ones that belong together, and lets you find anything by person, place, thing or idea instead of by file name. You approve every move and can undo it. The AI runs on your Mac.
+## See Sheaf in action
 
-![Before: a messy Downloads folder in Finder. After: the same kind of folder in Sheaf, every file in a collection named for what it holds](screenshots/before-after.png)
+Open **Help → Interactive Demo** and search for **the flat rent agreement**. Follow the lease into **Bengaluru Rental**, try moving the sample files, then choose **Undo**. The demo resets each time you open it.
 
-![Sheaf sorting a messy folder: every file is placed in a collection named for what it holds](screenshots/library.png)
+## Explore Sheaf
 
-> **Open source (Apache-2.0).** Read the code, build it, and check the privacy claims yourself. [CI](.github/workflows/ci.yml) fails any change that adds a network call outside your own Mac. Start with [how to verify it yourself](docs/VERIFY-PRIVACY.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
+<table>
+  <tr>
+    <th width="50%" align="left">Search</th>
+    <th width="50%" align="left">Collections</th>
+  </tr>
+  <tr>
+    <td align="center" width="50%"><a href="screenshots/search.png"><img src="screenshots/search.png" width="100%" alt="Results for the flat rent agreement, with matching passages"></a></td>
+    <td align="center" width="50%"><a href="screenshots/collections.png"><img src="screenshots/collections.png" width="100%" alt="Bengaluru Rental expanded to show related files"></a></td>
+  </tr>
+  <tr>
+    <td valign="top">Describe what you remember and read the matching passage in the results.</td>
+    <td valign="top">See the lease, receipts and moving notes together in the proposed Bengaluru Rental folder.</td>
+  </tr>
+  <tr>
+    <th width="50%" align="left">People</th>
+    <th width="50%" align="left">Graph</th>
+  </tr>
+  <tr>
+    <td align="center" width="50%"><a href="screenshots/people.png"><img src="screenshots/people.png" width="100%" alt="Files that mention a selected person"></a></td>
+    <td align="center" width="50%"><a href="screenshots/graph.png"><img src="screenshots/graph.png" width="100%" alt="A map of linked collections"></a></td>
+  </tr>
+  <tr>
+    <td valign="top">Pick a name to find documents that mention that person.</td>
+    <td valign="top">Follow connections between files and see why Sheaf grouped them.</td>
+  </tr>
+  <tr>
+    <th width="50%" align="left">Radar</th>
+    <th width="50%" align="left">Organise</th>
+  </tr>
+  <tr>
+    <td align="center" width="50%"><a href="screenshots/radar.png"><img src="screenshots/radar.png" width="100%" alt="Dates and the documents they came from"></a></td>
+    <td align="center" width="50%"><a href="screenshots/organise.png"><img src="screenshots/organise.png" width="100%" alt="Proposed moves grouped by destination folder"></a></td>
+  </tr>
+  <tr>
+    <td valign="top">Spot renewal and expiry dates, then check the original document.</td>
+    <td valign="top">Review each file’s destination and leave out anything that doesn’t belong.</td>
+  </tr>
+</table>
 
-- **Local only.** No account, no cloud, no telemetry. The only network connection is to the model server on your own Mac.
-- **Never moves anything without your approval.** Every change is journaled and can be undone.
-- **Knows what kind of file it is.** A CV, a job description, an ID card, a photo of you, a trip photo, a licence file: each stays with its own kind.
-- **Explains itself.** Every relationship, collection and proposed move comes with the reason.
-- **Free.** No subscription, no ads.
+**Canvas** lets you compare documents side by side. Open a collection and follow a shared name, date or amount from one passage to the next.
 
-## How it works
+## Organise with confidence
 
-1. **Add a folder.** Sheaf reads it without changing anything.
-2. **Sheaf reads it.** Small AI models on your Mac read text, PDFs, Word files and text inside images, link files that mean similar things, and name each collection.
-3. **You review the plan.** Sheaf proposes folders and clearer names with a reason for each move. Untick what you disagree with, apply the rest, undo with one click.
+**Nothing moves or gets renamed until you approve.** In Organise, turn on **Suggest clearer file names** to preview names based on the contents of each file. When two names clash, compare the files side by side.
 
-| Collections | Graph |
-|---|---|
-| ![Collections](screenshots/collections.png) | ![Graph](screenshots/graph.png) |
-| **Search by meaning** | **Organise** |
-| ![Search](screenshots/search.png) | ![Organise](screenshots/organise.png) |
+Choose **Move Files** to create the folders in Finder. Use **Undo** straight away or open **History** later to put back one file or a whole batch.
 
-## Requirements and install
+## Your files stay on your Mac
 
-| | |
-|---|---|
-| Mac | Apple Silicon (M1 or later) |
-| macOS | 14 Sonoma or later |
-| Model runner | [Ollama](https://ollama.com), free. Setup installs it if you do not have it |
-| Download, once | Bigger 2.4 GB or Light 1.6 GB (see below) |
-| First open | Not signed by Apple yet: macOS asks you to choose **Open Anyway** |
+Sheaf reads PDFs, Word documents, plain text and text in images locally. No account, uploads or telemetry. After setup, you can work offline.
 
-1. Download the DMG and its `.sha256` file from [Releases](../../releases/latest). Check it: `shasum -a 256 -c Sheaf-<version>-arm64.dmg.sha256`
-2. Drag Sheaf to Applications.
-3. The app is **not signed or notarised yet**, so macOS blocks the first launch. Open System Settings > Privacy & Security and choose **Open Anyway**. Details in [docs/INSTALL.md](docs/INSTALL.md).
-4. Open Sheaf and pick a folder. Choose a model size, and setup installs Ollama if needed and downloads the models. Reading starts as soon as the search model is in; collections are named when the writing model arrives. Meanwhile you can try every screen on sample files.
+[Privacy policy](PRIVACY.md) · [Verify network activity](docs/VERIFY-PRIVACY.md)
 
-### Bigger or Light
+## Get started
 
-Setup and Settings both let you choose the writing model, which names your collections. It does not decide which files belong together.
+1. [Download Sheaf](https://github.com/NegiAkash890/sheaf/releases/latest), [verify the download](docs/INSTALL.md#1-download-and-verify) and drag Sheaf to **Applications**. Sheaf isn’t signed with an Apple Developer ID or notarised. Follow the [first-launch guide](docs/INSTALL.md#3-first-launch-important).
+2. Choose **Light** (1.6 GB) or **Bigger** (2.4 GB) and select **Set Up**. Sheaf can install [Ollama](https://ollama.com) for you.
+3. Add a folder with **⌘O** and search with **⌘F**.
 
-![Settings: Bigger (Recommended) and Light (Quicker)](screenshots/model-size.png)
+<details>
+<summary><strong>Which model should I choose?</strong></summary>
 
-- **Bigger (Recommended):** about 2.1 GB. More specific collection names. A little slower and uses more memory.
-- **Light (Quicker):** about 1.25 GB. Smaller and faster. Collection names are more general.
+**Light** uses less memory. **Bigger** usually gives folders more specific names. You can switch in **Settings** without changing which files belong together.
 
-You can switch any time in Settings; the other size downloads when you pick it. Both are Apache-2.0 models from IBM. See [docs/MODELS.md](docs/MODELS.md).
+Both downloads include the same search model. The app and Ollama are separate downloads. Sheaf uses Ollama for local AI and has no Apple Intelligence integration.
 
-## Privacy
+[Model details](docs/MODELS.md) · [Evaluation results](bench/README.md)
 
-Your files and their contents never leave your Mac. See [PRIVACY.md](PRIVACY.md) for what Sheaf does on the network, and [how to verify it yourself](docs/VERIFY-PRIVACY.md). The code is public, so you can also read it: only `OllamaClient.swift` and `OllamaInstaller.swift` touch the network, and `./scripts/check-local-only.sh` enforces that.
+</details>
 
-## Documentation
+<details>
+<summary><strong>Build from source and contribute</strong></summary>
 
-- [Installing Sheaf](docs/INSTALL.md)
-- [FAQ](docs/FAQ.md)
-- [Troubleshooting](docs/TROUBLESHOOTING.md)
-- [Models](docs/MODELS.md)
-- [Roadmap](ROADMAP.md) and [Changelog](CHANGELOG.md)
+On macOS, install Xcode or the Command Line Tools with Swift Testing support. From the repository root, run
 
-## Feedback
-
-Bugs, wrong groupings and ideas are very welcome: [open an issue](../../issues/new/choose). Describe files rather than attaching them. See [CONTRIBUTING.md](CONTRIBUTING.md) for ways to help and [SECURITY.md](SECURITY.md) for reporting vulnerabilities privately.
-
-## Build from source
-
-How the code is laid out: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
-
-```
+```sh
 swift build
 ./scripts/test.sh
+./scripts/make-app.sh
 ```
 
-Needs macOS 14+ and Swift 5.10. Set `SHEAF_NO_SPARKLE=1` to build without the updater. Evals are in [bench/](bench/README.md); they need local models and are not run in CI.
+The last command creates `dist/Sheaf.app` with the sample library. Set `SHEAF_NO_SPARKLE=1` to build without the updater. Integration tests skip when the required models are unavailable.
 
-## Licence
+[Architecture](docs/ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md) · [Report a security issue](SECURITY.md)
 
-[Apache-2.0](LICENSE). The Sheaf name and icon are not covered by the licence: please do not ship a fork under the Sheaf name.
+</details>
+
+---
+
+<p align="center">
+  <a href="docs/FAQ.md">FAQ</a> &nbsp; · &nbsp;
+  <a href="docs/TROUBLESHOOTING.md">Troubleshooting</a> &nbsp; · &nbsp;
+  <a href="https://github.com/NegiAkash890/sheaf/issues/new/choose">Report an issue</a>
+</p>
+
+<p align="center">
+  <sub>Open source under <a href="LICENSE">Apache 2.0</a>. The Sheaf name and icon are excluded.</sub>
+</p>
