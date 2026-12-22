@@ -102,6 +102,15 @@ final class QuickPanel {
         host.safeAreaRegions = []
         return host
     }
+    /// The quick panel sets its own height as its contents change (see WindowFit). The hosting view must then leave the
+    /// window's size alone: with both at it, AppKit's layout never settles and the app is stopped.
+    static func fitted<V: View>(_ view: V) -> NSView {
+        let host = NSHostingView(rootView: view)
+        host.safeAreaRegions = []
+        host.sizingOptions = []
+        return host
+    }
+    static func width(fromMenuBar: Bool) -> CGFloat { fromMenuBar ? 360 : 700 }
     static func dress(_ w: NSWindow) {
         w.titleVisibility = .hidden
         w.titlebarAppearsTransparent = true
@@ -121,7 +130,7 @@ final class QuickPanel {
         if let p = panel, p.isVisible { p.orderOut(nil); return }
         if panel != nil, fromMenuBar != (anchor != nil) {
             fromMenuBar = anchor != nil
-            panel?.contentView = Self.content(MenuBarPanel(onDismiss: { [weak panel] in panel?.orderOut(nil) }, fromMenuBar: fromMenuBar).environmentObject(state).progressViewStyle(.sheafRing).focusEffectDisabled())
+            panel?.contentView = Self.fitted(MenuBarPanel(onDismiss: { [weak panel] in panel?.orderOut(nil) }, fromMenuBar: fromMenuBar).environmentObject(state).progressViewStyle(.sheafRing).focusEffectDisabled())
         }
         fromMenuBar = anchor != nil
         if panel == nil {
@@ -133,14 +142,14 @@ final class QuickPanel {
             p.hidesOnDeactivate = false
             p.isMovableByWindowBackground = true
             p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-            p.contentView = Self.content(MenuBarPanel(onDismiss: { [weak p] in p?.orderOut(nil) }, fromMenuBar: fromMenuBar).environmentObject(state).progressViewStyle(.sheafRing).focusEffectDisabled())
+            p.contentView = Self.fitted(MenuBarPanel(onDismiss: { [weak p] in p?.orderOut(nil) }, fromMenuBar: fromMenuBar).environmentObject(state).progressViewStyle(.sheafRing).focusEffectDisabled())
             panel = p
         }
         guard let p = panel else { return }
         // Each time it opens it starts clean, with the cursor in the search field.
         state.query = ""
         state.quickPanelTick &+= 1
-        if let host = p.contentView { p.setContentSize(host.fittingSize) }
+        p.setContentSize(NSSize(width: Self.width(fromMenuBar: fromMenuBar), height: p.frame.height))      // the height follows by itself
         if let anchor, let screen = NSScreen.screens.first(where: { $0.frame.intersects(anchor) }) ?? NSScreen.main {
             let f = screen.visibleFrame          // below the menu bar, so below the notch
             let x = min(max(anchor.midX - p.frame.width / 2, f.minX + 8), f.maxX - p.frame.width - 8)

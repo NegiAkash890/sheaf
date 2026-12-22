@@ -75,13 +75,13 @@ struct WindowFit: NSViewRepresentable {
     func updateNSView(_ view: Fitter, context: Context) { view.height = height; view.fit() }
 
     final class Fitter: NSView {
-        var height: CGFloat = 0
+        var height: CGFloat = 0 { didSet { height = height.rounded(.up) } }
         override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); fit() }
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
         /// On the next turn of the run loop: a window must not be resized while it is laying itself out.
         func fit() {
             DispatchQueue.main.async { [weak self] in
-                guard let self, let w = self.window, self.height > 1, abs(w.frame.height - self.height) > 0.5 else { return }
+                guard let self, let w = self.window, self.height > 1, abs(w.frame.height - self.height) >= 1 else { return }
                 var f = w.frame
                 f.origin.y += f.height - self.height
                 f.size.height = self.height

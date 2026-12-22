@@ -161,8 +161,8 @@ enum Snapshotter {
                 await popup("popup-message", SheafDialog("That didn’t work", message: "Something went wrong, so every change was undone. Nothing was moved.",
                                                          confirm: "OK", cancel: nil, onConfirm: {}) { DialogArt.sprig.picture } extra: { EmptyView() })
             }
-            let host = QuickPanel.content(MenuBarPanel().environmentObject(state).tint(Theme.accent).focusEffectDisabled())
-            let panel = NSWindow(contentRect: NSRect(origin: .zero, size: host.fittingSize), styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false)
+            let host = QuickPanel.fitted(MenuBarPanel().environmentObject(state).tint(Theme.accent).focusEffectDisabled())
+            let panel = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 360, height: 420), styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false)
             QuickPanel.dress(panel)
             panel.contentView = host
             panel.center(); panel.orderFront(nil)
@@ -173,17 +173,15 @@ enum Snapshotter {
             // The same panel at rest, while reading, and the wide one the shortcut opens.
             state.query = ""
             try? await Task.sleep(nanoseconds: 1_500_000_000)
-            panel.setContentSize(host.fittingSize)
             if let img = windowServerImage(panel) { try? NSBitmapImageRep(cgImage: img).representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent("menubar-rest.png")) }
             state.busy = true; state.status = "Reading 41 of 64: rent receipts.csv"; state.progress = 0.64
             try? await Task.sleep(nanoseconds: 900_000_000)
-            panel.setContentSize(host.fittingSize)
             if let img = windowServerImage(panel) { try? NSBitmapImageRep(cgImage: img).representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent("menubar-reading.png")) }
             state.busy = false; state.progress = nil
             panel.orderOut(nil)
             state.query = "rent agreement"; state.runSearch()
-            let wideHost = QuickPanel.content(MenuBarPanel(onDismiss: {}).environmentObject(state).tint(Theme.accent).focusEffectDisabled())
-            let widePanel = NSWindow(contentRect: NSRect(origin: .zero, size: wideHost.fittingSize), styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false)
+            let wideHost = QuickPanel.fitted(MenuBarPanel(onDismiss: {}).environmentObject(state).tint(Theme.accent).focusEffectDisabled())
+            let widePanel = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 700, height: 440), styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false)
             QuickPanel.dress(widePanel)
             widePanel.contentView = wideHost; widePanel.center(); widePanel.orderFront(nil)
             try? await Task.sleep(nanoseconds: 3_000_000_000)
@@ -191,7 +189,7 @@ enum Snapshotter {
             state.query = ""
             try? await Task.sleep(nanoseconds: 1_500_000_000)
             if let img = windowServerImage(widePanel) { try? NSBitmapImageRep(cgImage: img).representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent("quick-panel-rest.png")) }
-            for (name, words) in [("quick-panel-at", "@"), ("quick-panel-actions", ">"), ("quick-panel-tips", "?"), ("quick-panel-at-goa", "@Goa Trip Planning hotel")] {
+            for (name, words) in [("quick-panel-at", "@"), ("quick-panel-actions", ">"), ("quick-panel-people", "> people "), ("quick-panel-open", "> open rent"), ("quick-panel-tips", "?"), ("quick-panel-at-goa", "@Goa Trip Planning hotel")] {
                 state.query = words
                 try? await Task.sleep(nanoseconds: 3_000_000_000)
                 if let img = windowServerImage(widePanel) { try? NSBitmapImageRep(cgImage: img).representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent(name + ".png")) }

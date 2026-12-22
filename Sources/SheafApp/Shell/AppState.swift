@@ -78,6 +78,12 @@ final class AppState: ObservableObject {
 
     /// Which tab the People screen opens on: person, organisation or place.
     @Published var peopleKind = "person"
+    /// Who People should open on, and which collection Canvas should, when they were asked for by name.
+    @Published var focusName: Int64?
+    @Published var canvasWish: Int64?
+    /// What ">" can jump to. See prepareOffers.
+    @Published var quickNames = GraphNames()
+    @Published var quickDates: [RadarItem] = []
     @Published var section: Section = .overview {
         didSet {
             guard oldValue != section else { return }

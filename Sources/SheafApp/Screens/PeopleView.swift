@@ -28,6 +28,13 @@ struct PeopleView: View {
         .map { (id: $0.0, name: $0.1, count: $0.2) }
     }
 
+    /// Opens on the name that was asked for from the quick panel or the search field.
+    func takeFocus() {
+        guard let id = state.focusName, names.names[id] != nil else { return }
+        filter = ""; chosen = id
+        DispatchQueue.main.async { state.focusName = nil }
+    }
+
     var body: some View {
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
@@ -59,6 +66,7 @@ struct PeopleView: View {
         .task(id: "\(state.files.count)-\(state.graphRevision)") {
             names = await state.confidentNames()
             loaded = true
+            takeFocus()
             if chosen == nil || names.names[chosen ?? -1] == nil { chosen = entries.first?.id }
         }
         .task(id: "\(chosen ?? 0)-\(loaded)-\(state.graphRevision)") {
@@ -69,8 +77,10 @@ struct PeopleView: View {
             if !Task.isCancelled { lines = found }
         }
         .onChange(of: kind) { _, k in if names.types[chosen ?? -1] != k { chosen = entries.first?.id } }
+        .onChange(of: state.focusName) { _, _ in takeFocus() }     // after the line above, so the name asked for wins
         .onAppear {
             if !loaded, let c = state.cachedConfidentNames() { names = c; loaded = true }
+            takeFocus()
             if chosen == nil { chosen = entries.first?.id }
         }
     }

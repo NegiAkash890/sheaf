@@ -268,10 +268,11 @@ struct MenuBarPanel: View {
             VStack(spacing: Gap.inside) {
                 if let c = o.cluster {
                     Book(label: c.label, count: c.memberIDs.count, cloth: state.cloth(c.id), logo: state.coverStamp(c.label), width: 168)
-                    Text("Press ↵, then type what to find in it").font(.note).foregroundStyle(Theme.ink)
+                    Text(state.query.hasPrefix(">") ? "Press ↵ to go there" : "Press ↵, then type what to find in it").font(.note).foregroundStyle(Theme.ink)
                 } else {
-                    SheafIcons.sized(o.icon, 56).foregroundStyle(Theme.accent)
-                    Text(o.title).font(.blockTitle).foregroundStyle(Theme.ink)
+                    if let p = o.path { FileIcon(path: p, size: 120) } else { SheafIcons.sized(o.icon, 56).foregroundStyle(Theme.accent) }
+                    Text(o.title).font(.blockTitle).foregroundStyle(Theme.ink).multilineTextAlignment(.center).lineLimit(3)
+                    if let more = o.more { Text("Press ⇥ to add a name: \(more)").font(.note).foregroundStyle(Theme.ink) }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -411,7 +412,13 @@ struct MenuBarPanel: View {
         .background(Theme.page)
         .onKeyPress(.downArrow) { move(1); return .handled }
         .onKeyPress(.upArrow) { move(-1); return .handled }
-        .onKeyPress(.tab) { if picks.isEmpty { return .ignored }; openSelected(); return .handled }
+        .onKeyPress(.tab) {
+            let offered = picks
+            guard !offered.isEmpty else { return .ignored }
+            let o = offered[min(selected, offered.count - 1)]
+            if let more = o.more { state.query = more; selected = 0 } else { pick(o) }
+            return .handled
+        }
         .onKeyPress(phases: .down) { press in
             guard press.modifiers == .command else { return .ignored }
             let offered = picks
@@ -428,6 +435,7 @@ struct MenuBarPanel: View {
         .onChange(of: state.hitsQuery) { _, _ in selected = 0 }
         .onChange(of: state.quickPanelTick) { _, _ in searching = true; selected = 0; refreshRecents() }
         .task(id: "\(state.quickPanelTick)-\(state.files.count)") { await refreshNext() }
+        .task(id: state.query.hasPrefix(">")) { if state.query.hasPrefix(">") { await state.prepareOffers() } }
         // Searches as you type, a moment after you pause, so Return is rarely needed.
         .task(id: state.query) {
             guard !typed.isEmpty, picks.isEmpty else { return }

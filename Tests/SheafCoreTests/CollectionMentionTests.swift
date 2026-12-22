@@ -31,3 +31,16 @@ private let shelf: [Cluster] = [("Goa Trip Planning", 9), ("Bengaluru Rental", 1
     #expect(s("goa").isEmpty)
     #expect(CollectionMention.completing("hotel @go", with: "Goa Trip Planning") == "hotel @Goa Trip Planning ")
 }
+
+@Test func aCommandHasAVerbAndWhatItIsAbout() {
+    func p(_ q: String) -> [String?]? { QuickCommand.parse(q).map { [$0.verb, $0.argument] } }
+    #expect(p(">") == ["", nil])
+    #expect(p("> peo") == ["peo", nil])
+    #expect(p("> people ") == ["people", ""])
+    #expect(p(">People Akash Negi") == ["people", "akash negi"])
+    #expect(QuickCommand.parse("> add a folder")?.whole == "add a folder")
+    #expect(p("people akash") == nil)
+    #expect(QuickCommand.fits("kap ri", "Riya Kapoor"))
+    #expect(QuickCommand.fits("", "Riya Kapoor"))
+    #expect(!QuickCommand.fits("riya x", "Riya Kapoor"))
+}

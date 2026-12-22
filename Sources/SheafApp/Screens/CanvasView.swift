@@ -175,9 +175,11 @@ struct CanvasView: View {
         .onAppear {
             hidden = Set((state.store.setting("canvasHidden") ?? "").split(separator: "\n").map(String.init))
             dismissed = Set((state.store.setting("canvasDismissed") ?? "").split(separator: "\n").map(String.init))
+            if let w = state.canvasWish { clusterID = w; DispatchQueue.main.async { state.canvasWish = nil } }
             if clusterID == nil || cluster == nil { clusterID = state.clusters.first(where: { $0.memberIDs.count >= 2 })?.id ?? state.clusters.first?.id }
             if links.isEmpty { load() }
         }
+        .onChange(of: state.canvasWish) { _, w in if let w { clusterID = w; DispatchQueue.main.async { state.canvasWish = nil } } }
         .onChange(of: clusterID) { _, _ in selected = nil; selectedCheck = nil; load() }
         .onChange(of: selectedCheck) { _, _ in selected = nil }
         .onReceive(NotificationCenter.default.publisher(for: .sheafShotPickFirst)) { _ in

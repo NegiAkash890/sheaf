@@ -620,7 +620,9 @@ struct TopSearch: View {
                 .onKeyPress(.tab) {
                     let list = picks
                     guard !list.isEmpty else { return .ignored }
-                    pick(list[min(chosen, list.count - 1)]); return .handled
+                    let o = list[min(chosen, list.count - 1)]
+                    if let more = o.more { state.query = more; chosen = 0 } else { pick(o) }
+                    return .handled
                 }
                 .onSubmit {
                     let list = picks
@@ -638,7 +640,7 @@ struct TopSearch: View {
         .background(RoundedRectangle(cornerRadius: 5).fill(Color.white.opacity(focused ? 0.2 : 0.12)))
         .contentShape(Rectangle())
         .onTapGesture { focused = true }
-        .overlay(alignment: .topLeading) {
+        .overlay(alignment: .topTrailing) {
             let list = picks
             if !list.isEmpty {
                 VStack(spacing: 0) {
@@ -646,13 +648,14 @@ struct TopSearch: View {
                         OfferRow(offer: o, cloth: o.cluster.map { state.cloth($0.id) } ?? 0, on: i == min(chosen, list.count - 1)) { pick(o) }
                     }
                 }
-                .padding(Gap.hair).frame(width: 288)
+                .padding(Gap.hair).frame(width: 340)
                 .modifier(FloatingCard())
                 .environment(\.colorScheme, look)
                 .offset(y: 38)
             }
         }
         .onChange(of: state.query) { _, _ in chosen = 0 }
+        .task(id: focused && state.query.hasPrefix(">")) { if focused, state.query.hasPrefix(">") { await state.prepareOffers() } }
         .onChange(of: state.searchTick) { _, _ in focused = false; DispatchQueue.main.async { focused = true } }
         .onAppear {
             // The window gives the field the cursor when it opens; take it back so Space still previews.
