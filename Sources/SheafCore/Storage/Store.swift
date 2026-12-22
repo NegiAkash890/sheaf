@@ -134,12 +134,21 @@ public final class Store: @unchecked Sendable {
         return (t, i, p, f)
     }
 
-    public func updatePath(fileID: Int64, newPath: String) throws {
+    /// Follows a file Sheaf moved. Its old name is kept, so searching for it still finds the file; an undo passes
+    /// `remember: false`, since a name that was taken back is not worth keeping.
+    public func updatePath(fileID: Int64, newPath: String, remember: Bool = true) throws {
         let name = (newPath as NSString).lastPathComponent
+        let old = try db.query("SELECT name FROM files WHERE id=?", [.int(fileID)]).first?["name"].string
         // A stale "missing" record may already hold this path; drop it.
         try db.run("DELETE FROM files WHERE path=? AND id<>?", [.text(newPath), .int(fileID)])
         try db.run("UPDATE files SET path=?, name=?, ext=? WHERE id=?",
                    [.text(newPath), .text(name), .text((name as NSString).pathExtension.lowercased()), .int(fileID)])
+        if remember, let old, old != name {
+            try db.run("INSERT OR REPLACE INTO past_names(file_id, name, at) VALUES(?,?,?)",
+                       [.int(fileID), .text(old), .double(Date().timeIntervalSince1970)])
+        }
+        // The name it has now is not a past name.
+        try db.run("DELETE FROM past_names WHERE file_id=? AND name=?", [.int(fileID), .text(name)])
         // A file gathered from another added folder now belongs to the folder it landed in.
         if let home = try roots().filter({ newPath.hasPrefix($0.path + "/") }).max(by: { $0.path.count < $1.path.count }) {
             try db.run("UPDATE files SET root_id=? WHERE id=?", [.int(home.id), .int(fileID)])
@@ -519,15 +528,40 @@ public final class Store: @unchecked Sendable {
     }
 
     /// Files whose name contains a term, ignoring case and treating _ - . as spaces.
-    public func fileIDs(nameContaining term: String) -> Set<Int64> {
-        let norm = term.lowercased().replacingOccurrences(of: "[_\\-.]+", with: " ", options: .regularExpression)
-            .replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "%", with: "\\%")
-        guard norm.trimmingCharacters(in: .whitespaces).count >= 2 else { return [] }
+    /// Names a file had before Sheaf renamed it count too, unless `past` is false.
+    public func fileIDs(nameContaining term: String, past: Bool = true) -> Set<Int64> {
+        guard let norm = Self.nameProbe(term) else { return [] }
         let rows = (try? db.query("""
             SELECT id FROM files WHERE missing=0
               AND replace(replace(replace(lower(name), '_', ' '), '-', ' '), '.', ' ') LIKE ? ESCAPE '\\'
             """, [.text("%" + norm + "%")])) ?? []
-        return Set(rows.compactMap { $0["id"].int })
+        let now = Set(rows.compactMap { $0["id"].int })
+        return past ? now.union(pastNames(containing: term).keys) : now
+    }
+
+    /// A typed word as it is compared with file names: "_", "-" and "." count as spaces. nil when too short.
+    private static func nameProbe(_ term: String) -> String? {
+        let norm = term.lowercased().replacingOccurrences(of: "[_\\-.]+", with: " ", options: .regularExpression)
+            .replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "%", with: "\\%")
+        return norm.trimmingCharacters(in: .whitespaces).count >= 2 ? norm : nil
+    }
+
+    /// Files that used to have a name containing the term, each with the latest such name.
+    public func pastNames(containing term: String) -> [Int64: String] {
+        guard let norm = Self.nameProbe(term) else { return [:] }
+        let rows = (try? db.query("""
+            SELECT p.file_id, p.name FROM past_names p JOIN files f ON f.id=p.file_id WHERE f.missing=0
+              AND replace(replace(replace(lower(p.name), '_', ' '), '-', ' '), '.', ' ') LIKE ? ESCAPE '\\'
+            ORDER BY p.at
+            """, [.text("%" + norm + "%")])) ?? []
+        var out: [Int64: String] = [:]
+        for r in rows { if let id = r["file_id"].int, let n = r["name"].string { out[id] = n } }
+        return out
+    }
+
+    /// The names a file had before, newest first.
+    public func pastNames(fileID: Int64) -> [String] {
+        ((try? db.query("SELECT name FROM past_names WHERE file_id=? ORDER BY at DESC", [.int(fileID)])) ?? []).compactMap { $0["name"].string }
     }
 
     /// The page of a file whose text contains a passage, so a match found by meaning can open at its page.

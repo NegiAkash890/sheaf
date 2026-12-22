@@ -92,7 +92,10 @@ struct LibraryView: View {
     var shownFiles: [FileRecord] {
         var list = state.files.filter { !$0.missing }
         if let g = group { let ids = Set(g.memberIDs); list = list.filter { ids.contains($0.id) } }
-        if !filter.isEmpty { list = list.filter { $0.name.localizedCaseInsensitiveContains(filter) } }
+        if !filter.isEmpty {
+            let old = state.store.pastNames(containing: filter)      // a renamed file still answers to its old name
+            list = list.filter { $0.name.localizedCaseInsensitiveContains(filter) || old[$0.id] != nil }
+        }
         return list
     }
     /// Folders are shown unless a filter or a group narrows the list, where a flat list is easier to read.
@@ -336,13 +339,20 @@ struct StatusBadge: View {
 struct FileDetailView: View {
     @EnvironmentObject var state: AppState
     let file: FileRecord
+    @State private var pastNames: [String] = []
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .top, spacing: 12) {
                     FileIcon(path: file.path, size: 44)
-                    Text(file.name).font(.title3).bold().textSelection(.enabled)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(file.name).font(.title3).bold().textSelection(.enabled)
+                        if !pastNames.isEmpty {
+                            Text("Was " + pastNames.joined(separator: ", ")).font(.caption).foregroundStyle(.secondary)
+                                .textSelection(.enabled).help("Searching for an old name still finds this file")
+                        }
+                    }
                     Spacer(minLength: 4)
                     Button { state.toggleInspector() } label: { SIcon("xmark") }
                         .buttonStyle(.plain).foregroundStyle(.secondary)
@@ -381,6 +391,7 @@ struct FileDetailView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .background(.background)
+        .task(id: "\(file.id)|\(file.path)") { pastNames = state.store.pastNames(fileID: file.id) }
     }
 }
 

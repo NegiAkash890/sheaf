@@ -21,6 +21,8 @@ public struct SearchHit: Identifiable, Hashable {
     public var z: Double? = nil
     /// Every word typed is in the file's name.
     public var nameMatch = false
+    /// The old name that matched, when the file has been renamed since.
+    public var formerName: String? = nil
 }
 
 /// What a query asks for literally, besides its meaning.
@@ -211,9 +213,12 @@ public final class SemanticSearch: @unchecked Sendable {
         let n = Double(max(1, store.searchableFileCount(), Set(index.fileIDs).count))
         var holders: [String: Set<Int64>] = [:]
         var inName: [Int64: Bool] = [:]
+        var was: [Int64: String] = [:]      // found by a name the file no longer has
         var idf: [String: Double] = [:]
         for t in parts.all {
-            let named = store.fileIDs(nameContaining: t)
+            let now = store.fileIDs(nameContaining: t, past: false), old = store.pastNames(containing: t)
+            for (f, n) in old where !now.contains(f) { was[f] = n }
+            let named = now.union(old.keys)
             for f in named { inName[f] = true }
             let has = store.fileIDs(textContaining: t).union(named)
             holders[t] = has
@@ -303,10 +308,12 @@ public final class SemanticSearch: @unchecked Sendable {
             else if qv == nil { why = matched.isEmpty ? "Related" : "Word match" }
             else { why = item.base >= topLoose - 0.005 ? "Best match" : (item.base >= topLoose - 0.03 ? "Close match" : "Related") }
             if !matched.isEmpty { why += " · contains “\(matched.joined(separator: "”, “"))”" }
+            if let old = was[item.fid] { why += " · was “\(old)”" }
             var hit = SearchHit(file: f, score: item.base + (item.exact ? 1 : 0), passage: passage, why: why, weak: weak)
             hit.page = page; hit.exact = item.exact; hit.wordsOnly = qv == nil
             hit.z = z
             hit.nameMatch = nameAll.contains(item.fid)
+            hit.formerName = was[item.fid]
             return hit
         }
     }

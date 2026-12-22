@@ -192,7 +192,7 @@ public final class FileOperator: @unchecked Sendable {
                     try fm.moveItem(atPath: e.dst, toPath: e.src)
                     try store.db.transaction {
                         try store.setJournalState(e.id, "undone")
-                        if let f = e.fileID { try store.updatePath(fileID: f, newPath: e.src) }
+                        if let f = e.fileID { try store.updatePath(fileID: f, newPath: e.src, remember: false) }
                     }
                     res.restored += 1
                 } else {
@@ -239,7 +239,7 @@ public final class FileOperator: @unchecked Sendable {
         try fm.moveItem(atPath: e.dst, toPath: e.src)
         try store.db.transaction {
             try store.setJournalState(e.id, "undone")
-            if let f = e.fileID { if e.op == "trash" { try store.setTrashed(fileID: f, false) } else { try store.updatePath(fileID: f, newPath: e.src) } }
+            if let f = e.fileID { if e.op == "trash" { try store.setTrashed(fileID: f, false) } else { try store.updatePath(fileID: f, newPath: e.src, remember: false) } }
         }
         let left = try store.journal(txID: txID).contains { ["move", "trash"].contains($0.op) && $0.state == "done" }
         if !left, let tx = try store.transaction(txID), ["applied", "interrupted"].contains(tx.state) { _ = try rollback(txID: txID) }

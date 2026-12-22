@@ -131,6 +131,19 @@ enum Schema {
         CREATE TABLE name_styles(kind TEXT PRIMARY KEY, pattern TEXT NOT NULL);
         CREATE TABLE name_examples(id INTEGER PRIMARY KEY, excerpt TEXT NOT NULL, name TEXT NOT NULL);
         """,
+        // Every name a file had before Sheaf renamed it, so the old name still finds it. Renames made before this
+        // table existed are recovered from the undo journal (the part of the old path after its last slash).
+        """
+        CREATE TABLE past_names(file_id INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
+            name TEXT NOT NULL COLLATE NOCASE, at REAL NOT NULL, PRIMARY KEY(file_id, name));
+        INSERT OR REPLACE INTO past_names(file_id, name, at)
+            SELECT m.file_id, m.old, m.ts FROM (
+                SELECT j.id, j.file_id, ifnull(j.ts, 0) ts,
+                       substr(j.src, length(rtrim(j.src, replace(j.src, '/', ''))) + 1) old
+                FROM journal j WHERE j.op='move' AND j.state='done') m
+            JOIN files f ON f.id=m.file_id
+            WHERE m.old<>'' AND m.old<>f.name COLLATE NOCASE ORDER BY m.id;
+        """,
     ]
 
     static func migrate(_ db: Database) throws {
