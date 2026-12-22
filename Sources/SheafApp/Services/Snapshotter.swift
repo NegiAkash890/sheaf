@@ -153,6 +153,7 @@ enum Snapshotter {
             }
             if let c = state.clusters.first {
                 await popup("logo-picker", LogoPicker(collection: c) {})
+                await popup("life-areas", LifeBrowser())
                 await popup("popup-rename", CollectionNameDialog(collection: c))
                 await popup("popup-new", CollectionNameDialog(collection: nil, files: Array(c.memberIDs.prefix(3))))
                 let files = c.memberIDs.prefix(2).compactMap { state.allFiles[$0]?.path }
@@ -189,7 +190,7 @@ enum Snapshotter {
             state.query = ""
             try? await Task.sleep(nanoseconds: 1_500_000_000)
             if let img = windowServerImage(widePanel) { try? NSBitmapImageRep(cgImage: img).representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent("quick-panel-rest.png")) }
-            for (name, words) in [("quick-panel-at", "@"), ("quick-panel-actions", ">"), ("quick-panel-people", "> people "), ("quick-panel-open", "> open rent"), ("quick-panel-tips", "?"), ("quick-panel-at-goa", "@Goa Trip Planning hotel")] {
+            for (name, words) in [("quick-panel-at", "@"), ("quick-panel-actions", ">"), ("quick-panel-people", "> people "), ("quick-panel-open", "> open rent"), ("quick-panel-tips", "?"), ("quick-panel-at-goa", "@Goa Trip Planning hotel"), ("quick-panel-plain", "I want to search for pdfs")] {
                 state.query = words
                 try? await Task.sleep(nanoseconds: 3_000_000_000)
                 if let img = windowServerImage(widePanel) { try? NSBitmapImageRep(cgImage: img).representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent(name + ".png")) }
