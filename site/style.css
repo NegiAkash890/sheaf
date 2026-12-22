@@ -74,6 +74,8 @@ mark{background:var(--mark);color:inherit;padding:0 2px}
 .hero{padding:0;overflow:hidden;position:relative}
 .hero .wrap{position:relative;height:700px;display:flex;flex-direction:column;justify-content:center;padding-top:24px;padding-bottom:40px}
 #gather{position:absolute;left:0;top:0;width:100%;height:700px}
+.still{position:absolute;z-index:2;right:clamp(12px,2vw,28px);bottom:16px;width:44px;height:44px;border:0;border-radius:5px;background:none;color:var(--on-ink);cursor:pointer;display:grid;place-items:center;opacity:.7}.still:hover{opacity:1}
+.still::before{content:"";width:11px;height:13px;border:solid currentColor;border-width:0 3.5px}.still[aria-pressed=true]::before{width:0;height:0;border-width:7px 0 7px 12px;border-color:transparent transparent transparent currentColor}
 .hero .say{position:relative;max-width:680px}
 .hero .lead{font-size:clamp(18px,1.6vw,21px);max-width:24em;margin-top:24px}
 .meta{margin-top:18px;font-size:15px}
