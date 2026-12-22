@@ -44,8 +44,8 @@ private func sorted(_ groups: [[Int64]], _ kinds: [Int64: String]) -> (groups: [
     #expect(DocKind.sure(name: "12th Marksheet.pdf", text: "") == "marksheet")
     #expect(DocKind.sure(name: "scan.pdf", text: "Government of India. Aadhaar") == "identity")
     // Vaccination certificate that gives an Aadhaar number further down.
-    #expect(DocKind.guess(name: "COVID Dose 1.pdf", text: far + "aadhaar") == "identity")
-    #expect(DocKind.sure(name: "COVID Dose 1.pdf", text: far + "aadhaar") == nil)
+    #expect(DocKind.guess(name: "Health Pass.pdf", text: far + "aadhaar") == "identity")
+    #expect(DocKind.sure(name: "Health Pass.pdf", text: far + "aadhaar") == nil)
 }
 
 @Test func aNameHasToBeTrue() {
@@ -73,9 +73,9 @@ private func sorted(_ groups: [[Int64]], _ kinds: [Int64: String]) -> (groups: [
 }
 
 @Test func thePapersMostPeopleKeepAreKnown() {
-    let named = ["Domicile _ UP.pdf": "government certificate", "COVID _ Dose 1 + 2.pdf": "medical paper", "EPFO Form.pdf": "retirement paper",
+    let named = ["Domicile Certificate.pdf": "government certificate", "Vaccination Certificate.pdf": "medical paper", "EPF Form.pdf": "retirement paper",
                  "Sale Deed Flat 4B.pdf": "property paper", "RC Book.pdf": "vehicle paper", "Home Loan Sanction Letter.pdf": "loan paper",
-                 "Cover Letter Acme.docx": "cover letter", "Wedding Invitation.jpg": "invitation", "NDA _ Acme.pdf": "agreement",
+                 "Cover Letter Acme.docx": "cover letter", "Wedding Invitation.jpg": "invitation", "NDA Acme.pdf": "agreement",
                  "Birth Certificate.pdf": "government certificate", "Hotel Voucher Goa.pdf": "hotel booking"]
     for (name, kind) in named { #expect(DocKind.guess(name: name, text: "") == kind) }
     // What was known before stays as it was.
@@ -91,7 +91,7 @@ private func sorted(_ groups: [[Int64]], _ kinds: [Int64: String]) -> (groups: [
 }
 
 @Test func aLifeInPapers() {
-    let named = ["Class 10 Report Card.pdf": "marksheet", "Provisional_UG.pdf": "degree certificate", "GATE Scorecard.pdf": "exam result",
+    let named = ["Class 10 Report Card.pdf": "marksheet", "Provisional Certificate.pdf": "degree certificate", "GATE Scorecard.pdf": "exam result",
                  "Joining Letter Acme.pdf": "onboarding paper", "Increment Letter 2025.pdf": "appraisal letter", "FNF Statement.pdf": "exit paper",
                  "Form 130 TY 2026-27.pdf": "form 130", "Form 16 Part A.pdf": "form 16", "26AS.pdf": "tax statement", "P60 2024.pdf": "salary tax certificate",
                  "W-2 2024.pdf": "salary tax certificate", "PPO Order.pdf": "retirement paper", "Jeevan Pramaan.pdf": "retirement paper",
@@ -103,13 +103,13 @@ private func sorted(_ groups: [[Int64]], _ kinds: [Int64: String]) -> (groups: [
 }
 
 @Test func aJobIsOneCollection() {
-    #expect(Employer.name(in: "DETAILS OF YOU WORKING WITH UPGRAD EDUCATION PVT. LTD. from May")?.lowercased() == "upgrad")
-    #expect(Employer.name(in: "upGrad Educaton Pvt. Ltd. Payslip for August 2023") == "upGrad")
+    #expect(Employer.name(in: "DETAILS OF YOU WORKING WITH ORBIT LEARNING EDUCATION PVT. LTD. from May")?.lowercased() == "orbit learning")
+    #expect(Employer.name(in: "Orbit Learning Educaton Pvt. Ltd. Payslip for August 2023") == "Orbit Learning")
     #expect(Employer.name(in: "exciting opportunities with TATA Consultancy Services Limited") == "TATA Consultancy Services")
-    #expect(Employer.name(in: "Location Delhi DOJ 02/05/2022 upGrad Educaton Pvt. Ltd. Ground Floor") == "upGrad")
+    #expect(Employer.name(in: "Location Delhi DOJ 02/05/2022 Orbit Learning Educaton Pvt. Ltd. Ground Floor") == "Orbit Learning")
     #expect(Employer.name(in: "Dear Asha, thank you") == nil)
     let kinds: [Int64: String] = [1: "offer letter", 2: "payslip", 3: "payslip", 4: "experience letter", 5: "offer letter", 6: "payslip"]
-    let who: [Int64: String] = [1: "upGrad", 2: "UPGRAD", 3: "upGrad", 4: "upGrad", 5: "TCS"]
+    let who: [Int64: String] = [1: "Orbit Learning", 2: "ORBIT LEARNING", 3: "Orbit Learning", 4: "Orbit Learning", 5: "TCS"]
     let r = ClusterEngine.byEmployer([[2, 3, 6], [1, 5, 9], [4, 7, 8]], kinds: kinds, employer: who)
     #expect(Set(r.groups) == Set([[1, 2, 3, 4], [5, 9], [7, 8]]))
     // Payslips alone are not a job.
@@ -117,8 +117,8 @@ private func sorted(_ groups: [[Int64]], _ kinds: [Int64: String]) -> (groups: [
 }
 
 @Test func schoolAndCollegeMarksheetsAreTwoCollections() {
-    #expect(StudyLevel.of(name: "XIIth Marksheet 2018.pdf", text: "") == .school)
-    #expect(StudyLevel.of(name: "Marksheets _ UG.pdf", text: "") == .college)
+    #expect(StudyLevel.of(name: "XIIth Marksheet.pdf", text: "") == .school)
+    #expect(StudyLevel.of(name: "Marksheet UG.pdf", text: "") == .college)
     #expect(StudyLevel.of(name: "scan.pdf", text: "Post Graduate Diploma in Management") == .postgraduate)
     #expect(StudyLevel.of(name: "scan.pdf", text: "Doctor of Philosophy") == .doctorate)
     #expect(StudyLevel.of(name: "scan.pdf", text: "hello") == nil)

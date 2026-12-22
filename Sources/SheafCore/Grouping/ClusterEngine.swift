@@ -258,7 +258,7 @@ public final class ClusterEngine: @unchecked Sendable {
         return (out.filter { $0.count >= 2 }, moved, leftOut)
     }
 
-    /// One job, one collection: at least three papers of at least two kinds from the same company ("upGrad Job"). Payslips alone
+    /// One job, one collection: at least three papers of at least two kinds from the same company ("Orbit Learning Job"). Payslips alone
     /// stay "Payslips".
     static func byEmployer(_ groups: [[Int64]], kinds: [Int64: String], employer: [Int64: String]) -> (groups: [[Int64]], moved: Set<Int64>) {
         var jobs: [String: [Int64]] = [:]
@@ -295,7 +295,7 @@ public final class ClusterEngine: @unchecked Sendable {
         let names = work.compactMap { Employer.name(in: (try? store.excerpt(fileID: $0.id, maxChars: 1500)) ?? "") }
         let by = Dictionary(grouping: names, by: { $0.lowercased() })
         guard let top = by.max(by: { ($0.value.count, $1.key) < ($1.value.count, $0.key) }), top.value.count * 10 >= work.count * 7 else { return nil }
-        // "upGrad" rather than "UPGRAD" when any paper writes it so.
+        // "Orbit Learning" rather than "ORBIT LEARNING" when any paper writes it so.
         return NameTemplate.sameSpelling(top.value).first
     }
 

@@ -3,7 +3,7 @@
 ## 0.1.8 (coming next)
 
 - Type @ and a name to open a collection or a person. Press Tab instead of Return to search inside the collection, for example "@goa hotel". Works in the quick panel, the menu bar and the main window.
-- Type > to jump somewhere, with a name if you like: "> people akash", "> graph goa", "> open rent", "> due passport". Type ? and what you want, for example "? screenshots from today", or ? alone to see everything you can type.
+- Type > to jump somewhere, with a name if you like: "> people riya", "> graph goa", "> open rent", "> due passport". Type ? and what you want, for example "? screenshots from today", or ? alone to see everything you can type.
 - Search in your own words: "I want to search for screenshots from this week", "rent agreement from the last month", "photos from november". No sign in front is needed.
 - File types, dates and sizes ("pdfs", "images from today") are looked up straight away, without the AI, also while files are being read.
 - Sheaf learns from you. Put two payslips in a collection and the next one goes there too. Open the same file for the same search twice and it comes first. Settings shows every lesson, with a button to forget it. All of it stays on this Mac.

@@ -147,7 +147,7 @@ public enum Employer {
     public static let papers: Set<String> = ["offer letter", "onboarding paper", "employment contract", "payslip", "appraisal letter", "exit paper", "experience letter"]
     private static let before: Set<String> = ["with", "for", "in", "at", "the", "to", "from", "by", "will", "entitle", "i", "working", "of", "and", "ms", "m/s", "opportunities", "is", "as", "your", "our", "that", "between", "join", "joining"]
 
-    /// "…working with upGrad Education Pvt. Ltd." → "upGrad". Read from the company's legal name, which every work paper prints.
+    /// "…working with Orbit Learning Education Pvt. Ltd." → "Orbit Learning". Read from the company's legal name, which every work paper prints.
     public static func name(in text: String) -> String? {
         let page = String(text.prefix(1500)).replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
         // The full endings first: "Inc" is also how a payslip shortens income.

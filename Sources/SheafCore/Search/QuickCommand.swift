@@ -1,6 +1,6 @@
 import Foundation
 
-/// "> people akash" taken apart: what to do, and who or what to do it with.
+/// "> people riya" taken apart: what to do, and who or what to do it with.
 public struct QuickCommand: Equatable {
     public var verb: String
     /// Nil until a space follows the first word, so "> peo" is still being typed. Empty right after the space.
