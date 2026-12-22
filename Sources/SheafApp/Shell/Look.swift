@@ -51,6 +51,8 @@ enum Look {
         func lin(_ v: Double) -> Double { v <= 0.03928 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
         return 0.2126 * lin(c.0) + 0.7152 * lin(c.1) + 0.0722 * lin(c.2) < 0.22
     }
+    /// A stamped logo: pale gold on dark cloth, ink on light cloth.
+    static func stamping(_ i: Int) -> Color { isDark(i) ? Color(red: 0.918, green: 0.863, blue: 0.698).opacity(0.9) : Theme.deep.opacity(0.62) }
     /// Lettering straight on the cloth.
     static func lettering(_ i: Int) -> Color { isDark(i) ? .white : Theme.deep }
 }
@@ -102,6 +104,7 @@ struct Book: View {
     let label: String
     let count: Int
     let cloth: Int
+    let logo: BookStamp
     var width: CGFloat = 124
     var lifted = false
 
@@ -142,10 +145,7 @@ struct Book: View {
 
     /// Pale gold on dark cloth, ink on light cloth.
     private var stamp: some View {
-        let dark = Look.isDark(cloth)
-        return SheafIcons.sized("stamp." + BookStamp.forName(label).rawValue, (width * 0.33).rounded())
-            .foregroundStyle(dark ? Color(red: 0.918, green: 0.863, blue: 0.698) : Theme.deep).opacity(dark ? 0.9 : 0.62)
-            .allowsHitTesting(false)
+        SheafIcons.sized(logo.icon, (width * 0.33).rounded()).foregroundStyle(Look.stamping(cloth)).allowsHitTesting(false)
     }
 }
 
@@ -617,6 +617,81 @@ struct TabShape: Shape {
     func path(in rect: CGRect) -> Path {
         UnevenRoundedRectangle(topLeadingRadius: radius, bottomLeadingRadius: 0, bottomTrailingRadius: 0, topTrailingRadius: radius).path(in: rect)
     }
+}
+
+/// A collection's name on a tab of its own cloth: its logo, its name, and a pencil to rename it.
+/// Clicking the logo offers the others. Stands on a `ClothLine` of the same cloth.
+struct ClothTab: View {
+    @EnvironmentObject var state: AppState
+    let name: String
+    let cloth: Int
+    /// The collection the logo belongs to; nil shows no logo.
+    var collection: Cluster?
+    var big = false
+    let renameHelp: String
+    let rename: () -> Void
+    @State private var picking = false
+    var body: some View {
+        HStack(spacing: big ? 12 : 9) {
+            if let c = collection, !c.label.isEmpty {
+                Button { picking = true } label: { SheafIcons.sized(state.stamp(c.label).icon, big ? 24 : 18).contentShape(Rectangle()) }
+                    .buttonStyle(.plain).help("Choose a logo").accessibilityLabel("Logo: \(state.stamp(c.label).title). Choose another")
+                    .popover(isPresented: $picking, arrowEdge: .bottom) { LogoPicker(collection: c) { picking = false } }
+            }
+            Text(name).font(.system(size: big ? 22 : 15, weight: .semibold)).tracking(big ? -0.3 : 0).lineLimit(1).truncationMode(.middle)
+            Button(action: rename) { SheafIcons.sized("pencil", big ? 16 : 13).contentShape(Rectangle()) }
+                .buttonStyle(.plain).help(renameHelp).accessibilityLabel(renameHelp)
+        }
+        .foregroundStyle(Look.lettering(cloth))
+        .padding(.horizontal, big ? 20 : Gap.inside).frame(height: big ? 48 : 36)
+        .background { ClothFill(index: cloth) }
+        .clipShape(TabShape(radius: big ? 9 : 7))
+    }
+}
+
+/// The preset logos, beside the book they go on. Pointing at one tries it on; clicking keeps it.
+struct LogoPicker: View {
+    @EnvironmentObject var state: AppState
+    let collection: Cluster
+    let done: () -> Void
+    @State private var trying: BookStamp?
+    var body: some View {
+        let label = collection.label, now = state.stamp(label), cloth = state.cloth(collection.id)
+        HStack(alignment: .top, spacing: Gap.panel) {
+            Book(label: label, count: collection.memberIDs.count, cloth: cloth, logo: trying ?? now, width: 104)
+            VStack(alignment: .leading, spacing: Gap.item) {
+                Text("Choose a logo").font(.lineStrong).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
+                LazyVGrid(columns: Array(repeating: GridItem(.fixed(36), spacing: 4), count: 8), spacing: 4) {
+                    ForEach(BookStamp.allCases, id: \.self) { s in
+                        Button { state.setStamp(s, for: label); done() } label: {
+                            SheafIcons.sized(s.icon, 22)
+                                .foregroundStyle(s == now ? Look.lettering(cloth) : Theme.ink)
+                                .frame(width: 36, height: 36)
+                                .background {
+                                    if s == now { ClothFill(index: cloth) } else if s == trying { Theme.sage }
+                                }
+                                .clipShape(RoundedRectangle(cornerRadius: 4))
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain).focusEffectDisabled()
+                        .onHover { trying = $0 ? s : (trying == s ? nil : trying) }
+                        .help(s.title).accessibilityLabel(s.title)
+                        .accessibilityAddTraits(s == now ? [.isButton, .isSelected] : .isButton)
+                    }
+                }
+                Button("Let Sheaf choose") { state.setStamp(nil, for: label); done() }
+                    .buttonStyle(.sheafLink).disabled(!state.hasChosenStamp(label))
+                    .help("Go back to the logo that fits the name")
+            }
+        }
+        .padding(Gap.panel)
+        .fixedSize()
+        .background(Theme.page)
+    }
+}
+
+extension BookStamp {
+    var icon: String { "stamp." + rawValue }
 }
 
 /// A real folder on the Mac, as a card folder. The ones every Mac has carry a mark: a screen for Desktop,

@@ -174,7 +174,7 @@ extension GraphicsContext {
     }
 
     /// A book lying on the table, drawn the way `Book` looks.
-    mutating func book(at c: CGPoint, width w: CGFloat, cloth: Int, label: String, count: Int, ring: Color? = nil) {
+    mutating func book(at c: CGPoint, width w: CGFloat, cloth: Int, label: String, count: Int, logo: BookStamp? = nil, ring: Color? = nil) {
         let h = w * 1.3
         let cover = CGRect(x: c.x - w / 2, y: c.y - h / 2, width: w, height: h)
         let edge = min(0.12, 0.035 + 0.014 * CGFloat(log2(Double(max(count, 1))))) * w
@@ -211,6 +211,11 @@ extension GraphicsContext {
         fill(Path(CGRect(x: box.minX, y: box.minY, width: box.width, height: ts.height + cs.height + 2 * pad + 2)), with: .color(Theme.cream))
         draw(title, in: CGRect(x: box.minX + pad, y: box.minY + pad, width: inner, height: ts.height + 1))
         draw(countText, at: CGPoint(x: box.minX + pad, y: box.minY + pad + ts.height + 2), anchor: .topLeading)
+        // The logo, in the cloth left under the label, when there is room for it.
+        let top = box.minY + ts.height + cs.height + 2 * pad + 2, room = cover.maxY - top, side = min(w * 0.3, room * 0.66)
+        if let logo, side >= 14 {
+            drawIcon(logo.icon, in: CGRect(x: box.midX - side / 2, y: top + (room - side) / 2, width: side, height: side), color: Look.stamping(cloth))
+        }
     }
 
     /// Two loose sheets, for files in no collection.

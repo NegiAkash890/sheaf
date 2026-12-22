@@ -713,6 +713,7 @@ final class AppState: ObservableObject {
         allFiles = Dictionary(uniqueKeysWithValues: everything.map { ($0.id, $0) })
         files = selectedRoot == nil ? everything : everything.filter { $0.rootID == selectedRoot }
         allClusters = all
+        stamps = store.stamps()
         if selectedRoot == nil {
             clusters = allClusters; relationships = everyEdge
         } else {
@@ -828,6 +829,14 @@ final class AppState: ObservableObject {
         libraryGroup = nil
         reload()
     }
+
+    /// The logos people chose, by lower-case collection name.
+    @Published private(set) var stamps: [String: BookStamp] = [:]
+    /// The logo on a collection's cover: the chosen one, or the one its name suggests.
+    func stamp(_ label: String) -> BookStamp { stamps[label.lowercased()] ?? BookStamp.forName(label) }
+    func hasChosenStamp(_ label: String) -> Bool { stamps[label.lowercased()] != nil }
+    /// Nil lets Sheaf choose again.
+    func setStamp(_ stamp: BookStamp?, for label: String) { store.setStamp(stamp, for: label); stamps = store.stamps(); graphRevision += 1 }
 
     /// Which cloth a collection is bound in, the same on every screen.
     func cloth(_ id: Int64) -> Int { allClusters.firstIndex { $0.id == id } ?? 0 }

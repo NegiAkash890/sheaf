@@ -12,6 +12,7 @@ struct GroupsView: View {
     @State private var naming = false
     @State private var newName = ""
     @State private var renaming: Cluster?
+    @State private var stamping: Int64?
     @State private var dropTarget: Int64?
     /// The book that is open (-1 is "Not in a collection"). Nil shows the whole bookcase.
     @State private var opened: Int64?
@@ -184,13 +185,14 @@ struct GroupsView: View {
         let lit = !highlight.isOn || c.memberIDs.contains { state.allFiles[$0].map(highlight.matches) ?? false }
         let on = opened == c.id
         // A tappable shape rather than a button: a button would keep the mouse, and the book could not be dragged.
-        return LiftingBook(label: c.label, count: c.memberIDs.count, cloth: state.cloth(c.id), width: width, on: on)
+        return LiftingBook(label: c.label, count: c.memberIDs.count, cloth: state.cloth(c.id), logo: state.stamp(c.label), width: width, on: on)
         .onTapGesture { opened = c.id }
         .accessibilityAction { opened = c.id }
         .opacity(lit ? 1 : 0.3)
         .overlay { if dropTarget == c.id { RoundedRectangle(cornerRadius: 4).strokeBorder(Theme.accent, lineWidth: 3).padding(-4) } }
         .dropDestination(for: String.self) { items, _ in drop(items, on: c.id) } isTargeted: { dropTarget = $0 ? c.id : (dropTarget == c.id ? nil : dropTarget) }
-        .draggable("group:\(c.id)") { Book(label: c.label, count: c.memberIDs.count, cloth: state.cloth(c.id), width: 74) }
+        .draggable("group:\(c.id)") { Book(label: c.label, count: c.memberIDs.count, cloth: state.cloth(c.id), logo: state.stamp(c.label), width: 74) }
+        .popover(isPresented: Binding(get: { stamping == c.id }, set: { if !$0 { stamping = nil } }), arrowEdge: .bottom) { LogoPicker(collection: c) { stamping = nil } }
         .contextMenu { bookMenu(c) }
         .help(c.description.isEmpty ? "Drag onto another collection to merge them" : c.description)
         .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
@@ -208,6 +210,7 @@ struct GroupsView: View {
 
     @ViewBuilder func bookMenu(_ c: Cluster) -> some View {
         Button("Rename") { newName = c.label; renaming = c }
+        Button("Change Logo") { stamping = c.id }.disabled(c.label.isEmpty)
         Button("Show in Library") { state.showInLibrary(group: c.id) }
         Button("Show in Graph") { state.showInGraph(group: c.id) }
         Button("Make a Folder") { state.gather(c.id) }.disabled(c.label.isEmpty)
@@ -260,11 +263,7 @@ struct GroupsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Gap.inside) {
                 if !few { Button { opened = nil } label: { Label("All collections", systemImage: "chevron.left") }.buttonStyle(.sheafLink).font(.lineStrong) }
-                // Beside each other when there is room; the buttons go below when the file details are open.
-                ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .top, spacing: Gap.inside) { about(c).frame(minWidth: 300, idealWidth: 300, maxWidth: .infinity, alignment: .leading); tools(id, c, ids: ids, allPicked: allPicked) }
-                    VStack(alignment: .leading, spacing: Gap.item) { about(c); tools(id, c, ids: ids, allPicked: allPicked) }
-                }
+                heading(id, c, ids: ids, allPicked: allPicked)
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 330), spacing: Gap.page, alignment: .top)], alignment: .leading, spacing: 0) {
                     ForEach(shown) { f in row(f, group: c?.id, loose: c?.weakIDs.contains(f.id) ?? false) }
                 }
@@ -328,20 +327,41 @@ struct GroupsView: View {
         .frame(width: 260, height: 340)
     }
 
-    func about(_ c: Cluster?) -> some View {
-        // One plain sentence; the longer reasoning is there on hover.
+    /// The open collection's name on a tab of its cloth, its tools beside it, and one plain sentence under the line.
+    /// The longer reasoning is there on hover. The tools go below when the file details leave no room.
+    func heading(_ id: Int64, _ c: Cluster?, ids: Set<Int64>, allPicked: Bool) -> some View {
         let line = c.map { $0.description.isEmpty ? $0.rationale : $0.description } ?? "Drop files here to take them out of a collection."
-        return VStack(alignment: .leading, spacing: Gap.hair) {
-            HStack(spacing: Gap.small) {
-                Text(c.map { $0.label.isEmpty ? "Naming" : $0.label } ?? "Not in a collection").font(.bigTitle).tracking(-0.3).foregroundStyle(Theme.ink)
-                    .lineLimit(2).accessibilityAddTraits(.isHeader)
-                if let c {
-                    Button { newName = c.label; renaming = c } label: { SIcon("pencil") }.buttonStyle(.plain).foregroundStyle(.secondary)
-                        .help("Rename this collection").accessibilityLabel("Rename collection")
+        return VStack(alignment: .leading, spacing: Gap.item) {
+            ViewThatFits(in: .horizontal) {
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(alignment: .bottom, spacing: Gap.inside) {
+                        nameTab(c)
+                        Spacer(minLength: Gap.inside)
+                        tools(id, c, ids: ids, allPicked: allPicked).padding(.bottom, Gap.small)
+                    }
+                    clothLine(c)
+                }
+                VStack(alignment: .leading, spacing: 0) {
+                    nameTab(c)
+                    clothLine(c)
+                    tools(id, c, ids: ids, allPicked: allPicked).padding(.top, Gap.item)
                 }
             }
             if !line.isEmpty { Text(line).font(.line).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).help(c?.rationale ?? "") }
         }
+    }
+
+    @ViewBuilder func nameTab(_ c: Cluster?) -> some View {
+        if let c {
+            ClothTab(name: c.label.isEmpty ? "Naming" : c.label, cloth: state.cloth(c.id), collection: c, big: true, renameHelp: "Rename this collection") { newName = c.label; renaming = c }
+                .accessibilityElement(children: .contain).accessibilityAddTraits(.isHeader)
+        } else {
+            Text("Not in a collection").font(.bigTitle).tracking(-0.3).foregroundStyle(Theme.ink).padding(.bottom, Gap.small).accessibilityAddTraits(.isHeader)
+        }
+    }
+
+    @ViewBuilder func clothLine(_ c: Cluster?) -> some View {
+        if let c { ClothFill(index: state.cloth(c.id)).frame(height: 4) } else { Rule(strong: true) }
     }
 
     func tools(_ id: Int64, _ c: Cluster?, ids: Set<Int64>, allPicked: Bool) -> some View {
@@ -767,12 +787,12 @@ final class GroupsCache {
 
 /// A book that lifts under the pointer and stays lifted while it is open.
 private struct LiftingBook: View {
-    let label: String, count: Int, cloth: Int
+    let label: String, count: Int, cloth: Int, logo: BookStamp
     let width: CGFloat
     let on: Bool
     @State private var hover = false
     var body: some View {
-        Book(label: label, count: count, cloth: cloth, width: width, lifted: hover || on)
+        Book(label: label, count: count, cloth: cloth, logo: logo, width: width, lifted: hover || on)
             .contentShape(Rectangle()).onHover { hover = $0 }
     }
 }

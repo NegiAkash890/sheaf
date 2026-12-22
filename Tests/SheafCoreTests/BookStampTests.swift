@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import SheafCore
 
@@ -13,4 +14,15 @@ import Testing
     // Whole words only: "Cartography" is not a car, and "Said" is not AI.
     #expect(BookStamp.forName("Cartography") == .wheat)
     #expect(BookStamp.forName("") == .wheat)
+}
+
+@Test func BookStampChoiceFollowsTheCollection() throws {
+    let path = FileManager.default.temporaryDirectory.appendingPathComponent("stamps-\(UUID().uuidString).sqlite").path
+    defer { try? FileManager.default.removeItem(atPath: path) }
+    let s = try Store(path: path)
+    s.setStamp(.trophy, for: "Case Rounds")
+    #expect(s.stamps()["case rounds"] == .trophy)
+    #expect((s.setting("userLabels") ?? "").contains("case rounds"))   // the name is kept through regrouping
+    s.setStamp(nil, for: "Case Rounds")
+    #expect(s.stamps().isEmpty)
 }

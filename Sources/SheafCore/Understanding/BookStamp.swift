@@ -1,18 +1,35 @@
 import Foundation
 
-/// The small picture stamped on a collection's cover, chosen from the words in its name.
+/// The logo stamped on a collection's cover. Sheaf picks one from the words in the name, and the person can pick another.
 /// A name that says nothing recognisable gets Sheaf's own ear of wheat.
 public enum BookStamp: String, CaseIterable, Sendable {
     case plane, house, flower, utensils, briefcase, code, receipt, bank, study, health, shield, scales
-    case camera, film, music, book, chart, car, card, palette, box, calendar, sport, slides, robot, wheat
+    case camera, film, music, book, chart, car, card, palette, box, calendar, sport, slides, robot
+    case heart, star, gift, trophy, game, leaf, globe, baby, paw, key, tools, idea, mail, family, wheat
+
+    /// What the logo is called, for the pointer and for VoiceOver.
+    public var title: String {
+        switch self {
+        case .plane: "Travel"; case .house: "Home"; case .flower: "Nature"; case .utensils: "Food"; case .briefcase: "Work"
+        case .code: "Code"; case .receipt: "Bills"; case .bank: "Money"; case .study: "Study"; case .health: "Health"
+        case .shield: "Insurance"; case .scales: "Legal"; case .camera: "Photos"; case .film: "Video"; case .music: "Music"
+        case .book: "Reading"; case .chart: "Charts"; case .car: "Car"; case .card: "Identity"; case .palette: "Design"
+        case .box: "Box"; case .calendar: "Dates"; case .sport: "Sport"; case .slides: "Slides"; case .robot: "AI"
+        case .heart: "Heart"; case .star: "Star"; case .gift: "Gifts"; case .trophy: "Awards"; case .game: "Games"
+        case .leaf: "Leaf"; case .globe: "World"; case .baby: "Baby"; case .paw: "Pets"; case .key: "Keys"
+        case .tools: "Repairs"; case .idea: "Ideas"; case .mail: "Letters"; case .family: "Family"; case .wheat: "Wheat"
+        }
+    }
 
     /// Tried in this order, so "Rent receipts" is a house and "Insurance bills" a shield.
     private static let words: [(BookStamp, Set<String>)] = [
+        (.trophy, ["award", "competition", "contest", "hackathon", "prize"]),
         (.shield, ["insurance", "policy", "policies", "warranty", "warranties", "security"]),
         (.health, ["medical", "health", "hospital", "prescription", "doctor", "clinic", "lab", "dental", "medicine", "vaccine", "vaccination"]),
         (.house, ["rental", "rent", "lease", "flat", "apartment", "home", "house", "property", "housing", "hostel", "tenant", "landlord", "electricity"]),
         (.plane, ["trip", "travel", "flight", "visa", "holiday", "vacation", "tour", "hotel", "itinerary", "boarding"]),
-        (.flower, ["bird", "flower", "nature", "garden", "plant", "animal", "wildlife", "pet"]),
+        (.flower, ["bird", "flower", "nature", "garden", "plant", "wildlife"]),
+        (.paw, ["pet", "animal", "dog", "cat", "vet"]),
         (.utensils, ["food", "recipe", "grocery", "groceries", "restaurant", "cooking", "menu", "kitchen", "meal"]),
         (.briefcase, ["career", "job", "resume", "resumes", "cv", "interview", "offer", "hiring", "employment", "placement", "internship", "recruitment"]),
         (.bank, ["bank", "finance", "financial", "tax", "taxes", "investment", "salary", "payslip", "loan", "pension", "stock", "accounting"]),
@@ -26,6 +43,12 @@ public enum BookStamp: String, CaseIterable, Sendable {
         (.camera, ["photo", "picture", "image", "screenshot", "camera", "portrait", "wallpaper"]),
         (.film, ["video", "movie", "film", "recording"]),
         (.music, ["music", "song", "audio", "playlist", "podcast"]),
+        (.game, ["game", "gaming"]),
+        (.gift, ["gift", "birthday"]),
+        (.family, ["family", "kid", "children"]),
+        (.tools, ["repair", "maintenance", "tool", "hardware"]),
+        (.idea, ["idea", "brainstorm", "startup"]),
+        (.mail, ["mail", "email", "letter", "correspondence"]),
         (.car, ["car", "vehicle", "bike", "driving", "scooter"]),
         (.card, ["identity", "id", "aadhaar", "certificate", "licence", "license", "passport", "personal"]),
         (.palette, ["design", "brand", "branding", "logo", "art", "icon", "illustration", "poster"]),

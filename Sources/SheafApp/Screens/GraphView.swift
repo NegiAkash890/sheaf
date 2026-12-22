@@ -1150,7 +1150,7 @@ struct GraphView: View {
         let count = sizes[n.id] ?? 0, w = box.width / 1.08
         let ring: Color? = keyed ? Theme.ink : nil
         if n.id == GraphView.looseID { ctx.looseSheets(at: n.at, width: w, count: count, ring: ring) }
-        else { ctx.book(at: n.at, width: w, cloth: state.cloth(n.id), label: groupName[n.id] ?? "", count: count, ring: ring) }
+        else { ctx.book(at: n.at, width: w, cloth: state.cloth(n.id), label: groupName[n.id] ?? "", count: count, logo: state.stamp(groupName[n.id] ?? ""), ring: ring) }
         if misplaced > 0 {
             // A yellow slip sticking out of the top: how many files may belong elsewhere.
             let slip = CGRect(x: box.minX + w * 0.62, y: box.minY - 11, width: 20, height: 19)

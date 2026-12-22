@@ -195,19 +195,13 @@ struct OrganiseView: View {
     /// A folder's divider: its name lettered on a cloth tab, standing on a line of the same cloth.
     func header(_ folder: String) -> some View {
         let existing = layout.existing[folder] ?? true
-        let c = cloth(of: folder), ops = byFolder[folder] ?? []
+        let home = collection(of: folder), c = home.map { state.cloth($0.id) } ?? 0, ops = byFolder[folder] ?? []
         let all = !ops.isEmpty && ops.allSatisfy { $0.approved }
         return VStack(spacing: 0) {
             HStack(alignment: .bottom, spacing: Gap.inside) {
-                HStack(spacing: 10) {
-                    Text(FolderTrail.tidy(rel(folder))).font(.system(size: 15, weight: .semibold)).lineLimit(1).truncationMode(.middle)
-                    Button { newName = (folder as NSString).lastPathComponent; renaming = folder } label: { SheafIcons.sized("pencil", 13).contentShape(Rectangle()) }
-                        .buttonStyle(.plain).help("Rename this folder").accessibilityLabel("Rename folder")
+                ClothTab(name: FolderTrail.tidy(rel(folder)), cloth: c, collection: home, renameHelp: "Rename this folder") {
+                    newName = (folder as NSString).lastPathComponent; renaming = folder
                 }
-                .foregroundStyle(Look.lettering(c))
-                .padding(.horizontal, Gap.inside).frame(height: 36)
-                .background { ClothFill(index: c) }
-                .clipShape(TabShape(radius: 7))
                 Text("\(existing ? "Existing folder" : "New folder"), \(ops.count) \(ops.count == 1 ? "file" : "files")")
                     .font(.line).foregroundStyle(.secondary).lineLimit(1).fixedSize().padding(.bottom, 9)
                 Spacer(minLength: Gap.small)
@@ -222,11 +216,11 @@ struct OrganiseView: View {
         .dropDestination(for: String.self) { items, _ in drop(items, on: folder) } isTargeted: { dropTarget = $0 ? folder : (dropTarget == folder ? nil : dropTarget) }
     }
 
-    /// A folder takes the cloth of the collection most of its files come from.
-    func cloth(of folder: String) -> Int {
+    /// A folder takes the cloth and logo of the collection most of its files come from.
+    func collection(of folder: String) -> Cluster? {
         let ids = Set((byFolder[folder] ?? []).map(\.fileID))
-        let best = state.clusters.max { a, b in a.memberIDs.filter(ids.contains).count < b.memberIDs.filter(ids.contains).count }
-        return best.map { state.cloth($0.id) } ?? 0
+        let shared = state.clusters.map { (c: $0, n: $0.memberIDs.filter(ids.contains).count) }.filter { $0.n > 0 }
+        return shared.max { $0.n < $1.n }?.c
     }
 
     /// Two lines per file: its new name, then why it is going there and where it is now. Everything else is in the detail panel.

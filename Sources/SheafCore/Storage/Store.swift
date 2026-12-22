@@ -795,8 +795,37 @@ public final class Store: @unchecked Sendable {
             try db.run("UPDATE clusters SET label=? WHERE id=?", [.text(label), .int(id)])
             try db.run("UPDATE pins SET label=? WHERE label=?", [.text(label), .text(old)])
         }
+        carryStamp(from: old, to: label)
         rememberUserLabel(label)
     }
+    // MARK: Logos
+
+    /// The logos people chose for their collections, by lower-case name. Kept by name, like the names people type,
+    /// because regrouping makes new rows for the same collections.
+    public func stamps() -> [String: BookStamp] {
+        guard let d = setting("stamps")?.data(using: .utf8), let m = try? JSONDecoder().decode([String: String].self, from: d) else { return [:] }
+        return m.compactMapValues(BookStamp.init(rawValue:))
+    }
+    /// Nil hands the choice back to Sheaf. A chosen logo also keeps the collection's name through regrouping, so the two stay together.
+    public func setStamp(_ stamp: BookStamp?, for label: String) {
+        guard !label.isEmpty else { return }
+        var m = stamps()
+        m[label.lowercased()] = stamp
+        saveStamps(m)
+        if stamp != nil { rememberUserLabel(label) }
+    }
+    private func saveStamps(_ m: [String: BookStamp]) {
+        guard let d = try? JSONEncoder().encode(m.mapValues(\.rawValue)) else { return }
+        setSetting("stamps", String(decoding: d, as: UTF8.self))
+    }
+    /// A renamed collection keeps its chosen logo. The old name keeps it too, so undoing the rename brings it back.
+    private func carryStamp(from old: String, to new: String) {
+        var m = stamps()
+        guard let s = m[old.lowercased()] else { return }
+        m[new.lowercased()] = s
+        saveStamps(m)
+    }
+
     /// Hands files back to automatic grouping.
     public func unpin(fileIDs: [Int64]) throws {
         for f in fileIDs { try db.run("DELETE FROM pins WHERE file_id=?", [.int(f)]) }
@@ -868,6 +897,7 @@ public final class Store: @unchecked Sendable {
         let newFolder = (folder as NSString).deletingLastPathComponent + "/" + name
         guard newFolder != folder else { return }
         var renamedLabel: String?
+        var renamedFrom = ""
         try db.transaction {
             for r in try db.query("SELECT id, dst FROM plan_ops WHERE plan_id=? AND status='proposed'", [.int(planID)]) {
                 guard let dst = r["dst"].string, (dst as NSString).deletingLastPathComponent == folder else { continue }
@@ -882,13 +912,14 @@ public final class Store: @unchecked Sendable {
             if !label.isEmpty, let cid = try db.query("SELECT id FROM clusters WHERE label=?", [.text(label)]).first?["id"].int {
                 try db.run("UPDATE clusters SET label=? WHERE id=?", [.text(name), .int(cid)])
                 try db.run("UPDATE pins SET label=? WHERE label=?", [.text(name), .text(label)])
+                renamedFrom = label
                 label = name
                 renamedLabel = name
             }
             try db.run("INSERT OR REPLACE INTO plan_folders(plan_id, folder, note, existing, group_label) VALUES(?,?,?,?,?)",
                        [.int(planID), .text(newFolder), .text(old?.note ?? ""), .int(exists ? 1 : 0), .text(label)])
         }
-        if let n = renamedLabel { rememberUserLabel(n) }
+        if let n = renamedLabel { carryStamp(from: renamedFrom, to: n); rememberUserLabel(n) }
     }
 
     /// Sends one proposed move to a different destination folder of the same plan. The file

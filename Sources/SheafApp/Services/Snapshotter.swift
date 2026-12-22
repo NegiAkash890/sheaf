@@ -134,6 +134,16 @@ enum Snapshotter {
                     }
                 }
             }
+            if let c = state.clusters.first {
+                let h = NSHostingView(rootView: LogoPicker(collection: c) {}.environmentObject(state))
+                let w = NSWindow(contentRect: NSRect(origin: .zero, size: h.fittingSize), styleMask: [.titled], backing: .buffered, defer: false)
+                w.contentView = h; w.center(); w.orderFront(nil)
+                try? await Task.sleep(nanoseconds: 900_000_000)
+                if let img = windowServerImage(w) {
+                    try? NSBitmapImageRep(cgImage: img).representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent("logo-picker.png"))
+                }
+                w.orderOut(nil)
+            }
             let host = QuickPanel.content(MenuBarPanel().environmentObject(state).tint(Theme.accent).focusEffectDisabled())
             let panel = NSWindow(contentRect: NSRect(origin: .zero, size: host.fittingSize), styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false)
             QuickPanel.dress(panel)
