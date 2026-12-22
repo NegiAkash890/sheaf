@@ -73,7 +73,7 @@ private func sorted(_ groups: [[Int64]], _ kinds: [Int64: String]) -> (groups: [
 }
 
 @Test func thePapersMostPeopleKeepAreKnown() {
-    let named = ["Domicile _ UP.pdf": "government certificate", "COVID _ Dose 1 + 2.pdf": "medical paper", "EPFO Form.pdf": "investment paper",
+    let named = ["Domicile _ UP.pdf": "government certificate", "COVID _ Dose 1 + 2.pdf": "medical paper", "EPFO Form.pdf": "retirement paper",
                  "Sale Deed Flat 4B.pdf": "property paper", "RC Book.pdf": "vehicle paper", "Home Loan Sanction Letter.pdf": "loan paper",
                  "Cover Letter Acme.docx": "cover letter", "Wedding Invitation.jpg": "invitation", "NDA _ Acme.pdf": "agreement",
                  "Birth Certificate.pdf": "government certificate", "Hotel Voucher Goa.pdf": "hotel booking"]
@@ -84,6 +84,49 @@ private func sorted(_ groups: [[Int64]], _ kinds: [Int64: String]) -> (groups: [
     #expect(DocKind.guess(name: "scan.pdf", text: "Payslip Gross earnings 50,000 Employees Provident Fund 1,800") == "payslip")
     #expect(DocKind.shelf("lab report") == "medical paper")
     #expect(DocKind.ownShelf.map(DocKind.shelf).allSatisfy { ClusterEngine.kindNames[$0] != nil })
+    // Every line of the table is read, and every kind has a name.
+    #expect(PaperCatalogue.papers.count == PaperCatalogue.table.split(separator: "\n").count)
+    #expect(PaperCatalogue.byKind.values.allSatisfy { $0.title != "-" })
+    #expect(Set(PaperCatalogue.papers.map(\.stage)) == Set(LifeStage.allCases))
+}
+
+@Test func aLifeInPapers() {
+    let named = ["Class 10 Report Card.pdf": "marksheet", "Provisional_UG.pdf": "degree certificate", "GATE Scorecard.pdf": "exam result",
+                 "Joining Letter Acme.pdf": "onboarding paper", "Increment Letter 2025.pdf": "appraisal letter", "FNF Statement.pdf": "exit paper",
+                 "Form 130 TY 2026-27.pdf": "form 130", "Form 16 Part A.pdf": "form 16", "26AS.pdf": "tax statement", "P60 2024.pdf": "salary tax certificate",
+                 "W-2 2024.pdf": "salary tax certificate", "PPO Order.pdf": "retirement paper", "Jeevan Pramaan.pdf": "retirement paper",
+                 "Will and Testament.pdf": "legal paper", "Rent Receipt May.pdf": "rent receipt", "Home Loan Statement.pdf": "loan paper",
+                 "Ration Card.jpg": "identity", "DBMS Assignment 2.pdf": "assignment", "Goa Itinerary.docx": "trip plan"]
+    for (name, kind) in named { #expect(DocKind.guess(name: name, text: "") == kind) }
+    #expect(DocKind.guess(name: "scan.pdf", text: "FORM NO. 130\nPART A") == "form 130")
+    #expect(PaperCatalogue.stage(of: "payslip") == .work && PaperCatalogue.stage(of: "retirement paper") == .retirement)
+}
+
+@Test func aJobIsOneCollection() {
+    #expect(Employer.name(in: "DETAILS OF YOU WORKING WITH UPGRAD EDUCATION PVT. LTD. from May")?.lowercased() == "upgrad")
+    #expect(Employer.name(in: "upGrad Educaton Pvt. Ltd. Payslip for August 2023") == "upGrad")
+    #expect(Employer.name(in: "exciting opportunities with TATA Consultancy Services Limited") == "TATA Consultancy Services")
+    #expect(Employer.name(in: "Dear Asha, thank you") == nil)
+    let kinds: [Int64: String] = [1: "offer letter", 2: "payslip", 3: "payslip", 4: "experience letter", 5: "offer letter", 6: "payslip"]
+    let who: [Int64: String] = [1: "upGrad", 2: "UPGRAD", 3: "upGrad", 4: "upGrad", 5: "TCS"]
+    let r = ClusterEngine.byEmployer([[2, 3, 6], [1, 5, 9], [4, 7, 8]], kinds: kinds, employer: who)
+    #expect(Set(r.groups) == Set([[1, 2, 3, 4], [5, 9], [7, 8]]))
+    // Payslips alone are not a job.
+    #expect(ClusterEngine.byEmployer([[2, 3, 6]], kinds: kinds, employer: [2: "A", 3: "A", 6: "A"]).moved.isEmpty)
+}
+
+@Test func schoolAndCollegeMarksheetsAreTwoCollections() {
+    #expect(StudyLevel.of(name: "XIIth Marksheet 2018.pdf", text: "") == .school)
+    #expect(StudyLevel.of(name: "Marksheets _ UG.pdf", text: "") == .college)
+    #expect(StudyLevel.of(name: "scan.pdf", text: "Post Graduate Diploma in Management") == .postgraduate)
+    #expect(StudyLevel.of(name: "scan.pdf", text: "Doctor of Philosophy") == .doctorate)
+    #expect(StudyLevel.of(name: "scan.pdf", text: "hello") == nil)
+    var kinds: [Int64: String] = [:]
+    for i in Int64(1)...6 { kinds[i] = "marksheet" }
+    let level: [Int64: StudyLevel] = [1: .school, 2: .school, 3: .school, 4: .college, 5: .college]
+    #expect(Set(ClusterEngine.byLevel([Array(Int64(1)...6)], kinds: kinds, level: level)) == Set([[1, 2, 3, 6], [4, 5]]))
+    // One from college is not a collection.
+    #expect(ClusterEngine.byLevel([[1, 2, 3, 4]], kinds: kinds, level: level) == [[1, 2, 3, 4]])
 }
 
 @Test func anAlbumIsNamedAfterWhatMostOfItShows() {

@@ -26,7 +26,7 @@ public struct Lesson: Identifiable, Equatable {
 
 public enum Learning {
     /// These say little about where a paper belongs: a receipt or a ticket goes with its trip or its flat, not with other receipts.
-    static let goAnywhere: Set<String> = ["receipt", "ticket", "certificate", "photo", "portrait photo", "software", "hotel booking", "visa paper", "invitation", "manual", "agreement", "question paper"]
+    static let goAnywhere: Set<String> = Set(PaperCatalogue.papers.filter { $0.shelf != .own }.map(\.kind)).union(["photo"])
     static let small: Set<String> = ["the", "a", "an", "and", "for", "with", "from", "of", "in", "on", "to", "my", "is", "are", "was", "does", "do", "did", "when", "what", "where", "who", "how", "file", "files", "find", "show"]
 
     /// A search as the set of words that matter, so "my rent agreement" and "agreement rent" are the same search.

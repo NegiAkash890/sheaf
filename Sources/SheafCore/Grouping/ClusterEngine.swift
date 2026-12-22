@@ -216,8 +216,8 @@ public final class ClusterEngine: @unchecked Sendable {
     /// two or more are looking for it, they start one, named after what set them apart. A single one with nowhere to go is left
     /// out of a collection that is clearly something else, and otherwise stays.
     /// `sure` holds only the kinds there is no doubt about; `kinds` holds every guess.
-    static let jobPapers: Set<String> = ["offer letter", "experience letter", "payslip"]
-    static let taxPapers: Set<String> = ["form 16", "tax return", "payslip"]
+    static let jobPapers = Employer.papers
+    static let taxPapers: Set<String> = ["form 16", "form 130", "tax return", "payslip"]
 
     static func sortByKind(_ groups: [[Int64]], kinds: [Int64: String], sure: [Int64: String]) -> (groups: [[Int64]], moved: Set<Int64>, leftOut: Set<Int64>) {
         // What a collection plainly is: six in ten of its files are of one kind.
@@ -256,6 +256,54 @@ public final class ClusterEngine: @unchecked Sendable {
             moved.formUnion(files)
         }
         return (out.filter { $0.count >= 2 }, moved, leftOut)
+    }
+
+    /// One job, one collection: at least three papers of at least two kinds from the same company ("upGrad Job"). Payslips alone
+    /// stay "Payslips".
+    static func byEmployer(_ groups: [[Int64]], kinds: [Int64: String], employer: [Int64: String]) -> (groups: [[Int64]], moved: Set<Int64>) {
+        var jobs: [String: [Int64]] = [:]
+        for g in groups { for f in g { if let e = employer[f], let k = kinds[f], jobPapers.contains(k) { jobs[e.lowercased(), default: []].append(f) } } }
+        let real = jobs.filter { j in j.value.count >= 3 && Set(j.value.compactMap { kinds[$0] }).count >= 2 }
+        let moved = Set(real.values.flatMap { $0 })
+        guard !moved.isEmpty else { return (groups, []) }
+        let rest = groups.map { $0.filter { !moved.contains($0) } }.filter { $0.count >= 2 }
+        return (rest + real.sorted { $0.key < $1.key }.map { $0.value.sorted() }, moved)
+    }
+
+    /// Marksheets from school and from college are two collections once each has two. Those that do not say stay with the larger.
+    static func byLevel(_ groups: [[Int64]], kinds: [Int64: String], level: [Int64: StudyLevel]) -> [[Int64]] {
+        var out: [[Int64]] = []
+        for g in groups {
+            let studies = g.filter { f in kinds[f].map { levelled.contains($0) } ?? false }
+            var parts: [StudyLevel: [Int64]] = [:]
+            for f in g { if let l = level[f] { parts[l, default: []].append(f) } }
+            let real = parts.filter { $0.value.count >= 2 }
+            guard studies.count * 10 >= g.count * 6, real.count >= 2 else { out.append(g); continue }
+            let order = StudyLevel.allCases.filter { real[$0] != nil }
+            let largest = order.max { real[$0]!.count < real[$1]!.count }!
+            let placed = Set(order.flatMap { real[$0]! })
+            for l in order { out.append((real[l]! + (l == largest ? g.filter { !placed.contains($0) } : [])).sorted()) }
+        }
+        return out
+    }
+    static let levelled: Set<String> = ["marksheet", "degree certificate", "exam result", "admission letter"]
+
+    /// The company at least seven in ten of these work papers are from.
+    func commonEmployer(_ members: [FileRecord], kinds: [Int64: String]) -> String? {
+        let work = members.filter { f in kinds[f.id].map { ClusterEngine.jobPapers.contains($0) } ?? false }
+        guard work.count >= 3, work.count * 10 >= members.count * 7, Set(work.compactMap { kinds[$0.id] }).count >= 2 else { return nil }
+        let names = work.compactMap { Employer.name(in: (try? store.excerpt(fileID: $0.id, maxChars: 1500)) ?? "") }
+        let by = Dictionary(grouping: names, by: { $0.lowercased() })
+        guard let top = by.max(by: { ($0.value.count, $1.key) < ($1.value.count, $0.key) }), top.value.count * 10 >= work.count * 7 else { return nil }
+        // "upGrad" rather than "UPGRAD" when any paper writes it so.
+        return NameTemplate.sameSpelling(top.value).first
+    }
+
+    /// "School" when at least seven in ten of these marksheets are from school.
+    func commonLevel(_ members: [FileRecord]) -> StudyLevel? {
+        let levels = members.compactMap { StudyLevel.of(name: $0.name, text: (try? store.excerpt(fileID: $0.id, maxChars: 800)) ?? "") }
+        guard let top = Dictionary(grouping: levels, by: { $0 }).max(by: { $0.value.count < $1.value.count }), top.value.count * 10 >= members.count * 7 else { return nil }
+        return top.key
     }
 
     /// What a name promises. "Tickets" is only true of tickets and "Source Code" only of code; a name from the writing model that
@@ -463,18 +511,7 @@ public final class ClusterEngine: @unchecked Sendable {
 
     /// A plain name from the kind of papers most of the group is ("ID Documents"), for when the model's
     /// name was only a person's name.
-    static let kindNames: [String: String] = ["resume": "Resumes", "certificate": "Certificates", "marksheet": "Marksheets", "admit card": "Admit Cards",
-                     "offer letter": "Offer Letters", "experience letter": "Experience Letters", "identity": "ID Documents",
-                     "payslip": "Payslips", "receipt": "Receipts", "bank statement": "Bank Statements",
-                     "transfer certificate": "School Certificates", "job description": "Job Descriptions",
-                     "software": "Software Files", "photo": "Photos", "portrait photo": "Portrait Photos",
-                     "course certificate": "Course Certificates", "tax return": "Tax Returns", "form 16": "Form 16",
-                     "utility bill": "Utility Bills", "rent agreement": "Rent Agreements", "insurance policy": "Insurance Papers",
-                     "medical paper": "Medical Papers", "ticket": "Tickets",
-                     "government certificate": "Government Certificates", "vehicle paper": "Vehicle Papers", "property paper": "Property Papers",
-                     "loan paper": "Loan Papers", "investment paper": "Investment Papers", "cover letter": "Cover Letters",
-                     "recommendation letter": "Recommendation Letters", "visa paper": "Visa Papers", "hotel booking": "Hotel Bookings",
-                     "invitation": "Invitations", "question paper": "Question Papers", "manual": "Manuals", "agreement": "Agreements"]
+    static let kindNames: [String: String] = PaperCatalogue.byKind.mapValues(\.title).merging(["photo": "Photos"]) { a, _ in a }
     static let imageKinds: Set<String> = ["photo", "portrait photo"]
     static func kindLabel(_ ids: [Int64], kinds: [Int64: String]) -> String {
         let names = kindNames
@@ -615,8 +652,15 @@ public final class ClusterEngine: @unchecked Sendable {
         if let p = pictureName(members) { return p }
         let kinds = memberKinds(members)
         let counts = Dictionary(grouping: kinds.values, by: { $0 }).mapValues(\.count)
-        if let top = counts.max(by: { $0.value < $1.value }), top.key != "software", top.key != "photo",
+        if let company = commonEmployer(members, kinds: kinds) {
+            let short = company.split(separator: " ").prefix(2).joined(separator: " ")
+            return (tidy("\(short) Job") ?? "Job Papers", "Offer letters, payslips and other papers from \(company).")
+        }
+        if let top = counts.max(by: { $0.value < $1.value }), top.key != "software", top.key != "photo", !DocKind.topical.contains(top.key),
            top.value * 10 >= members.count * 7 {
+            if ClusterEngine.levelled.contains(top.key), let l = commonLevel(members), let title = ClusterEngine.kindNames[top.key] {
+                return ("\(l.rawValue) \(title)", "\(members.count) \(title.lowercased()) from \(l == .school ? "school" : "\(l.rawValue) studies").")
+            }
             let label = ClusterEngine.kindLabel(members.map(\.id), kinds: kinds)
             if label != "Related Files" { return (label, "\(members.count) \(label.lowercased()).") }
         }
@@ -655,8 +699,9 @@ public final class ClusterEngine: @unchecked Sendable {
     /// "pic:illustration:sprig" (pictures of one kind sharing a file-name word). Nil otherwise.
     func evidenceKey(_ g: [Int64], files: [Int64: FileRecord], kinds: [Int64: String]) -> String? {
         let counts = Dictionary(grouping: g.compactMap { kinds[$0] }, by: { $0 }).mapValues(\.count)
+        if let company = commonEmployer(g.compactMap { files[$0] }, kinds: kinds) { return "job:" + company.lowercased() }
         if let top = counts.max(by: { $0.value < $1.value }), !DocKind.broadKinds.contains(top.key), top.key != "portrait photo",
-           top.value * 10 >= g.count * 7 { return "kind:" + top.key }
+           !DocKind.topical.contains(top.key), top.value * 10 >= g.count * 7 { return "kind:" + top.key }
         let members = g.compactMap { files[$0] }
         var pics: [ImageKind] = []
         for f in members where TextExtractor.isImage(path: f.path, uti: f.uti) {
@@ -776,10 +821,20 @@ public final class ClusterEngine: @unchecked Sendable {
         let edges = inDataset.isEmpty ? allEdges : allEdges.filter { !inDataset.contains($0.key.a) && !inDataset.contains($0.key.b) }
         let graded = ClusterEngine.refine(ClusterEngine.communities(nodes: files.keys.filter { !inDataset.contains($0) }, edges: edges)
             .map { $0.filter { pins[$0] == nil } }.filter { $0.count >= 2 }, edges: edges, splitAbove: split, thin: thin, kinds: kinds)
-        let apart = ClusterEngine.sortByKind(graded.groups, kinds: kinds, sure: sure)
+        var employer: [Int64: String] = [:], level: [Int64: StudyLevel] = [:]
+        for (id, k) in kinds {
+            guard let f = files[id] else { continue }
+            if ClusterEngine.jobPapers.contains(k) { employer[id] = Employer.name(in: (try? store.excerpt(fileID: id, maxChars: 1500)) ?? "") }
+            else if ClusterEngine.levelled.contains(k) { level[id] = StudyLevel.of(name: f.name, text: (try? store.excerpt(fileID: id, maxChars: 800)) ?? "") }
+        }
+        // First by the job, then by the kind of paper, then school from college.
+        let jobs = ClusterEngine.byEmployer(graded.groups, kinds: kinds, employer: employer)
+        var apart = ClusterEngine.sortByKind(jobs.groups, kinds: kinds, sure: sure)
+        apart.moved.formUnion(jobs.moved)
         var keys: [[Int64]: String] = [:]
         for g in apart.groups { keys[g] = evidenceKey(g, files: files, kinds: kinds) }
-        let groups = ClusterEngine.mergeSameKind(apart.groups, key: { keys[$0] }, limit: split)
+        let merged = ClusterEngine.mergeSameKind(apart.groups, key: { keys[$0] }, limit: split)
+        let groups = ClusterEngine.byLevel(merged, kinds: kinds, level: level)
         var tier = graded.tier
         for f in apart.moved { tier[f] = .strong }
         for f in apart.leftOut { tier[f] = .veryWeak }
