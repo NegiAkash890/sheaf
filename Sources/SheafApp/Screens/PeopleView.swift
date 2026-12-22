@@ -27,37 +27,15 @@ struct PeopleView: View {
     }
 
     var body: some View {
-        HSplitView {
-            VStack(spacing: 0) {
-                Picker("", selection: Binding(get: { kind }, set: { kind = $0 })) {
-                    ForEach(Self.kinds, id: \.id) { Label($0.label, systemImage: $0.icon).tag($0.id) }
-                }
-                .pickerStyle(.segmented).labelsHidden().padding(10)
-                TextField("Filter names", text: $filter).textFieldStyle(.roundedBorder).padding(.horizontal, 10).padding(.bottom, 8)
-                Divider()
-                if !loaded {
-                    ProgressView().controlSize(.small).frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else if entries.isEmpty {
-                    ContentUnavailableView(names.files.isEmpty ? "No names yet" : "No matches", systemImage: "person.crop.circle.badge.questionmark",
-                                           description: Text(names.files.isEmpty ? "Names appear once Sheaf has read your files." : "Try another spelling."))
-                } else {
-                    if mode == .grid {
-                        ScrollView {
-                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 104, maximum: 150), spacing: 10)], spacing: 10) {
-                                ForEach(entries, id: \.id) { e in nameTile(e) }
-                            }.padding(10)
-                        }
-                    } else {
-                    List(entries, id: \.id, selection: $chosen) { e in
-                        HStack { Text(e.name).lineLimit(1); Spacer(); Text("\(e.count)").foregroundStyle(.secondary).monospacedDigit() }
-                            .tag(e.id)
-                    }
-                    }
-                }
+        VStack(alignment: .leading, spacing: Gap.panel) {
+            PageHeader("People", detail: "Everyone and everywhere named inside your files")
+            HStack(alignment: .top, spacing: Gap.section) {
+                nameList.frame(width: mode == .grid ? 320 : 280)
+                detail.frame(minWidth: 380, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
-            .frame(minWidth: 230, idealWidth: mode == .grid ? 330 : 270, maxWidth: 420, maxHeight: .infinity, alignment: .top)
-            detail.frame(minWidth: 380, maxWidth: .infinity, maxHeight: .infinity)
         }
+        .pageMargins()
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .navigationTitle("People")
         .toolbar { ToolbarItem(placement: .automatic) { ViewModePicker(mode: $mode) } }
         .task(id: "\(state.files.count)-\(state.graphRevision)") {
@@ -65,11 +43,47 @@ struct PeopleView: View {
             loaded = true
             if chosen == nil || names.names[chosen ?? -1] == nil { chosen = entries.first?.id }
         }
-        .onChange(of: kind) { _, _ in chosen = entries.first?.id }
+        // Picking a tab opens its first name, unless a name of that kind was the reason for the switch.
+        .onChange(of: kind) { _, k in if chosen.flatMap({ names.types[$0] }) != k { chosen = entries.first?.id } }
         .onAppear {
             if !loaded, let c = state.cachedConfidentNames() { names = c; loaded = true }
+            if let asked = state.peopleChosen { chosen = asked; state.peopleChosen = nil }
             if chosen == nil { chosen = entries.first?.id }
         }
+    }
+
+    /// The three kinds, a filter, and the names themselves.
+    var nameList: some View {
+        VStack(alignment: .leading, spacing: Gap.inside) {
+            Picker("", selection: Binding(get: { kind }, set: { kind = $0 })) {
+                ForEach(Self.kinds, id: \.id) { Label($0.label, systemImage: $0.icon).tag($0.id) }
+            }
+            .pickerStyle(.segmented).labelsHidden().controlSize(.large)
+            TextField("Filter names", text: $filter).textFieldStyle(.roundedBorder).controlSize(.large)
+            if !loaded {
+                ProgressView().controlSize(.small).frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if entries.isEmpty {
+                ContentUnavailableView(names.files.isEmpty ? "No names yet" : "No matches", systemImage: "person.crop.circle.badge.questionmark",
+                                       description: Text(names.files.isEmpty ? "Names appear once Sheaf has read your files." : "Try another spelling."))
+            } else {
+                if mode == .grid {
+                    ScrollView {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 104, maximum: 150), spacing: 10)], spacing: 10) {
+                            ForEach(entries, id: \.id) { e in nameTile(e) }
+                        }
+                    }
+                } else {
+                List(entries, id: \.id, selection: $chosen) { e in
+                    HStack { Text(e.name).font(.line).lineLimit(1); Spacer(); Text("\(e.count)").font(.note).foregroundStyle(.secondary).monospacedDigit() }
+                        .frame(height: 28)
+                        .tag(e.id)
+                }
+                .listStyle(.sidebar).scrollContentBackground(.hidden)
+                .padding(.horizontal, -Gap.small)      // the list insets its rows; this puts them back on the margin
+                }
+            }
+        }
+        .frame(maxHeight: .infinity, alignment: .top)
     }
 
     @ViewBuilder var detail: some View {
@@ -77,50 +91,38 @@ struct PeopleView: View {
             let files = ids.compactMap { state.allFiles[$0] }.sorted { max($0.ctime, $0.mtime) > max($1.ctime, $1.mtime) }
             let together = alongside(id, files: Set(ids))
             let groups = collections(of: Set(ids))
-            VStack(alignment: .leading, spacing: 0) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(name).font(.title.weight(.semibold)).textSelection(.enabled)
-                    Text("\(files.count) file\(files.count == 1 ? "" : "s") mention this \(["person": "person", "organisation": "organisation", "place": "place"][names.types[id] ?? ""] ?? "name")")
-                        .foregroundStyle(.secondary)
-                    if !groups.isEmpty {
-                        FlowRow(items: groups.prefix(6).map { ($0.label, "\($0.count)") }) { label in
-                            if let g = groups.first(where: { $0.label == label }) { state.showGroup(g.id) }
+            VStack(alignment: .leading, spacing: Gap.inside) {
+                VStack(alignment: .leading, spacing: Gap.hair) {
+                    Text(name).font(.blockTitle).foregroundStyle(Theme.ink).textSelection(.enabled).accessibilityAddTraits(.isHeader)
+                    Text(files.count == 1 ? "1 file mentions this \(kindWord(id))" : "\(files.count) files mention this \(kindWord(id))")
+                        .font(.line).foregroundStyle(.secondary)
+                }
+                if !groups.isEmpty {
+                    FlowLayout(spacing: Gap.small) {
+                        ForEach(groups.prefix(6), id: \.id) { g in
+                            NameChip(text: g.label.isEmpty ? "Naming" : g.label, count: g.count, dot: state.groupColor(g.id)) { state.showGroup(g.id) }
                         }
                     }
-                    if !together.isEmpty {
-                        HStack(spacing: 6) {
-                            Text("Often with").font(.caption).foregroundStyle(.secondary)
-                            ForEach(together.prefix(6), id: \.id) { t in
-                                Button(t.name) { kind = names.types[t.id] ?? kind; chosen = t.id }.buttonStyle(.sheafLink).font(.callout)
-                            }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                if !together.isEmpty {
+                    HStack(spacing: Gap.small) {
+                        Text("Often with").font(.line).foregroundStyle(.secondary)
+                        ForEach(together.prefix(3), id: \.id) { t in
+                            Button(t.name) { chosen = t.id; kind = names.types[t.id] ?? kind }.buttonStyle(.sheafLink).font(.lineStrong).lineLimit(1)
                         }
                     }
                 }
-                .padding(16)
-                Divider()
                 if mode == .grid {
                     ScrollView {
                         LazyVGrid(columns: gridColumns, spacing: 12) {
                             ForEach(files) { f in
                                 FileCard(file: f, detail: [f.docType, f.source.map { "from \($0)" }].compactMap { $0 }.joined(separator: " · "))
                             }
-                        }.padding(14)
+                        }
                     }
                 } else {
-                List(files, selection: $state.selectedFileID) { f in
-                    HStack(spacing: 10) {
-                        FileIcon(path: f.path, size: 26)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(f.name).lineLimit(1).truncationMode(.middle)
-                            Text([f.docType, f.source.map { "from \($0)" }].compactMap { $0 }.joined(separator: " · "))
-                                .font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                        }
-                        Spacer()
-                        Text(Date(timeIntervalSince1970: max(f.ctime, f.mtime)), format: .dateTime.day().month(.abbreviated).year())
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                    .tag(f.id)
-                }
+                    FilePanel(files: files)
                 }
             }
         } else if !loaded {
@@ -129,6 +131,10 @@ struct PeopleView: View {
             ContentUnavailableView("Pick a name", systemImage: "person.crop.rectangle.stack",
                                    description: Text("See every file that mentions them, across all your folders."))
         }
+    }
+
+    func kindWord(_ id: Int64) -> String {
+        ["person": "person", "organisation": "organisation", "place": "place"][names.types[id] ?? ""] ?? "name"
     }
 
     /// A name as a folder-style tile: a folder with the kind's icon on it, the name, and how many files mention it.
@@ -167,23 +173,5 @@ struct PeopleView: View {
             let n = c.memberIDs.reduce(0) { $0 + (ids.contains($1) ? 1 : 0) }
             return n > 0 ? (c.id, c.label, n) : nil
         }.sorted { $0.count > $1.count }
-    }
-}
-
-/// A wrapping row of small tappable labels with a count.
-struct FlowRow: View {
-    let items: [(String, String)]
-    let tap: (String) -> Void
-    var body: some View {
-        HStack(spacing: 6) {
-            ForEach(items, id: \.0) { item in
-                Button { tap(item.0) } label: {
-                    HStack(spacing: 4) { Text(item.0).lineLimit(1); Text(item.1).foregroundStyle(.secondary) }
-                        .font(.caption).padding(.horizontal, 8).padding(.vertical, 3)
-                        .background(Capsule().fill(Color.primary.opacity(0.07)))
-                }.buttonStyle(.plain)
-            }
-            Spacer(minLength: 0)
-        }
     }
 }

@@ -19,7 +19,7 @@ struct RootView: View {
             // from the folder menu in the toolbar, so the sidebar only ever has one thing selected.
             sidebar
             .toolbar(removing: .sidebarToggle)
-            .navigationSplitViewColumnWidth(compactSidebar ? 92 : 220)   // 92: room around the window buttons
+            .navigationSplitViewColumnWidth(compactSidebar ? 92 : 232)   // 92: room around the window buttons
         } detail: {
             VStack(spacing: 0) {
                 if let tx = state.interrupted.first {
@@ -46,7 +46,7 @@ struct RootView: View {
                         Spacer()
                         Button(n.action) { state.runUndo() }
                         Button { state.undoNote = nil } label: { SIcon("xmark") }.buttonStyle(.plain).foregroundStyle(.secondary)
-                            .help("Dismiss. It stays in History, where it can still be undone.")
+                            .help("Dismiss. You can still undo it later from Undo a change.")
                     }
                     .padding(.horizontal, 14).padding(.vertical, 7)
                     .background(Theme.accent.opacity(0.1))
@@ -54,10 +54,15 @@ struct RootView: View {
                 }
                 Group {
                     switch state.section {
-                    case .overview: OverviewView()
+                    case .overview: HomeView()
                     case .library: LibraryView()
                     case .search: SearchView()
-                    case .groups: GroupsView()
+                    case .groups:
+                        if let id = state.collectionID, state.clusters.contains(where: { $0.id == id }) {
+                            CollectionPage(id: id).id(id)
+                        } else {
+                            GroupsView()
+                        }
                     case .graph: GraphView()
                     case .canvas: CanvasView()
                     case .ask: AskView()
@@ -176,17 +181,20 @@ struct RootView: View {
             }
             .buttonStyle(.plain)
             .keyboardShortcut("1", modifiers: .command)
-            .help("Overview (⌘1)")
-            .accessibilityLabel("Overview")
+            .help("Home (⌘1)")
+            .accessibilityLabel("Home")
             .frame(maxWidth: .infinity, alignment: compactSidebar ? .center : .leading)
             .padding(.horizontal, compactSidebar ? 0 : 10).padding(.top, 4).padding(.bottom, 12)
-            VStack(spacing: 3) {
-                ForEach(Section.allCases.filter { $0 != .settings && $0 != .search && $0 != .overview && $0 != .ask }) { s in
-                    SidebarRow(section: s, selected: state.section == s, compact: compactSidebar, badge: badge(s), pill: sidebarPill) { state.section = s }
+            VStack(spacing: Gap.hair) {
+                ForEach(Section.sidebar) { s in
+                    SidebarRow(section: s, selected: state.section == s, compact: compactSidebar, badge: 0, pill: sidebarPill) { state.section = s }
+                }
+                if compactSidebar {
+                    SidebarRow(section: .groups, selected: state.section == .groups, compact: true, badge: 0, pill: sidebarPill) { state.showAllCollections() }
                 }
             }
             .padding(.horizontal, 10)
-            Spacer(minLength: 0)
+            if compactSidebar { Spacer(minLength: 0) } else { sidebarCollections }
             sidebarFooter
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -194,7 +202,41 @@ struct RootView: View {
         .animation(Motion.spring, value: state.section)
     }
 
+    /// Every collection by name, largest first. The heading opens the list where they are merged and sorted by hand.
+    @ViewBuilder var sidebarCollections: some View {
+        if state.clusters.isEmpty {
+            Spacer(minLength: 0)
+        } else {
+            let all = state.clusters.sorted { ($0.memberIDs.count, $1.label) > ($1.memberIDs.count, $0.label) }
+            let open = state.section == .groups ? state.collectionID : nil
+            HStack {
+                Text("Collections").font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary)
+                Spacer()
+                Button("Edit") { state.showAllCollections() }.buttonStyle(.sheafLink).font(.note)
+                    .help("See all collections in one list, to rename, merge and move files between them")
+            }
+            .padding(.horizontal, 22).padding(.top, Gap.inside).padding(.bottom, Gap.hair)
+            ScrollView {
+                LazyVStack(spacing: 2) {
+                    ForEach(all) { c in
+                        SidebarCollection(label: c.label, count: c.memberIDs.count, color: state.groupColor(c.id), selected: open == c.id) { state.showGroup(c.id) }
+                    }
+                }
+                .padding(.horizontal, 10).padding(.bottom, Gap.small)
+            }
+            .frame(maxHeight: .infinity)
+        }
+    }
+
     var sidebarFooter: some View {
+        VStack(spacing: Gap.hair) {
+            SidebarRow(section: .history, selected: state.section == .history, compact: compactSidebar, badge: 0, pill: sidebarPill) { state.section = .history }
+            settingsRow
+        }
+        .padding(.horizontal, 10).padding(.vertical, 10)
+    }
+
+    var settingsRow: some View {
         let layout = compactSidebar ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 6))
         return layout {
             SidebarRow(section: .settings, selected: state.section == .settings, compact: compactSidebar, badge: 0, pill: sidebarPill) { state.section = .settings }
@@ -207,7 +249,6 @@ struct RootView: View {
             .keyboardShortcut("s", modifiers: [.command, .control])
         }
         .font(.callout)
-        .padding(.horizontal, 10).padding(.vertical, 10)
     }
 
     /// Just an icon until there is something new to read; then it says how many files.
@@ -225,10 +266,19 @@ struct RootView: View {
 
     var titleBlock: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text(state.section.rawValue).font(.system(size: 15, weight: .semibold)).fixedSize()
+            if titleInToolbar { Text(state.section == .groups ? "Collections" : state.section.title).font(.system(size: 15, weight: .semibold)).fixedSize() }
             if state.section != .settings && !state.roots.isEmpty { folderMenu }
         }
         .padding(.leading, 6)
+    }
+
+    /// Most screens carry their own large title; the rest are named here.
+    var titleInToolbar: Bool {
+        switch state.section {
+        case .library, .canvas, .history, .settings, .ask: return true
+        case .groups: return state.collectionID == nil
+        default: return false
+        }
     }
 
     /// Which folder every screen shows, and where folders are added or removed.
@@ -262,14 +312,6 @@ struct RootView: View {
         .foregroundStyle(.secondary).tint(.secondary)
         .focusEffectDisabled()
         .help("Choose which folder Sheaf shows. Your files stay where they are.")
-    }
-
-    func badge(_ s: Section) -> Int {
-        switch s {
-        case .groups: return state.clusters.count
-        case .organise: return state.planOps.filter { $0.status == "proposed" }.count
-        default: return 0
-        }
     }
 }
 
@@ -496,9 +538,9 @@ struct SidebarRow: View {
         Button(action: action) {
             HStack(spacing: 11) {
                 SIcon(section.icon).font(.system(size: compact ? 20 : 18)).frame(width: compact ? 28 : 24)
-                    .accessibilityLabel(section.rawValue)
+                    .accessibilityLabel(section.title)
                 if !compact {
-                    Text(section.rawValue).font(.system(size: 14, weight: selected ? .semibold : .regular))
+                    Text(section.title).font(.system(size: 15, weight: selected ? .semibold : .regular))
                     Spacer(minLength: 0)
                     if badge > 0 {
                         Text("\(badge)").font(.caption.weight(.medium)).monospacedDigit()
@@ -526,7 +568,38 @@ struct SidebarRow: View {
         .buttonStyle(.plain)
         .focusEffectDisabled()
         .onHover { hover = $0 }
-        .help(section.rawValue + (badge > 0 ? " (\(badge))" : ""))
+        .help(section.title + (badge > 0 ? " (\(badge))" : ""))
+    }
+}
+
+/// One collection in the sidebar: its colour, name and size.
+struct SidebarCollection: View {
+    let label: String
+    let count: Int
+    let color: Color
+    let selected: Bool
+    let action: () -> Void
+    @State private var hover = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 11) {
+                Circle().fill(color).frame(width: 8, height: 8).frame(width: 24)
+                Text(label.isEmpty ? "Naming" : label).font(.system(size: 14, weight: selected ? .semibold : .regular)).lineLimit(1)
+                Spacer(minLength: 0)
+                Text("\(count)").font(.note).monospacedDigit().foregroundStyle(selected ? Theme.ink : .secondary)
+            }
+            .foregroundStyle(selected ? Theme.ink : Color.primary.opacity(0.8))
+            .padding(.horizontal, 12).frame(height: 32)
+            .background(RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(selected ? Theme.sage : (hover ? Theme.sage.opacity(0.45) : .clear)))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .focusEffectDisabled()
+        .onHover { hover = $0 }
+        .help(label)
+        .accessibilityLabel("\(label), \(count) files")
     }
 }
 

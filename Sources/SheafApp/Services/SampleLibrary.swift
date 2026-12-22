@@ -93,17 +93,17 @@ struct SampleGuide: View {
     struct Step { let title: String; let text: String; let action: String?; let go: (AppState) -> Void }
     static let steps: [Step] = [
         Step(title: "A messy folder, read", text: "62 files with names like Scan 14.pdf and IMG_0101.jpg. Sheaf read every one on this Mac and found what belongs together.",
-             action: "Show the Overview") { $0.section = .overview },
+             action: "Go to Home") { $0.section = .overview },
         Step(title: "Search by meaning", text: "No need to remember a file name. Ask in your own words: try “the flat rent agreement” or “photo of a bird”.",
              action: "Search “rent agreement”") { s in s.query = "rent agreement"; s.runSearch(); s.section = .search },
         Step(title: "People, places, things", text: "Sheaf finds names inside files. Click one and see every file that mentions it.",
-             action: "Open the Overview names") { $0.section = .overview },
+             action: "Open People") { $0.section = .people },
         Step(title: "Collections", text: "Files grouped by what they are about. Drag one collection onto another to merge them, or a file onto a collection to move it. Undo is always one click away.",
              action: "Open Collections") { $0.section = .groups },
         Step(title: "The map", text: "Every file and how it connects. Click a collection to step inside, a file to see what relates to it. Back or Esc goes up.",
              action: "Open the Graph") { $0.graphPath = []; $0.section = .graph },
-        Step(title: "Make it real", text: "Organise turns collections into folders. Go ahead: move them, then press Undo and watch everything go back.",
-             action: "Open Organise") { $0.section = .organise },
+        Step(title: "Make it real", text: "Turn the collections into folders. Go ahead: move them, then press Undo and watch everything go back.",
+             action: "Make folders") { $0.makeFolders() },
         Step(title: "That's Sheaf", text: "Your own files are being read in the main window. Everything you tried here works there the same way.",
              action: nil) { _ in },
     ]

@@ -46,7 +46,7 @@ struct HistoryView: View {
                 }
             }
         }
-        .navigationTitle("History")
+        .navigationTitle("Undo a change")
     }
 }
 

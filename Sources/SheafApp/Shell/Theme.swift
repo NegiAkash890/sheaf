@@ -235,10 +235,10 @@ struct SheafPrimaryStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
     @Environment(\.controlSize) private var size
     func makeBody(configuration: Configuration) -> some View {
-        let small = size == .small || size == .mini
-        configuration.label.fontWeight(.medium).foregroundStyle(.white)
-            .font(small ? .callout : .body)
-            .padding(.horizontal, small ? 11 : 16).padding(.vertical, small ? 4 : 7)
+        let small = size == .small || size == .mini, large = size == .large
+        configuration.label.fontWeight(large ? .semibold : .medium).foregroundStyle(.white)
+            .font(small ? .callout : (large ? .line : .body))
+            .padding(.horizontal, small ? 11 : (large ? Gap.panel : 16)).padding(.vertical, small ? 4 : (large ? 11 : 7))
             .background(Capsule().fill(Theme.accent.opacity(enabled ? (configuration.isPressed ? 0.8 : 1) : 0.35)))
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .animation(Motion.quick, value: configuration.isPressed)
@@ -249,10 +249,10 @@ struct SheafSecondaryStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
     @Environment(\.controlSize) private var size
     func makeBody(configuration: Configuration) -> some View {
-        let small = size == .small || size == .mini
-        configuration.label.foregroundStyle(Theme.ink.opacity(enabled ? 1 : 0.4))
-            .font(small ? .callout : .body)
-            .padding(.horizontal, small ? 11 : 14).padding(.vertical, small ? 4 : 7)
+        let small = size == .small || size == .mini, large = size == .large
+        configuration.label.fontWeight(large ? .semibold : .regular).foregroundStyle(Theme.ink.opacity(enabled ? 1 : 0.4))
+            .font(small ? .callout : (large ? .line : .body))
+            .padding(.horizontal, small ? 11 : (large ? Gap.panel : 14)).padding(.vertical, small ? 4 : (large ? 11 : 7))
             .background(Capsule().fill(Theme.card))
             .overlay(Capsule().stroke(Color.primary.opacity(0.12)))
             .opacity(configuration.isPressed ? 0.7 : 1)

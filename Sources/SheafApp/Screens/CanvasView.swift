@@ -516,9 +516,9 @@ struct CanvasView: View {
             if let c = cluster, fileIDs.count >= 2, activeCheck == nil {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(c.label).font(.headline)
-                    Text("These \(fileIDs.count) files belong together. Plan a folder for them in Organise, where nothing moves until you approve it.")
+                    Text("These \(fileIDs.count) files belong together. You can make them a folder. Nothing moves until you approve it.")
                         .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    Button("Plan in Organise") { state.section = .organise }.buttonStyle(.sheafSecondary)
+                    Button("Make folders") { state.makeFolders() }.buttonStyle(.sheafSecondary)
                 }
                 .padding(14)
                 .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.card))

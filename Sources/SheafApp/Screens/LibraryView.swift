@@ -258,7 +258,7 @@ struct LibraryView: View {
                 FileDetailView(file: f).frame(minWidth: 280, idealWidth: 340, maxWidth: 680)   // drag the divider to widen
             }
         }
-        .navigationTitle("Library")
+        .navigationTitle("All files")
         .onChange(of: state.selectedRoot) { openFolder = nil }
         .onChange(of: LibraryNode.fileOrder(rows), initial: true) { _, ids in state.libraryOrder = ids }
     }

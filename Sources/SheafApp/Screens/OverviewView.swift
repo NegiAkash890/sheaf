@@ -78,7 +78,6 @@ struct OverviewView: View {
             }
         }
         .onAppear { if let b = state.graphBundleIfCached() { insights = b.insights; bubbles = b.bubbles } }
-        .navigationTitle("Overview")
         .task(id: "\(state.files.count)-\(state.relationships.count)-\(state.clusters.count)-\(state.selectedRoot ?? 0)-\(state.graphRevision)") {
             let store = state.store, root = state.selectedRoot
             let (d, n) = await Task.detached { (store.duplicates(rootID: root), store.topNames(rootID: root)) }.value
@@ -103,7 +102,7 @@ struct OverviewView: View {
             Step(title: "Look over the collections", detail: "Rename, merge or move files between them.", icon: "square.stack.3d.up",
                  done: visitedGroups && !state.clusters.isEmpty, action: "Open Collections") { visitedGroups = true; state.section = .groups },
             Step(title: "Turn collections into folders", detail: "You approve every move, and can undo it.", icon: "wand.and.stars",
-                 done: !state.transactions.filter { $0.moveCount > 0 }.isEmpty, action: "Organise") { state.section = .organise },
+                 done: !state.transactions.filter { $0.moveCount > 0 }.isEmpty, action: "Make folders") { state.makeFolders() },
         ]
     }
     var allStepsDone: Bool { steps.allSatisfy(\.done) }
@@ -183,7 +182,7 @@ struct OverviewView: View {
             if proposed > 0 {
                 ActionRow(icon: "folder.badge.gearshape", text: "A plan with \(proposed) moves is waiting for you", action: "Review Plan") { state.section = .organise }
             } else if !state.clusters.isEmpty {
-                ActionRow(icon: "folder.badge.plus", text: "Turn the collections into folders. You approve every move and can undo it.", action: "Organise") { state.section = .organise }
+                ActionRow(icon: "folder.badge.plus", text: "Turn the collections into folders. You approve every move and can undo it.", action: "Make folders") { state.makeFolders() }
             }
         }
     }

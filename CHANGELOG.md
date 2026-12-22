@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Home opens on one question, "What are you looking for?", with your collections, the next dates from Radar and the people in your files. The charts are still there, under Your files in numbers.
+- Each collection has its own page, listed by name in the sidebar: its files, who it mentions, and one button to make it a folder.
+- Make folders always shows your collections as they are now. Before, a plan could be older than the collections it was made from.
+- Radar shows the year on a line, with today marked, and says what each date is for.
+- People: collection and name links open the right name, also across the People, Organisations and Places tabs.
+- One set of text sizes, margins and spacing on every new screen.
+
 ## 0.1.6 (2026-12-20)
 
 - Collections with just one file are no longer shown.

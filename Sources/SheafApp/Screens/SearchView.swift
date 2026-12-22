@@ -9,14 +9,14 @@ struct SearchView: View {
         HSplitView {
             VStack(spacing: 0) {
                 HStack(spacing: 8) {
-                    Text(state.scope ?? (state.searched && !state.hitsQuery.isEmpty ? "Results for “\(state.hitsQuery)”" : "Search")).font(.title3.weight(.semibold)).lineLimit(1).truncationMode(.middle)
+                    Text(state.scope ?? (state.searched && !state.hitsQuery.isEmpty ? "Results for “\(state.hitsQuery)”" : "Search")).font(.pageTitle).foregroundStyle(Theme.ink).lineLimit(1).truncationMode(.middle)
                     if state.searching { ProgressView().controlSize(.small) }
                     Spacer()
                 }
-                .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 10)
+                .padding(.horizontal, Gap.page).padding(.top, Gap.panel).padding(.bottom, Gap.inside)
                 if !state.things.isEmpty {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("Collections and names").font(.caption).foregroundStyle(.secondary)
+                        Text("See everything for").font(.note).foregroundStyle(.secondary)
                         FlowLayout(spacing: 6) {
                             ForEach(state.things) { t in
                                 TagButton(text: t.name, icon: t.kind == .group ? "square.stack.3d.up" : nameIcon(t.detail), count: t.fileCount,
@@ -29,7 +29,7 @@ struct SearchView: View {
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 12).padding(.bottom, 10)
+                    .padding(.horizontal, Gap.page).padding(.bottom, Gap.inside)
                 }
                 let understood = QueryFilters.parse(state.hitsQuery).filters
                 if !understood.isEmpty && state.scope == nil {
@@ -51,7 +51,7 @@ struct SearchView: View {
                         }
                         Spacer()
                     }
-                    .padding(.horizontal, 12).padding(.bottom, 8)
+                    .padding(.horizontal, Gap.page).padding(.bottom, Gap.small)
                 }
                 // The title already says what is shown ("Files that mention NGO"); this only offers the way back.
                 if state.scope != nil, !state.query.trimmingCharacters(in: .whitespaces).isEmpty {
@@ -60,7 +60,7 @@ struct SearchView: View {
                             .buttonStyle(.sheafSecondary).controlSize(.small)
                         Spacer()
                     }
-                    .padding(.horizontal, 12).padding(.bottom, 8)
+                    .padding(.horizontal, Gap.page).padding(.bottom, Gap.small)
                 }
                 Divider()
                 if state.hits.first?.wordsOnly == true {
@@ -68,7 +68,7 @@ struct SearchView: View {
                           : "Matching exact words only. Set up the local AI in Settings to also search by meaning.", systemImage: "textformat.abc")
                         .font(.caption).foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 12).padding(.vertical, 6)
+                        .padding(.horizontal, Gap.page).padding(.vertical, Gap.small)
                 }
                 if state.visibleHits.isEmpty {
                     ContentUnavailableView {
@@ -87,23 +87,9 @@ struct SearchView: View {
                 } else {
                     List(selection: $state.selectedFileID) {
                       ForEach(state.visibleHits) { h in
-                        VStack(alignment: .leading, spacing: 4) {
-                            HStack(spacing: 6) {
-                                FileIcon(path: h.file.path, size: 16)
-                                Text(h.file.name).font(.headline).lineLimit(1)
-                                if let t = h.file.docType { Text(t).font(.caption).foregroundStyle(.secondary) }
-                                Spacer()
-                                if let p = h.page {
-                                    Button { state.openHit(h) } label: { Label("Page \(p)", systemImage: "doc.text.magnifyingglass") }
-                                        .buttonStyle(.sheafLink).font(.caption)
-                                        .help(h.file.ext.lowercased() == "pdf" ? "Open at page \(p) with the words highlighted" : "Open")
-                                }
-                            }
-                            Text(h.passage.replacingOccurrences(of: "\n", with: " ")).font(.callout).lineLimit(2).foregroundStyle(.secondary)
-                            Text(h.why + " · in " + ((h.file.path as NSString).deletingLastPathComponent as NSString).lastPathComponent)
-                                .font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                        }
-                        .padding(.vertical, 4)
+                        HitRow(hit: h, words: state.scope == nil ? state.hitsQuery : "",
+                               best: state.scope == nil && !h.weak && h.file.id == state.visibleHits.first?.file.id) { state.openHit(h) }
+                        .listRowInsets(EdgeInsets(top: Gap.small, leading: Gap.page - Gap.small, bottom: Gap.small, trailing: Gap.page - Gap.small))
                         .contentShape(Rectangle()).previewOnHover(h.file.id)
                         .tag(h.file.id)
                       }
@@ -121,6 +107,7 @@ struct SearchView: View {
                         .buttonStyle(.sheafLink).padding(.vertical, 6)
                       }
                     }
+                    .listStyle(.plain).scrollContentBackground(.hidden)
                     .contextMenu(forSelectionType: Int64.self) { ids in
                         FileMenu(ids: Array(ids))
                     } primaryAction: { ids in
@@ -137,5 +124,62 @@ struct SearchView: View {
             }
         }
         .navigationTitle("Search")
+    }
+}
+
+/// One result. The first strong one is larger and carries its own buttons, since it is usually the file being looked for.
+struct HitRow: View {
+    let hit: SearchHit
+    let words: String
+    let best: Bool
+    let open: () -> Void
+
+    var body: some View {
+        HStack(alignment: .top, spacing: best ? Gap.panel : Gap.item) {
+            FileIcon(path: hit.file.path, size: best ? 96 : 28)
+            VStack(alignment: .leading, spacing: Gap.hair) {
+                HStack(spacing: Gap.small) {
+                    Text(hit.file.name).font(best ? .blockTitle : .lineStrong).foregroundStyle(best ? Theme.ink : .primary).lineLimit(1).truncationMode(.middle)
+                    if let t = hit.file.docType { Text(t).font(.note).foregroundStyle(.secondary) }
+                    Spacer(minLength: 0)
+                    if let p = hit.page, !best {
+                        Button("Page \(p)", action: open).buttonStyle(.sheafLink).font(.note).help(pageHelp(p))
+                    }
+                }
+                Text(marked).font(.line).lineLimit(best ? 4 : 2)
+                Text(place).font(.note).foregroundStyle(.secondary).lineLimit(1)
+                if best {
+                    HStack(spacing: Gap.small) {
+                        Button(hit.page.map { "Open at page \($0)" } ?? "Open", action: open).buttonStyle(.sheafPrimary)
+                        Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: hit.file.path)]) }.buttonStyle(.sheafSecondary)
+                    }
+                    .padding(.top, Gap.small)
+                }
+            }
+        }
+        .padding(.vertical, best ? Gap.item : 0)
+    }
+
+    func pageHelp(_ p: Int) -> String {
+        hit.file.ext.lowercased() == "pdf" ? "Open at page \(p) with the words highlighted" : "Open"
+    }
+
+    var place: String {
+        hit.why + " · in " + ((hit.file.path as NSString).deletingLastPathComponent as NSString).lastPathComponent
+    }
+
+    /// The passage with the searched words marked, whole words only.
+    var marked: AttributedString {
+        let text = hit.passage.replacingOccurrences(of: "\n", with: " ")
+        var out = AttributedString(text)
+        let small: Set<String> = ["the", "a", "an", "of", "in", "for", "to", "my", "and", "on", "is", "with", "from", "about"]
+        for w in words.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init) where w.count > 1 && !small.contains(w) {
+            var from = text.startIndex
+            while let r = text.range(of: "\\b" + NSRegularExpression.escapedPattern(for: w), options: [.regularExpression, .caseInsensitive], range: from..<text.endIndex) {
+                if let a = Range(r, in: out) { out[a].swiftUI.backgroundColor = Theme.mark }
+                from = r.upperBound
+            }
+        }
+        return out
     }
 }

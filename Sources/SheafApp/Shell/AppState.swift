@@ -17,9 +17,21 @@ enum Section: String, CaseIterable, Identifiable {
     case history = "History"
     case settings = "Settings"
     var id: String { rawValue }
+    /// The name people see. The raw values stay as they were: scripts and saved settings use them.
+    var title: String {
+        switch self {
+        case .overview: return "Home"
+        case .library: return "All files"
+        case .organise: return "Make folders"
+        case .history: return "Undo a change"
+        default: return rawValue
+        }
+    }
+    /// The sidebar, top to bottom. Collections are listed by name below these.
+    static let sidebar: [Section] = [.overview, .people, .graph, .radar, .canvas, .library]
     var icon: String {
         switch self {
-        case .overview: return "square.grid.2x2"
+        case .overview: return "house"
         case .library: return "folder"
         case .search: return "magnifyingglass"
         case .groups: return "square.stack.3d.up"
@@ -82,13 +94,15 @@ final class AppState: ObservableObject {
         didSet {
             guard oldValue != section else { return }
             hoveredFileID = nil      // rows of the screen we left never report the pointer leaving
-            navChanged(NavPlace(section: oldValue, graphPath: graphPath, libraryGroup: libraryGroup, query: oldValue == .search ? query : ""))
+            navChanged(NavPlace(section: oldValue, graphPath: graphPath, libraryGroup: libraryGroup, query: oldValue == .search ? query : "", collectionID: collectionID))
             guard !navigating else { return }
             // Switching screens closes the file details, unless the switch is to show that file
             // (it was picked a moment ago, as "Show in Library" does).
             if Date().timeIntervalSince(selectionChangedAt) > 0.3 { selectedFileID = nil }
             // Leaving the Graph starts it from the top next time; Back still returns to where it was.
             if oldValue == .graph { graphPath = [] }
+            // Leaving Collections closes the one that was open; Back still returns to it.
+            if oldValue == .groups { collectionID = nil }
         }
     }
     private var selectionChangedAt = Date.distantPast
@@ -101,12 +115,14 @@ final class AppState: ObservableObject {
         var libraryGroup: Int64?
         /// What was searched for, when the place is the search results, so Back and Forward bring it back.
         var query = ""
+        /// The collection that was open, when the place is one collection's page.
+        var collectionID: Int64? = nil
     }
     @Published private(set) var backStack: [NavPlace] = []
     @Published private(set) var forwardStack: [NavPlace] = []
     private var navBefore: NavPlace?
     private var navigating = false
-    var navCurrent: NavPlace { NavPlace(section: section, graphPath: graphPath, libraryGroup: libraryGroup, query: section == .search ? query : "") }
+    var navCurrent: NavPlace { NavPlace(section: section, graphPath: graphPath, libraryGroup: libraryGroup, query: section == .search ? query : "", collectionID: collectionID) }
 
     /// Several changes made together (say, a group and the screen it opens) count as one step.
     private func navChanged(_ before: NavPlace) {
@@ -138,6 +154,7 @@ final class AppState: ObservableObject {
         navigating = true
         libraryGroup = p.libraryGroup
         graphPath = p.graphPath
+        collectionID = p.collectionID
         if p.section == .search, !p.query.isEmpty { query = p.query }
         section = p.section
         navigating = false
@@ -262,8 +279,14 @@ final class AppState: ObservableObject {
     @Published var focusGroup: Int64?
     /// When set, Library lists only this group's files.
     @Published var libraryGroup: Int64? {
-        didSet { if oldValue != libraryGroup { navChanged(NavPlace(section: section, graphPath: graphPath, libraryGroup: oldValue, query: section == .search ? query : "")) } }
+        didSet { if oldValue != libraryGroup { navChanged(NavPlace(section: section, graphPath: graphPath, libraryGroup: oldValue, query: section == .search ? query : "", collectionID: collectionID)) } }
     }
+    /// The collection whose own page is open. Nil shows all of them, where they are merged and sorted by hand.
+    @Published var collectionID: Int64? {
+        didSet { if oldValue != collectionID { navChanged(NavPlace(section: section, graphPath: graphPath, libraryGroup: libraryGroup, query: section == .search ? query : "", collectionID: oldValue)) } }
+    }
+    /// The name People should open on, set by whichever screen's name was clicked.
+    var peopleChosen: Int64?
     /// The file under the pointer, so Space can preview it without a click first.
     var hoveredFileID: Int64?
     @Published var renameEnabled = false
@@ -431,7 +454,7 @@ final class AppState: ObservableObject {
 
     /// Where the Graph is: empty for the overview of all groups, then each step taken.
     @Published var graphPath: [GraphPlace] = [] {
-        didSet { if oldValue != graphPath { navChanged(NavPlace(section: section, graphPath: oldValue, libraryGroup: libraryGroup, query: section == .search ? query : "")) } }
+        didSet { if oldValue != graphPath { navChanged(NavPlace(section: section, graphPath: oldValue, libraryGroup: libraryGroup, query: section == .search ? query : "", collectionID: collectionID)) } }
     }
     /// The files the Graph is listing, in order, so arrow keys in Quick Look follow it.
     var graphOrder: [Int64] = []
@@ -543,8 +566,23 @@ final class AppState: ObservableObject {
     func accept(_ s: GroupSuggestion) { move([s.fileID], toGroup: s.clusterID) }
     func dismiss(_ s: GroupSuggestion) { try? store.dismissSuggestion(fileID: s.fileID, label: s.label); reload() }
 
-    /// Opens Groups with one group expanded and in view.
-    func showGroup(_ id: Int64) { focusGroup = id; section = .groups }
+    /// Opens one collection's page.
+    func showGroup(_ id: Int64) {
+        section = .groups
+        // The details of a file from another collection do not stay open beside this one.
+        if let f = selectedFileID, allClusters.first(where: { $0.id == id })?.memberIDs.contains(f) != true { selectedFileID = nil }
+        collectionID = id
+    }
+
+    /// Opens the list of all collections, with one of them open if given. Merging and moving files by hand happen there.
+    func showAllCollections(expanding id: Int64? = nil) { focusGroup = id; collectionID = nil; section = .groups }
+
+    /// Opens People on one name.
+    func openName(_ id: Int64, type: String) {
+        if ["person", "organisation", "place"].contains(type) { peopleKind = type }
+        peopleChosen = id
+        section = .people
+    }
 
     /// Opens Library showing just one group's files.
     func showInLibrary(group id: Int64) { libraryGroup = id; selectedFileID = nil; section = .library }
@@ -556,6 +594,7 @@ final class AppState: ObservableObject {
         do {
             if let p = planID { try? store.setPlanStatus(p, "discarded") }
             planID = try Organizer(store: store).propose(rootID: root.id, rename: false, onlyGroup: groupID)
+            planBasis = nil      // one collection's plan is kept as it is
             lastApplied = nil
             reload()
             section = .organise
@@ -1448,6 +1487,7 @@ final class AppState: ObservableObject {
         let finish = {
             do {
                 self.planID = try Organizer(store: store).propose(rootID: root.id, rename: rename)
+                self.planBasis = self.collectionsKey
                 self.lastApplied = nil
                 self.reload()
             } catch { self.alert = "\(error)" }
@@ -1474,7 +1514,29 @@ final class AppState: ObservableObject {
     /// instant. "Propose Again" with clearer names on is still what asks the model for new names.
     func proposeIfMissing() {
         guard planID == nil, !busy, !clusters.isEmpty, let root = organiseRoot else { return }
-        do { planID = try Organizer(store: store).propose(rootID: root.id, rename: renameEnabled); reload() } catch {}
+        do { planID = try Organizer(store: store).propose(rootID: root.id, rename: renameEnabled); planBasis = collectionsKey; reload() } catch {}
+    }
+
+    /// Which files each collection held when the current plan was made; nil when the plan should be left alone.
+    private var planBasis: Int?
+    private var collectionsKey: Int {
+        var h = Hasher()
+        for c in allClusters.sorted(by: { $0.id < $1.id }) { h.combine(c.id); h.combine(c.label); h.combine(c.memberIDs.sorted()) }
+        return h.finalize()
+    }
+
+    /// Opens Make folders with a plan for every collection, not one left over from a single collection or already carried out.
+    func makeFolders() {
+        if planBasis == nil { discardStalePlan() }
+        if !planOps.contains(where: { $0.status == "proposed" }) { planID = nil; planOps = []; planFolders = [] }
+        section = .organise
+    }
+
+    /// A plan is a copy of the collections. When they have changed since (new files were read, say), it is made again,
+    /// so the folders on screen are always the collections on screen.
+    func freshenPlan() {
+        if !busy, let basis = planBasis, basis != collectionsKey { discardStalePlan() }
+        proposeIfMissing()
     }
 
     func setApproved(_ op: PlanOp, _ on: Bool) { try? store.setApproved(opID: op.id, on); reload() }
@@ -1584,7 +1646,7 @@ final class AppState: ObservableObject {
         guard !list.isEmpty, !busy else { return }
         let a = NSAlert()
         a.messageText = list.count == 1 ? "Move “\(list[0].name)” to the Trash?" : "Move \(list.count) files to the Trash?"
-        a.informativeText = "You can put \(list.count == 1 ? "it" : "them") back with Put Back, from History, or from the Trash in Finder. Sheaf never deletes files outright."
+        a.informativeText = "You can put \(list.count == 1 ? "it" : "them") back from Undo a change, or from the Trash in Finder. Sheaf never deletes files outright."
         a.addButton(withTitle: "Move to Trash")
         a.addButton(withTitle: "Cancel")
         guard a.runModal() == .alertFirstButtonReturn else { return }

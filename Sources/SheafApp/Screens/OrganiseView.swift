@@ -15,6 +15,8 @@ struct OrganiseView: View {
     @State private var opName = ""
     @State private var selectedOp: Int64?
     @State private var comparing: CompareItem?
+    /// "Suggest clearer file names" was switched since the list was made.
+    @State private var namesChanged = false
     @FocusState private var listFocused: Bool
 
     /// The plan sorted into folders once per change, not on every redraw: hovering or scrolling used to
@@ -41,6 +43,12 @@ struct OrganiseView: View {
     var approvedCount: Int { proposed.filter { $0.approved }.count }
     var byFolder: [String: [PlanOp]] { layout.byFolder }
     var folders: [String] { layout.folders }
+    /// What stays put, said before anything moves.
+    var looseNote: String {
+        let grouped = Set(state.clusters.flatMap(\.memberIDs))
+        let n = state.files.filter { $0.status == .indexed && !$0.missing && !grouped.contains($0.id) }.count
+        return n == 0 ? "" : (n == 1 ? "1 file is in no collection and stays where it is." : "\(n) files are in no collection and stay where they are.")
+    }
     var fromElsewhere: Bool { guard let r = state.organiseRoot else { return false }; return proposed.contains { !$0.src.hasPrefix(r.path + "/") } }
 
     func rel(_ path: String) -> String {
@@ -64,53 +72,42 @@ struct OrganiseView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if let tx = state.lastApplied {
-                Banner(icon: "checkmark.circle.fill", tint: .green, text: "Files were organised. You can put everything back exactly as it was.",
-                       action: "Undo") { state.rollback(tx) }
-            }
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(state.organiseRoot.map { "Organise “\($0.name)”" } ?? "Organise").font(.title3).bold()
-                    Text("Nothing moves until you approve.")
-                        .font(.callout).foregroundStyle(.secondary)
-                }
-                Spacer()
-                if !layout.clashes.isEmpty {
-                    let n = layout.clashes.count, same = layout.clashes.values.filter(\.identical).count
-                    Menu {
-                        if same > 0 {
-                            Button("Leave the \(same) exact \(same == 1 ? "copy" : "copies") where \(same == 1 ? "it is" : "they are")") {
-                                state.setApproved(layout.clashes.values.filter(\.identical).compactMap { layout.byID[$0.opID] }, false)
+            VStack(alignment: .leading, spacing: Gap.inside) {
+                if let tx = state.lastApplied {
+                    let n = state.transactions.first { $0.id == tx }?.moveCount ?? 0
+                    DeepPanel(n == 1 ? "1 file is in its folder" : (n > 0 ? "\(n) files are in their folders" : "Your files are in their folders"),
+                              detail: "Search still finds them by their old names.") {
+                        HStack(spacing: Gap.small) {
+                            Button("Undo everything") { state.rollback(tx) }.buttonStyle(.plain).font(.lineStrong).foregroundStyle(.white)
+                                .padding(.horizontal, Gap.inside).frame(height: 40).contentShape(Rectangle())
+                            if let r = state.organiseRoot {
+                                Button("Open in Finder") { NSWorkspace.shared.open(URL(fileURLWithPath: r.path)) }.buttonStyle(.sheafLight)
                             }
                         }
-                        Button("Select all numbered files") { state.setApproved(layout.clashes.keys.compactMap { layout.byID[$0] }, true) }
-                        Button("Leave all numbered files where they are") { state.setApproved(layout.clashes.keys.compactMap { layout.byID[$0] }, false) }
-                    } label: {
-                        HStack(spacing: 4) {
-                            Text("\(n) with the same name").font(.system(size: 12, weight: .medium))
-                            SheafIcons.sized("chevron.down", 10)
-                        }
-                        .foregroundStyle(.orange).padding(.horizontal, 10).padding(.vertical, 4)
-                        .background(Capsule().fill(Color.orange.opacity(0.16)))
                     }
-                    .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-                    .help("Files that would share a name. Click to choose what to do.")
                 }
-                Toggle("Suggest clearer file names", isOn: $state.renameEnabled).toggleStyle(.checkbox)
-                Button(state.planID == nil ? "Propose a Plan" : "Propose Again") { state.propose() }
-                    .buttonStyle(.sheafSecondary)
-                    .disabled(state.clusters.isEmpty || state.organiseRoot == nil || state.busy)
+                PageHeader(folders.count == 1 ? "Turn a collection into a folder" : "Turn collections into folders",
+                           detail: "The same collections, now as folders in \(state.organiseRoot?.name ?? "Finder"). Nothing moves until you say so.")
+                HStack(spacing: Gap.inside) {
+                    Toggle("Suggest clearer file names", isOn: $state.renameEnabled).toggleStyle(.checkbox).font(.line)
+                        .onChange(of: state.renameEnabled) { _, _ in namesChanged.toggle() }
+                    Spacer(minLength: 0)
+                    clashMenu
+                    Button(namesChanged ? "Update the names" : "Start over") { namesChanged = false; state.propose() }.buttonStyle(.sheafSecondary)
+                        .disabled(state.clusters.isEmpty || state.organiseRoot == nil || state.busy)
+                        .help("Make the list again from every collection. Your changes here are dropped.")
+                }
             }
-            .padding(14)
+            .padding(.horizontal, Gap.page).padding(.top, Gap.panel).padding(.bottom, Gap.inside)
             Divider()
             if proposed.isEmpty {
                 ContentUnavailableView {
-                    Label(state.planID == nil ? "No plan yet" : "Nothing to move", systemImage: "folder.badge.gearshape")
+                    Label(state.planID == nil ? "Nothing to show yet" : "Nothing to move", systemImage: "folder.badge.gearshape")
                 } description: {
-                    Text(state.busy ? "Sheaf is still reading. The plan is ready as soon as your collections are."
-                         : state.clusters.isEmpty ? "Understand your files first. Collections are needed before Sheaf can propose a structure."
-                         : state.planID == nil ? "Choose Propose a Plan to preview a folder structure built from your \(state.clusters.count) collections."
-                         : "Every grouped file is already where the plan would put it. Nothing to do.")
+                    Text(state.busy ? "Sheaf is still reading. The folders appear as soon as your collections do."
+                         : state.clusters.isEmpty ? "Folders are made from collections, and there are none yet."
+                         : state.planID == nil ? "Choose Start over to see the folders your \(state.clusters.count) collections would make."
+                         : "Every file in a collection is already in its folder.")
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
@@ -122,9 +119,9 @@ struct OrganiseView: View {
                             SwiftUI.Section {
                                 ForEach(byFolder[folder] ?? []) { op in row(op, folder: folder) }
                             } header: {
-                                header(folder).padding(.horizontal, 24).padding(.top, 16).padding(.bottom, 6)
+                                header(folder).padding(.horizontal, Gap.page).padding(.top, Gap.panel).padding(.bottom, Gap.small)
                                     .frame(maxWidth: .infinity, alignment: .leading)
-                                    .background(Color(nsColor: .windowBackgroundColor))
+                                    .background(Theme.page)
                             }
                         }
                     }
@@ -136,16 +133,18 @@ struct OrganiseView: View {
                 .onChange(of: selectedOp) { _, id in if let id { proxy.scrollTo(id) } }
                 }
                 Divider()
-                HStack {
-                    Spacer()
-                    Button("Discard Plan") { state.discardPlan() }.buttonStyle(.sheafSecondary)
-                    Button("Move \(approvedCount) Files") { confirm = true }
+                HStack(spacing: Gap.small) {
+                    Text(looseNote).font(.line).foregroundStyle(.secondary).lineLimit(2)
+                    Spacer(minLength: Gap.inside)
+                    Button("Not now") { state.discardPlan(); state.section = .overview }.buttonStyle(.sheafSecondary)
+                    Button(approvedCount == 1 ? "Move 1 file" : "Move \(approvedCount) files") { confirm = true }
                         .buttonStyle(.sheafPrimary).disabled(approvedCount == 0)
                 }
-                .padding(12)
+                .controlSize(.large)
+                .padding(.horizontal, Gap.page).padding(.vertical, Gap.item)
             }
         }
-        .navigationTitle("Organise")
+        .navigationTitle("Make folders")
         .sheet(isPresented: Binding(get: { sending != nil }, set: { if !$0 { sending = nil } })) {
             VStack(alignment: .leading, spacing: 10) {
                 Text("Send to folder").font(.headline)
@@ -162,14 +161,14 @@ struct OrganiseView: View {
         .sheet(item: $comparing) { item in
             CompareSheet(item: item) { resolve(item, $0) }
         }
-        .onAppear { state.proposeIfMissing(); rebuildLayout(); listFocused = true }
+        .onAppear { state.freshenPlan(); rebuildLayout(); listFocused = true }
         // Quick Look's arrow keys move the file selection too; keep the highlighted row in step with it.
         .onChange(of: state.selectedFileID) { _, f in
             if let f, let op = layout.proposed.first(where: { $0.fileID == f }) { selectedOp = op.id }
         }
         .onChange(of: state.planOps) { _, _ in rebuildLayout() }
         .onChange(of: state.planFolders) { _, _ in rebuildLayout() }
-        .onChange(of: state.busy) { _, busy in if !busy { state.proposeIfMissing() } }
+        .onChange(of: state.busy) { _, busy in if !busy { state.freshenPlan() } }
         .confirmationDialog("Move \(approvedCount) files into \(Set(proposed.filter { $0.approved }.map { ($0.dst as NSString).deletingLastPathComponent }).count) folders?",
                             isPresented: $confirm) {
             Button("Move Files") { state.applyPlan() }
@@ -177,7 +176,7 @@ struct OrganiseView: View {
         } message: {
             Text((fromElsewhere ? "Some files come from other folders you added to Sheaf and will move into “\(state.organiseRoot?.name ?? "")”. "
                   : "Files stay inside “\(state.organiseRoot?.name ?? "")”. ")
-                 + "Nothing is deleted or overwritten, and you can undo the whole change from History.")
+                 + "Nothing is deleted or overwritten, and you can undo the whole change.")
         }
         .alert("Rename Folder", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField("Folder name", text: $newName)
@@ -196,18 +195,43 @@ struct OrganiseView: View {
         } message: { Text(state.styleOffer?.sample.map { "For example: \($0)" } ?? "") }
     }
 
+    /// Files that would share a name, and what to do with all of them at once.
+    @ViewBuilder var clashMenu: some View {
+        if !layout.clashes.isEmpty {
+            let n = layout.clashes.count, same = layout.clashes.values.filter(\.identical).count
+            Menu {
+                if same > 0 {
+                    Button("Leave the \(same) exact \(same == 1 ? "copy" : "copies") where \(same == 1 ? "it is" : "they are")") {
+                        state.setApproved(layout.clashes.values.filter(\.identical).compactMap { layout.byID[$0.opID] }, false)
+                    }
+                }
+                Button("Select all numbered files") { state.setApproved(layout.clashes.keys.compactMap { layout.byID[$0] }, true) }
+                Button("Leave all numbered files where they are") { state.setApproved(layout.clashes.keys.compactMap { layout.byID[$0] }, false) }
+            } label: {
+                HStack(spacing: Gap.hair) {
+                    Text("\(n) with the same name").font(.note.weight(.medium))
+                    SheafIcons.sized("chevron.down", 10)
+                }
+                .foregroundStyle(.orange).padding(.horizontal, Gap.item).padding(.vertical, Gap.hair)
+                .background(Capsule().fill(Color.orange.opacity(0.16)))
+            }
+            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+            .help("Files that would share a name. Click to choose what to do.")
+        }
+    }
+
     func header(_ folder: String) -> some View {
         let existing = layout.existing[folder] ?? true
         return HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text(FolderTrail.tidy(rel(folder))).font(.system(size: 15, weight: .semibold))
+            Text(FolderTrail.tidy(rel(folder))).font(.blockTitle).foregroundStyle(Theme.ink)
             Button { newName = (folder as NSString).lastPathComponent; renaming = folder } label: { SIcon("pencil") }
                 .buttonStyle(.plain).foregroundStyle(.secondary).help("Rename this folder").accessibilityLabel("Rename folder")
-            Text("\(existing ? "existing folder" : "new folder") · \(byFolder[folder]?.count ?? 0) files").font(.caption).foregroundStyle(.secondary)
+            Text("\(byFolder[folder]?.count ?? 0) \(byFolder[folder]?.count == 1 ? "file" : "files"), \(existing ? "into your folder" : "new folder")").font(.note).foregroundStyle(.secondary)
             Spacer()
             let ops = byFolder[folder] ?? []
             let all = !ops.isEmpty && ops.allSatisfy { $0.approved }
-            Button(all ? "Deselect group" : "Approve group") { state.setApproved(ops, !all) }
-                .buttonStyle(.link).font(.caption).help("Approve or deselect every file in this folder")
+            Button(all ? "Untick all" : "Tick all") { state.setApproved(ops, !all) }
+                .buttonStyle(.sheafLink).font(.note).help("Tick or untick every file in this folder")
         }
         .padding(.vertical, 2)
         .background(dropTarget == folder ? Theme.accent.opacity(0.25) : .clear, in: RoundedRectangle(cornerRadius: 5))
@@ -286,11 +310,11 @@ struct OrganiseView: View {
         let oldName = (op.src as NSString).lastPathComponent, newName = (op.dst as NSString).lastPathComponent
         return HStack(spacing: 14) {
             Toggle("", isOn: Binding(get: { op.approved }, set: { state.setApproved(op, $0) })).labelsHidden()
-            VStack(alignment: .leading, spacing: 3) {
-                Text(newName).font(.system(size: 14, weight: .semibold)).strikethrough(!op.approved)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(newName).font(.lineStrong).strikethrough(!op.approved)
                     .foregroundStyle(op.approved ? .primary : .secondary).lineLimit(1).truncationMode(.middle)
-                Text((selectedOp == op.id && oldName != newName ? "was \(oldName)  ·  " : "") + "from " + fromFolder(op))
-                    .font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                Text((oldName != newName ? "Was \(oldName), in " : "From ") + fromFolder(op))
+                    .font(.note).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
             }
             Spacer(minLength: 0)
             if selectedOp == op.id {
@@ -321,7 +345,7 @@ struct OrganiseView: View {
                 }
             }
         }
-        .padding(.vertical, 7).padding(.horizontal, 24)
+        .padding(.vertical, Gap.small).padding(.horizontal, Gap.page)
         .background(selectedOp == op.id ? Theme.accent.opacity(0.14) : .clear)
         .contentShape(Rectangle())
         .onTapGesture(count: 2) { select(op); state.togglePreview() }
@@ -335,7 +359,7 @@ struct OrganiseView: View {
         .contextMenu {
             Button("Rename") { opName = ((op.dst as NSString).lastPathComponent as NSString).deletingPathExtension; renamingOp = op.id }
             Button("Send to Folder") { sending = op.id }
-            Button("Show in Library") { state.selectedFileID = op.fileID; state.section = .library }
+            Button("Show in All files") { state.selectedFileID = op.fileID; state.section = .library }
         }
     }
 }

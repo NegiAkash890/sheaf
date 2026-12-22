@@ -218,29 +218,34 @@ struct GraphView: View {
     }
 
     var body: some View {
-        HSplitView {
-            // Drag the divider to widen the list; the map keeps at least 400pt so it never gets cramped. Together
-            // with the open sidebar they fit the smallest window (1120pt); before, a widened list plus a 520pt map
-            // pushed the whole window wider than itself and cut off the sidebar.
-            panel.frame(minWidth: 260, idealWidth: 300, maxWidth: 380)
-            VStack(spacing: 0) {
-                topBar
-                Divider()
-                if rereading {
-                    // Every file is being read again (new search model, or Rescan Everything): the map needs
-                    // the new reading, so say so instead of showing an empty canvas.
-                    ContentUnavailableView {
-                        Label("Redrawing the map", systemImage: "point.3.connected.trianglepath.dotted")
-                    } description: {
-                        Text("Sheaf is reading your files again\(state.busy ? "" : " (choose Check for Changes to continue)"). The map comes back as soon as the first files are done. Your collections are kept.")
+        VStack(alignment: .leading, spacing: Gap.panel) {
+            PageHeader("Graph", detail: "How your collections connect. A thicker line means a stronger link.")
+            HSplitView {
+                VStack(spacing: 0) {
+                    topBar
+                    Divider()
+                    if rereading {
+                        // Every file is being read again (new search model, or Rescan Everything): the map needs
+                        // the new reading, so say so instead of showing an empty canvas.
+                        ContentUnavailableView {
+                            Label("Redrawing the map", systemImage: "point.3.connected.trianglepath.dotted")
+                        } description: {
+                            Text("Sheaf is reading your files again\(state.busy ? "" : " (choose Check for Changes to continue)"). The map comes back as soon as the first files are done. Your collections are kept.")
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    } else {
+                        canvas
                     }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else {
-                    canvas
                 }
+                .whitePanel()
+                .frame(minWidth: 400)
+                // Drag the divider to widen the list; the map keeps at least 400pt so it never gets cramped. Together
+                // with the open sidebar they fit the smallest window (1120pt); before, a widened list plus a 520pt map
+                // pushed the whole window wider than itself and cut off the sidebar.
+                panel.frame(minWidth: 280, idealWidth: 304, maxWidth: 380)
             }
-            .frame(minWidth: 400)
         }
+        .pageMargins()
         .navigationTitle("Graph")
         .toolbar { ToolbarItem(placement: .automatic) { HighlightMenu() } }
         .task(id: "\(state.relationships.count)-\(state.files.count)-\(state.clusters.map { "\($0.id):\($0.memberIDs.count)" }.joined())-\(state.selectedRoot ?? 0)-\(state.graphRevision)") { await rebuild() }
@@ -455,32 +460,30 @@ struct GraphView: View {
                 Spacer()
             }
         }
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(Theme.page)
     }
 
     func panelHeader(_ title: String, subtitle: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(title).font(.headline).lineLimit(2)
-            if let subtitle { Text(subtitle).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+            Text(title).font(.blockTitle).foregroundStyle(Theme.ink).lineLimit(2)
+            if let subtitle { Text(subtitle).font(.note).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 14).padding(.vertical, 10)
+        .padding(.horizontal, Gap.inside).padding(.vertical, Gap.item)
     }
 
     func sectionTitle(_ t: String, _ n: Int? = nil, help: String? = nil) -> some View {
         HStack {
-            Text(t).font(.subheadline.weight(.semibold))
-            if let n { Text("\(n)").font(.caption).monospacedDigit().foregroundStyle(.secondary) }
+            Text(t).font(.lineStrong)
+            if let n { Text("\(n)").font(.note).monospacedDigit().foregroundStyle(.secondary) }
             Spacer()
             if let help { SIcon("info.circle").foregroundStyle(.secondary).help(help) }
         }
-        .padding(.horizontal, 14).padding(.top, 10).padding(.bottom, 2)
+        .padding(.horizontal, Gap.inside).padding(.top, Gap.inside).padding(.bottom, Gap.hair)
     }
 
     func findingsPanel(_ g: GraphInsights) -> some View {
         VStack(spacing: 0) {
-            panelHeader("Findings")
-            Divider()
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 4) {
                     if g.misplaced.isEmpty && g.unconnected.isEmpty {
@@ -488,7 +491,7 @@ struct GraphView: View {
                             .font(.callout).foregroundStyle(.secondary).padding(14)
                     }
                     if !g.misplaced.isEmpty {
-                        sectionTitle("Possibly in the wrong collection", g.misplaced.count,
+                        sectionTitle("Maybe in the wrong collection", g.misplaced.count,
                                      help: "These files connect more strongly to another collection than to their own.")
                         ForEach(g.misplaced) { m in misplacedRow(m) }
                     }
@@ -503,18 +506,18 @@ struct GraphView: View {
                                 Button { state.askToTrash([id]) } label: { SIcon("trash") }
                                     .buttonStyle(.plain).foregroundStyle(.secondary).help("Move to the Trash. You can put it back.")
                             }
-                            .padding(.horizontal, 14).padding(.vertical, 3)
+                            .padding(.horizontal, Gap.inside).padding(.vertical, 3)
                         }
                     }
                     let topNames = names.files.filter { $0.value.count >= 2 }.sorted { ($0.value.count, $1.key) > ($1.value.count, $0.key) }.prefix(12)
                     if !topNames.isEmpty {
-                        sectionTitle("People, places and organisations", help: "Names found in your files. Click one to see every file that mentions it.")
+                        sectionTitle("Names that connect files", help: "Names found in your files. Click one to see every file that mentions it.")
                         FlowLayout(spacing: 6) {
                             ForEach(Array(topNames), id: \.key) { entry in
                                 nameChip(entry.key, count: entry.value.count)
                             }
                         }
-                        .padding(.horizontal, 14).padding(.vertical, 4)
+                        .padding(.horizontal, Gap.inside).padding(.vertical, 4)
                     }
                 }
                 .padding(.vertical, 6)
@@ -522,21 +525,22 @@ struct GraphView: View {
         }
     }
 
-    /// One compact row: the file, where it fits better, and two quiet actions.
+    /// The file, where it fits better, and two named buttons.
     func misplacedRow(_ m: GraphInsights.Misplaced) -> some View {
         let target = groupName[m.to] ?? "another collection"
-        return VStack(alignment: .leading, spacing: 1) {
-            HStack(spacing: 6) {
+        let now = m.from.flatMap { groupName[$0] }
+        return VStack(alignment: .leading, spacing: Gap.small) {
+            VStack(alignment: .leading, spacing: 0) {
                 fileButton(m.fileID)
-                Spacer(minLength: 4)
-                Button { move(m.fileID, to: m.to) } label: { SIcon("arrow.right.circle") }
-                    .buttonStyle(.plain).foregroundStyle(Theme.accent).help("Move to \(target)")
-                Button { state.keepInGroup(fileID: m.fileID, notInto: target) } label: { SIcon("xmark.circle") }
-                    .buttonStyle(.plain).foregroundStyle(.secondary).help("Keep it where it is")
+                Text((now.map { "Now in \($0). " } ?? "") + "Looks closer to \(target).").font(.note).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            Text("→ \(target)").font(.caption).foregroundStyle(.secondary).lineLimit(1).padding(.leading, 22)
+            HStack(spacing: Gap.small) {
+                Button("Move it") { move(m.fileID, to: m.to) }.buttonStyle(.sheafSecondary).controlSize(.small).help("Move to \(target)")
+                Button("Keep it") { state.keepInGroup(fileID: m.fileID, notInto: target) }.buttonStyle(.sheafSecondary).controlSize(.small)
+            }
         }
-        .padding(.horizontal, 14).padding(.vertical, 3)
+        .padding(.horizontal, Gap.inside).padding(.vertical, Gap.small)
     }
 
     func groupPanel(_ gid: Int64, _ g: GraphInsights) -> some View {
@@ -547,10 +551,10 @@ struct GraphView: View {
             panelHeader(groupName[gid] ?? "Collection", subtitle: "\(members.count) \(members.count == 1 ? "file" : "files"). Click one to see what relates to it, or drag it onto another group.")
             if gid != GraphView.looseID {
                 HStack {
-                    Button("Open in Collections") { state.showGroup(gid) }.buttonStyle(.sheafLink)
+                    Button("Open collection") { state.showGroup(gid) }.buttonStyle(.sheafPrimary).controlSize(.small)
                     Spacer()
                 }
-                .font(.caption).padding(.horizontal, 14).padding(.bottom, 8)
+                .font(.caption).padding(.horizontal, Gap.inside).padding(.bottom, 8)
             }
             Divider()
             ScrollView {
@@ -573,20 +577,20 @@ struct GraphView: View {
                                 }
                                 .font(.callout).contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain).padding(.horizontal, 14).padding(.vertical, 4)
+                            .buttonStyle(.plain).padding(.horizontal, Gap.inside).padding(.vertical, 4)
                         }
                     }
                     sectionTitle("Files", members.count, help: "Most connected first.")
                     ForEach(members, id: \.self) { id in
                         HStack(spacing: 6) {
-                            if wrong.contains(id) { SIcon("exclamationmark.circle.fill").foregroundStyle(.orange).help("May belong in another group. See Findings.") }
+                            if wrong.contains(id) { SIcon("exclamationmark.circle.fill").foregroundStyle(.orange).help("May belong in another collection.") }
                             fileButton(id)
                             Spacer()
                             Text("\((g.adjacency[id] ?? []).count) links").font(.caption).monospacedDigit().foregroundStyle(.secondary)
                                 .help("Related to \((g.adjacency[id] ?? []).count) other files")
                                 .help("Connections")
                         }
-                        .padding(.horizontal, 14).padding(.vertical, 3)
+                        .padding(.horizontal, Gap.inside).padding(.vertical, 3)
                     }
                 }
                 .padding(.vertical, 6)
@@ -613,7 +617,7 @@ struct GraphView: View {
                 revealButton(id)
             }
             .font(.caption)
-            .padding(.horizontal, 14).padding(.bottom, 8)
+            .padding(.horizontal, Gap.inside).padding(.bottom, 8)
             Divider()
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 4) {
@@ -632,7 +636,7 @@ struct GraphView: View {
                                     Text(r).font(.caption).foregroundStyle(.secondary).padding(.leading, 13)
                                 }
                             }
-                            .padding(.horizontal, 14).padding(.vertical, 4)
+                            .padding(.horizontal, Gap.inside).padding(.vertical, 4)
                             .background(i == keyIndex ? Theme.accent.opacity(0.12) : Color.clear)
                         }
                     }
@@ -641,7 +645,7 @@ struct GraphView: View {
                         FlowLayout(spacing: 6) {
                             ForEach(Array(mentioned), id: \.key) { entry in nameChip(entry.key, count: entry.value.count) }
                         }
-                        .padding(.horizontal, 14).padding(.vertical, 4)
+                        .padding(.horizontal, Gap.inside).padding(.vertical, 4)
                     }
                 }
                 .padding(.vertical, 6)
@@ -659,7 +663,7 @@ struct GraphView: View {
                 Button("Show in Search") { state.showName(nid) }.buttonStyle(.sheafLink)
                 Spacer()
             }
-            .font(.caption).padding(.horizontal, 14).padding(.bottom, 8)
+            .font(.caption).padding(.horizontal, Gap.inside).padding(.bottom, 8)
             Divider()
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 2) {
@@ -669,7 +673,7 @@ struct GraphView: View {
                             fileButton(id)
                             Spacer()
                         }
-                        .padding(.horizontal, 14).padding(.vertical, 3)
+                        .padding(.horizontal, Gap.inside).padding(.vertical, 3)
                         .background(i == keyIndex ? Theme.accent.opacity(0.12) : Color.clear)
                     }
                 }

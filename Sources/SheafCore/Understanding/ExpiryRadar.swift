@@ -7,6 +7,16 @@ public struct RadarItem: Identifiable, Hashable {
     public let label: String          // Expires, Renews, Due, Ends, Matures
     public let date: Date
     public let snippet: String        // the words around it, for a glance
+    /// The sentence with the date in it. A snippet starts and ends wherever 30 letters fall, often mid-word
+    /// ("ith cream and methi. Passport expires 14 Mar 2027."), so the parts around that sentence are dropped.
+    public var headline: String {
+        let parts = snippet.components(separatedBy: ". ").map { $0.trimmingCharacters(in: CharacterSet(charactersIn: " .")) }.filter { !$0.isEmpty }
+        let word = "expir|valid|renew|due|matur|end"
+        func has(_ t: String, _ p: String) -> Bool { t.range(of: p, options: [.regularExpression, .caseInsensitive]) != nil }
+        let best = parts.first { has($0, word) && has($0, "\\d") } ?? parts.joined(separator: ". ")
+        guard let first = best.first else { return label }
+        return first.uppercased() + best.dropFirst()
+    }
     public func daysLeft(from now: Date = Date()) -> Int {
         Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: now), to: Calendar.current.startOfDay(for: date)).day ?? 0
     }

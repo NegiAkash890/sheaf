@@ -51,6 +51,13 @@ enum Snapshotter {
                 await state.prepareForSnapshot(s)
                 try? await Task.sleep(nanoseconds: s == .graph || s == .overview ? 5_000_000_000 : 1_500_000_000)
                 capture(to: dir.appendingPathComponent("\(String(describing: s).lowercased()).png"))
+                if s == .groups, let c = state.clusters.first(where: { $0.label.contains("Rental") }) ?? state.clusters.first {
+                    // One collection's own page.
+                    state.showGroup(c.id); state.selectedFileID = nil
+                    try? await Task.sleep(nanoseconds: 1_500_000_000)
+                    capture(to: dir.appendingPathComponent("collection.png"))
+                    state.collectionID = nil
+                }
                 if s == .graph {
                     // The same screen focused on the most connected file.
                     var degree: [Int64: Int] = [:]
