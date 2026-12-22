@@ -111,3 +111,57 @@ struct WishlistCard: View {
         }
     }
 }
+
+/// Records a new global shortcut: press Record, then the keys. Needs at least one of ⌃ ⌥ ⌘ so ordinary typing is never captured.
+struct ShortcutRecorder: View {
+    @EnvironmentObject var state: AppState
+    @State private var recording = false
+    @State private var monitor: Any?
+    @State private var message: String?
+
+    static func keyName(_ e: NSEvent) -> String? {
+        let special: [UInt16: String] = [49: "Space", 36: "Return", 48: "Tab", 51: "Delete", 123: "←", 124: "→", 125: "↓", 126: "↑",
+                                         122: "F1", 120: "F2", 99: "F3", 118: "F4", 96: "F5", 97: "F6", 98: "F7", 100: "F8", 101: "F9", 109: "F10", 103: "F11", 111: "F12"]
+        if let n = special[e.keyCode] { return n }
+        return e.charactersIgnoringModifiers?.uppercased().filter { !$0.isWhitespace }.prefix(1).description
+    }
+
+    func stop() { if let m = monitor { NSEvent.removeMonitor(m) }; monitor = nil; recording = false }
+
+    func start() {
+        message = nil; recording = true
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { e in
+            if e.keyCode == 53 { stop(); return nil }                          // Escape cancels
+            let f = e.modifierFlags.intersection([.command, .option, .control, .shift])
+            guard f.contains(.command) || f.contains(.option) || f.contains(.control), let name = Self.keyName(e) else { return nil }
+            var mods = 0, label = ""
+            if f.contains(.control) { mods |= 4096; label += "⌃" }
+            if f.contains(.option) { mods |= 2048; label += "⌥" }
+            if f.contains(.shift) { mods |= 512; label += "⇧" }
+            if f.contains(.command) { mods |= 256; label += "⌘" }
+            stop()
+            if state.setQuickShortcut(code: Int(e.keyCode), mods: mods, label: label + name) { message = nil }
+            else { message = "\(label + name) is already used by another app. The old shortcut is kept." }
+            return nil
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text("Shortcut")
+                Spacer()
+                Text(recording ? "Press the new keys" : state.quickShortcutLabel)
+                    .font(.system(.callout, design: .rounded).weight(.medium))
+                    .padding(.horizontal, 10).padding(.vertical, 3)
+                    .background(Capsule().fill(recording ? Theme.accent.opacity(0.18) : Color.primary.opacity(0.07)))
+                Button(recording ? "Cancel" : "Change") { recording ? stop() : start() }.buttonStyle(.sheafSecondary).controlSize(.small)
+                if state.quickShortcutLabel != "⌃⌥Space" && !recording { Button("Reset") { state.resetQuickShortcut() }.buttonStyle(.sheafLink) }
+            }
+            if let m = message ?? (state.shortcutTaken ? "Another app already uses \(state.quickShortcutLabel), so it does not work. Choose a different one." : nil) {
+                Text(m).font(.caption).foregroundStyle(Theme.rustText)
+            }
+        }
+        .onDisappear { stop() }
+    }
+}
