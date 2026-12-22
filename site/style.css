@@ -64,6 +64,8 @@ header.nav a.keep:hover{background:#fff;color:var(--ink)}
 .bk i{position:absolute;inset:0 auto 0 0;width:var(--w);border-radius:3px 5px 5px 3px;background:var(--c) center/150px;box-shadow:0 2px 5px rgba(14,59,48,.18)}
 .bk i::after{content:"";position:absolute;inset:0 auto 0 0;width:7.5%;border-right:1px solid rgba(0,0,0,.3);background:rgba(0,0,0,.1)}
 .bk span{position:absolute;left:calc(var(--w)*.17);top:calc(var(--w)*.13);width:calc(var(--w)*.75);padding:calc(var(--w)*.055);background:var(--cream);color:var(--ink);font-weight:600;font-size:calc(var(--w)*.1);line-height:1.22}
+.bk .st{position:absolute;left:calc(var(--w)*.375);top:calc(var(--w)*.76);width:calc(var(--w)*.33);height:calc(var(--w)*.33);fill:none;stroke:var(--ink);stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round;opacity:.62}
+.bk .st.gold{stroke:#EADCB2;opacity:.9}
 .bk small{display:block;margin-top:3px;font-weight:400;font-size:.88em;color:var(--muted)}
 .bk:hover,.bk[aria-pressed=true]{transform:translateY(-8px)}
 .bk.loose::before{display:none}
