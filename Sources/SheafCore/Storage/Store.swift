@@ -354,6 +354,12 @@ public final class Store: @unchecked Sendable {
         }
     }
 
+    /// Folders the user asked Sheaf to leave out. Nothing in them is read, grouped or moved.
+    public var leftOutFolders: [String] {
+        get { setting("leftOutFolders").flatMap { try? JSONDecoder().decode([String].self, from: Data($0.utf8)) } ?? [] }
+        set { setSetting("leftOutFolders", (try? JSONEncoder().encode(Array(Set(newValue)).sorted())).map { String(decoding: $0, as: UTF8.self) } ?? "[]") }
+    }
+
     public func setFailed(fileID: Int64, error: String) throws {
         try db.run("UPDATE files SET status='failed', error=? WHERE id=?", [.text(error), .int(fileID)])
     }

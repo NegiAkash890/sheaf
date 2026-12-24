@@ -78,6 +78,11 @@ public enum DocKind {
     static let codeExtensions: Set<String> = ["js", "mjs", "cjs", "ts", "tsx", "jsx", "py", "ipynb", "swift", "java", "kt", "go", "rs", "rb",
                                               "php", "c", "cc", "cpp", "h", "hpp", "cs", "sh", "zsh", "json", "yml", "yaml", "toml", "xml",
                                               "css", "scss", "sql", "lock", "gradle", "plist", "env"]
+    /// Files programs keep for themselves: databases, logs, patches and build output. Nobody files these by hand.
+    static let machineExtensions: Set<String> = ["sqlite", "sqlite3", "sqlite-wal", "sqlite-shm", "sqlite-journal", "db", "db-wal", "db-shm", "db-journal",
+                                                 "log", "jsonl", "ndjson", "patch", "diff", "o", "a", "so", "dylib", "obj", "class", "pyc",
+                                                 "pcm", "pch", "swiftmodule", "swiftdoc", "swiftsourceinfo", "swiftinterface", "dsym", "map", "bin",
+                                                 "tmp", "cache", "pid"]
     static let imageExtensions: Set<String> = ["jpg", "jpeg", "png", "heic", "heif", "webp", "gif", "tif", "tiff", "bmp"]
 
     /// The kind the page's own words show, ignoring the file name. Used to check a name-based guess before

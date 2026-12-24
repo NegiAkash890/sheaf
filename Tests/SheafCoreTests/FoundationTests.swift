@@ -112,6 +112,27 @@ func makeStore() -> Store { try! Store(path: tempDir().appendingPathComponent("t
     #expect(try s.files().map { $0.name } == ["notes.txt"])
 }
 
+@Test func databasesLogsAndLeftOutFoldersStayOutOfTheLibrary() throws {
+    let dir = tempDir()
+    for n in ["notes.txt", "loose/app.sqlite", "loose/app.sqlite-wal", "loose/RUN.LOG", "loose/fix.patch", "loose/Core.pcm", "loose/letter.pdf",
+              "Checks/light/one.png", "Checks/result.txt", "Checks 2/kept.txt"] { write("x", dir.appendingPathComponent(n)) }
+    let s = makeStore()
+    let root = try s.root(try s.addRoot(path: dir.path))!
+    func names() throws -> [String] { try s.files().map { $0.name }.sorted() }
+
+    _ = try Scanner(store: s).scan(root: root)
+    #expect(try names() == ["kept.txt", "letter.pdf", "notes.txt", "one.png", "result.txt"])
+
+    s.leftOutFolders = [root.path + "/Checks"]                 // left out in Settings: the folder and all in it, not its neighbour
+    _ = try Scanner(store: s).scan(root: root)
+    #expect(try names() == ["kept.txt", "letter.pdf", "notes.txt"])
+
+    s.leftOutFolders = []                                      // taken back in
+    _ = try Scanner(store: s).scan(root: root)
+    #expect(try names() == ["kept.txt", "letter.pdf", "notes.txt", "one.png", "result.txt"])
+    #expect(FileManager.default.fileExists(atPath: dir.path + "/loose/app.sqlite"))
+}
+
 @Test func identicalCopiesShareOneAnalysis() throws {
     let s = makeStore()
     let root = try s.addRoot(path: "/virtual")

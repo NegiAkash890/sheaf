@@ -997,6 +997,29 @@ final class AppState: ObservableObject {
         get { store.setting("skipCodeFiles") != "0" }
         set { store.setSetting("skipCodeFiles", newValue ? "1" : "0"); objectWillChange.send() }
     }
+    /// Leaves a folder inside an added one out of the library, or takes it back in. Nothing on disk is touched.
+    func chooseFolderToLeaveOut() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = true
+        panel.prompt = "Leave Out"
+        panel.message = "Sheaf will not read, group or move anything in this folder. The files stay where they are."
+        guard panel.runModal() == .OK else { return }
+        let paths = panel.urls.map { $0.standardizedFileURL.path }
+        let whole = Set(roots.map(\.path))
+        guard paths.allSatisfy({ !whole.contains($0) }) else {
+            alert = "That is one of the folders you added. To stop reading all of it, remove it from Sheaf instead."
+            return
+        }
+        store.leftOutFolders += paths
+        understand()
+    }
+    func readAgain(folder: String) {
+        store.leftOutFolders.removeAll { $0 == folder }
+        understand()
+    }
+
     var skippedFolderCount: Int { store.skippedFolders().count }
 
     func removeRoot(_ id: Int64) {

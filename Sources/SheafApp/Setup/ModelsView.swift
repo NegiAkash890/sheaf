@@ -149,7 +149,12 @@ struct ModelsView: View {
                     }
                     SettingBlock("Reading") {
                         SettingSwitch("Read new files automatically", isOn: Binding(get: { state.watchFolders }, set: { state.watchFolders = $0 }))
-                        SettingSwitch("Leave code files alone", isOn: Binding(get: { state.skipCodeFiles }, set: { state.skipCodeFiles = $0; state.understand() }))
+                        SettingSwitch("Leave code, databases and logs alone", isOn: Binding(get: { state.skipCodeFiles }, set: { state.skipCodeFiles = $0; state.understand() }))
+                        SettingRow("Folders to leave out") { Button("Choose…") { state.chooseFolderToLeaveOut() }.disabled(state.busy) }
+                        ForEach(state.store.leftOutFolders, id: \.self) { path in
+                            SettingRow((path as NSString).lastPathComponent) { Button("Read It Again") { state.readAgain(folder: path) }.disabled(state.busy) }
+                                .help(path)
+                        }
                         photoSearch
                         if state.undescribedPhotos > 0 && !state.visionModels.isEmpty && !state.pictureModelInstalled {
                             SettingRow("\(state.undescribedPhotos) photos not described yet") { Button("Describe Them") { state.queueUndescribedPhotos() } }
