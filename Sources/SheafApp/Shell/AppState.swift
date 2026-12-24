@@ -349,7 +349,7 @@ final class AppState: ObservableObject {
         // Nobody asked for this run, so without the AI it waits for the next time Sheaf opens.
         guard !any || searchReady else { return false }
         store.setSetting("programFilesDropped", "1")
-        if any { understand() }
+        if any { recheckFolders() }
         return any
     }
 
@@ -1021,7 +1021,38 @@ final class AppState: ObservableObject {
         objectWillChange.send()
         Task {
             while busy { try? await Task.sleep(for: .seconds(1)) }
-            understand()
+            recheckFolders()
+        }
+    }
+
+    /// Looks at the folders again after what is left out has changed. Files that go are simply taken away: the collections are
+    /// not made again. Files that come back return to where they were. Only new files, or ones with no place, are sorted.
+    func recheckFolders() {
+        guard !busy else { return }
+        let store = self.store, before = (try? store.clusters()) ?? [], seen = Set(((try? store.files()) ?? []).map(\.id))
+        scan { [weak self] in
+            guard let self else { return }
+            let back = ((try? store.files()) ?? []).filter { !seen.contains($0.id) }
+            var placed = (try? store.placedFiles()) ?? []
+            let known = store.looseWhenLeftOut, gone = seen.subtracting(((try? store.files()) ?? []).map(\.id))
+            store.looseWhenLeftOut = known.union(gone.subtracting(placed))
+            placed.formUnion(known)
+            let sort = back.contains { !placed.contains($0.id) }
+            self.busy = true
+            Task {
+                await Task.detached {
+                    // Their links were dropped when they went.
+                    let known = back.filter { $0.status == .indexed }.map(\.id)
+                    if !known.isEmpty { try? RelationshipEngine(store: store).update(fileIDs: known) }
+                    if !sort { _ = try? ClusterEngine(store: store, ai: OllamaClient()).nameAfterLeaving(since: before) }
+                }.value
+                self.busy = false
+                if sort { self.runIndex(); return }
+                self.graphRevision += 1
+                self.reload()
+                self.resumeNaming()
+                self.readPhotos()
+            }
         }
     }
     /// "5 folders, 2 file types", or empty when nothing is.

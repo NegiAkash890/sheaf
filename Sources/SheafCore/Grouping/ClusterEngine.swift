@@ -891,8 +891,13 @@ public final class ClusterEngine: @unchecked Sendable {
         func keepable(_ old: Cluster, _ g: [Int64]) -> Bool {
             if userNamed.contains(old.label.lowercased()) { return true }
             if ClusterEngine.looksLikeFileName(old.label) { return false }
-            if evidenceName(shown(g).sorted().compactMap { files[$0] }) != nil { return false }
             let bare = old.label.replacingOccurrences(of: " +[0-9]+$", with: "", options: .regularExpression)
+            if let rule = evidenceName(shown(g).sorted().compactMap { files[$0] }) {
+                // The name the files give themselves is the one it has: nothing to do again. Another one replaces it only when
+                // the files have changed too, or when all it said was "Photos".
+                if [bare, old.label].contains(where: { $0.caseInsensitiveCompare(rule.0) == .orderedSame }) { return true }
+                return Set(old.memberIDs) == shown(g) && !ImageKind.isPlainName(old.label)
+            }
             if !ClusterEngine.isTrue(bare, ids: Array(shown(g)), kinds: kinds) { return false }
             // "Photos" or "Photos 2026" on files that are no longer mostly photos.
             return !ImageKind.isPlainName(old.label)
@@ -962,6 +967,20 @@ public final class ClusterEngine: @unchecked Sendable {
         store.setSetting("namingVersion", namingVersion)
 
         return try await nameUnnamed(progress: progress, isCancelled: isCancelled)
+    }
+
+    /// For when files have only left the library: every collection stays as it is without them, and one that lost most of its
+    /// files gives up its name, to be named after what is left. Names the user typed stay. Returns how many need a name.
+    @discardableResult
+    public func nameAfterLeaving(since before: [Cluster]) throws -> Int {
+        let typed = Set((store.setting("userLabels") ?? "").split(separator: "\n").map(String.init))
+        let left = Dictionary(uniqueKeysWithValues: try store.clusters().map { ($0.id, $0.memberIDs.count) })
+        let stale = before.filter { old in
+            guard let n = left[old.id], !old.label.isEmpty, !typed.contains(old.label.lowercased()) else { return false }
+            return n * 10 < old.memberIDs.count * 6
+        }
+        try store.db.transaction { for c in stale { try store.db.run("UPDATE clusters SET label='', description='' WHERE id=?", [.int(c.id)]) } }
+        return stale.count
     }
 
     /// Names every collection that has no name yet, largest first. Safe to stop and run again: a run

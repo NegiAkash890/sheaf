@@ -765,6 +765,22 @@ public final class Store: @unchecked Sendable {
             return c
         }.filter { !$0.memberIDs.isEmpty && ($0.memberIDs.count >= 2 || made.contains($0.label.lowercased())) }
     }
+    /// Every file that has a place in a collection, also the ones that are not in the library just now.
+    public func placedFiles() throws -> Set<Int64> {
+        Set(try db.query("SELECT DISTINCT file_id f FROM cluster_members").compactMap { $0["f"].int })
+    }
+    /// Files that were in no collection when they were left out. Known until the collections are next made again, so that they can
+    /// come back as loose files without sorting the whole library.
+    public var looseWhenLeftOut: Set<Int64> {
+        get {
+            guard let raw = setting("looseLeftOut"), let saved = try? JSONDecoder().decode([String: [Int64]].self, from: Data(raw.utf8)) else { return [] }
+            return Set(saved[collectionsMade] ?? [])
+        }
+        set { setSetting("looseLeftOut", (try? JSONEncoder().encode([collectionsMade: newValue.sorted()])).map { String(decoding: $0, as: UTF8.self) } ?? "") }
+    }
+    private var collectionsMade: String {
+        String((try? db.query("SELECT ifnull(min(created_at),0) t FROM clusters").first?["t"].double ?? 0) ?? 0)
+    }
     public func replaceClusters(_ items: [(label: String, description: String, rationale: String, members: [(Int64, Double)])],
                                 tiers: [Int64: Int] = [:]) throws {
         try db.transaction {

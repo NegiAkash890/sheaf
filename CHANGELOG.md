@@ -7,6 +7,7 @@
 - Search says how each file was found: Text, Meaning or Photo. Tabs above the results show only one of them.
 - "Leave code files alone" now also covers databases, logs, patches and build files. They leave your library the first time you open this version and stay where they are on your Mac.
 - Leave out folders, or kinds of file such as .dmg and .zip: Settings, "Leave out folders and file types". They are not read, grouped or moved, and you can take them back in at any time.
+- Collections keep their names. A collection whose files have not changed is no longer named again, and leaving files out only takes those files away: nothing else moves. Bring them back and they return to where they were.
 - Open Life areas in Collections to browse by school, employer, trip, home and more. You can rename a heading without moving files.
 - Sheaf recognises more local names for qualifications, work papers, taxes, benefits and housing documents. Shared details help keep different jobs and journeys apart.
 - Collections stay exactly as they are until every file in them has been read. Stopping halfway no longer loses any.

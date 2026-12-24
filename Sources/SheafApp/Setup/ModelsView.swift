@@ -154,7 +154,7 @@ struct ModelsView: View {
                     }
                     SettingBlock("Reading") {
                         SettingSwitch("Read new files automatically", isOn: Binding(get: { state.watchFolders }, set: { state.watchFolders = $0 }))
-                        SettingSwitch("Leave code, databases and logs alone", isOn: Binding(get: { state.skipCodeFiles }, set: { state.skipCodeFiles = $0; state.understand() }))
+                        SettingSwitch("Leave code, databases and logs alone", isOn: Binding(get: { state.skipCodeFiles }, set: { state.skipCodeFiles = $0; state.recheckFolders() }))
                         SettingRow("Leave out folders and file types") {
                             Text(state.leftOutSummary).font(.note).foregroundStyle(.secondary).lineLimit(1)
                             Button(state.leftOutSummary.isEmpty ? "Choose…" : "Edit…") { editingLeftOut = true }
