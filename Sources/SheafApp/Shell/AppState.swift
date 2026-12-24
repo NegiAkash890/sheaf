@@ -334,7 +334,23 @@ final class AppState: ObservableObject {
                 }
             }
         }
-        Task { await refreshAI(); if !isSample { resumeNaming(); readPhotos() } }
+        Task {
+            await refreshAI()
+            guard !isSample, !dropProgramFiles() else { return }
+            resumeNaming(); readPhotos()
+        }
+    }
+
+    /// Once after an update: databases, logs and build files read by an earlier version leave the library, and the
+    /// collections they were in are made again. True when that has been started.
+    private func dropProgramFiles() -> Bool {
+        guard store.setting("programFilesDropped") == nil, skipCodeFiles else { return false }
+        let any = files.contains { DocKind.machineExtensions.contains($0.ext) }
+        // Nobody asked for this run, so without the AI it waits for the next time Sheaf opens.
+        guard !any || searchReady else { return false }
+        store.setSetting("programFilesDropped", "1")
+        if any { understand() }
+        return any
     }
 
     // MARK: Watching folders

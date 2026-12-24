@@ -79,7 +79,7 @@ public enum DocKind {
                                               "php", "c", "cc", "cpp", "h", "hpp", "cs", "sh", "zsh", "json", "yml", "yaml", "toml", "xml",
                                               "css", "scss", "sql", "lock", "gradle", "plist", "env"]
     /// Files programs keep for themselves: databases, logs, patches and build output. Nobody files these by hand.
-    static let machineExtensions: Set<String> = ["sqlite", "sqlite3", "sqlite-wal", "sqlite-shm", "sqlite-journal", "db", "db-wal", "db-shm", "db-journal",
+    public static let machineExtensions: Set<String> = ["sqlite", "sqlite3", "sqlite-wal", "sqlite-shm", "sqlite-journal", "db", "db-wal", "db-shm", "db-journal",
                                                  "log", "jsonl", "ndjson", "patch", "diff", "o", "a", "so", "dylib", "obj", "class", "pyc",
                                                  "pcm", "pch", "swiftmodule", "swiftdoc", "swiftsourceinfo", "swiftinterface", "dsym", "map", "bin",
                                                  "tmp", "cache", "pid"]
