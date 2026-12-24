@@ -131,6 +131,13 @@ func makeStore() -> Store { try! Store(path: tempDir().appendingPathComponent("t
     _ = try Scanner(store: s).scan(root: root)
     #expect(try names() == ["kept.txt", "letter.pdf", "notes.txt", "one.png", "result.txt"])
     #expect(FileManager.default.fileExists(atPath: dir.path + "/loose/app.sqlite"))
+
+    s.leftOutTypes = ["png", "pdf"]                            // kinds of file left out, also with code switched back on
+    s.setSetting("skipCodeFiles", "0")
+    _ = try Scanner(store: s).scan(root: root)
+    #expect(try !names().contains { $0.hasSuffix(".png") || $0.hasSuffix(".pdf") } && names().contains("app.sqlite"))
+    #expect(ScanPolicy.fileType(" .DMG ") == "dmg" && ScanPolicy.fileType("*.zip") == "zip" && ScanPolicy.fileType("tar.gz") == "gz")
+    #expect(ScanPolicy.fileType("my/files") == nil && ScanPolicy.fileType("*") == nil && ScanPolicy.fileType(".") == nil)
 }
 
 @Test func identicalCopiesShareOneAnalysis() throws {

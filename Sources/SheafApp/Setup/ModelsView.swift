@@ -129,8 +129,13 @@ struct ModelsView: View {
     }
 
     @State private var advancedOpen = false
+    @State private var editingLeftOut = false
 
     var body: some View {
+        page.sheet(isPresented: $editingLeftOut) { LeftOutView(folders: state.store.leftOutFolders, types: state.store.leftOutTypes).environmentObject(state) }
+    }
+
+    private var page: some View {
         ScrollView {
             HStack(alignment: .top, spacing: Gap.section) {
                 VStack(alignment: .leading, spacing: Gap.page) {
@@ -150,10 +155,9 @@ struct ModelsView: View {
                     SettingBlock("Reading") {
                         SettingSwitch("Read new files automatically", isOn: Binding(get: { state.watchFolders }, set: { state.watchFolders = $0 }))
                         SettingSwitch("Leave code, databases and logs alone", isOn: Binding(get: { state.skipCodeFiles }, set: { state.skipCodeFiles = $0; state.understand() }))
-                        SettingRow("Folders to leave out") { Button("Choose…") { state.chooseFolderToLeaveOut() }.disabled(state.busy) }
-                        ForEach(state.store.leftOutFolders, id: \.self) { path in
-                            SettingRow((path as NSString).lastPathComponent) { Button("Read It Again") { state.readAgain(folder: path) }.disabled(state.busy) }
-                                .help(path)
+                        SettingRow("Leave out folders and file types") {
+                            Text(state.leftOutSummary).font(.note).foregroundStyle(.secondary).lineLimit(1)
+                            Button(state.leftOutSummary.isEmpty ? "Choose…" : "Edit…") { editingLeftOut = true }
                         }
                         photoSearch
                         if state.undescribedPhotos > 0 && !state.visionModels.isEmpty && !state.pictureModelInstalled {

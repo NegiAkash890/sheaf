@@ -1013,27 +1013,21 @@ final class AppState: ObservableObject {
         get { store.setting("skipCodeFiles") != "0" }
         set { store.setSetting("skipCodeFiles", newValue ? "1" : "0"); objectWillChange.send() }
     }
-    /// Leaves a folder inside an added one out of the library, or takes it back in. Nothing on disk is touched.
-    func chooseFolderToLeaveOut() {
-        let panel = NSOpenPanel()
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.allowsMultipleSelection = true
-        panel.prompt = "Leave Out"
-        panel.message = "Sheaf will not read, group or move anything in this folder. The files stay where they are."
-        guard panel.runModal() == .OK else { return }
-        let paths = panel.urls.map { $0.standardizedFileURL.path }
-        let whole = Set(roots.map(\.path))
-        guard paths.allSatisfy({ !whole.contains($0) }) else {
-            alert = "That is one of the folders you added. To stop reading all of it, remove it from Sheaf instead."
-            return
+    /// Saves what is left out, then looks at the folders again, once whatever is running has finished. Nothing on disk is touched.
+    func leaveOut(folders: [String], types: [String]) {
+        guard Set(folders) != Set(store.leftOutFolders) || Set(types) != Set(store.leftOutTypes) else { return }
+        store.leftOutFolders = folders
+        store.leftOutTypes = types
+        objectWillChange.send()
+        Task {
+            while busy { try? await Task.sleep(for: .seconds(1)) }
+            understand()
         }
-        store.leftOutFolders += paths
-        understand()
     }
-    func readAgain(folder: String) {
-        store.leftOutFolders.removeAll { $0 == folder }
-        understand()
+    /// "5 folders, 2 file types", or empty when nothing is.
+    var leftOutSummary: String {
+        let f = store.leftOutFolders.count, t = store.leftOutTypes.count
+        return [f == 0 ? nil : "\(f) \(f == 1 ? "folder" : "folders")", t == 0 ? nil : "\(t) \(t == 1 ? "file type" : "file types")"].compactMap { $0 }.joined(separator: ", ")
     }
 
     var skippedFolderCount: Int { store.skippedFolders().count }

@@ -29,6 +29,12 @@ public struct ScanPolicy {
         self.skipCodeFiles = skipCodeFiles
     }
 
+    /// A file ending as people type it (".DMG", "*.dmg", "tar.gz") in the form files are compared by. Nil when it is not one.
+    public static func fileType(_ typed: String) -> String? {
+        let last = typed.trimmingCharacters(in: .whitespaces).lowercased().split(separator: ".").last.map(String.init) ?? ""
+        return !last.isEmpty && last.count <= 24 && last.allSatisfy({ $0.isLetter || $0.isNumber || "-_+~".contains($0) }) ? last : nil
+    }
+
     public static func isProject(_ dir: URL) -> Bool {
         guard let names = try? FileManager.default.contentsOfDirectory(atPath: dir.path) else { return false }
         return names.contains { projectMarkers.contains($0) || projectSuffixes.contains(where: $0.hasSuffix) }
@@ -80,7 +86,7 @@ public struct Scanner {
                 errorHandler: { at, _ in unreadable.append(at.standardizedFileURL.path); return true }) else { throw offline }
         // Folders inside this one that were added on their own are scanned as themselves.
         let inner = Set(try store.roots().filter { $0.id != root.id && $0.path.hasPrefix(root.path + "/") }.map { $0.path })
-        let leftOut = Set(store.leftOutFolders)
+        let leftOut = Set(store.leftOutFolders), leftOutTypes = Set(store.leftOutTypes)
         try store.db.transaction {
             for case let f as URL in en {
                 // Launch Services can fail to supply a type even for a readable file.
@@ -100,6 +106,7 @@ public struct Scanner {
                 }
                 guard v.isRegularFile == true, (v.fileSize ?? 0) > 0 else { continue }   // empty files carry nothing to understand
                 let ext = f.pathExtension.lowercased()
+                if leftOutTypes.contains(ext) { continue }
                 if policy.skipCodeFiles, DocKind.codeExtensions.contains(ext) || DocKind.machineExtensions.contains(ext) { continue }
                 let path = f.standardizedFileURL.path
                 seen.insert(path)
