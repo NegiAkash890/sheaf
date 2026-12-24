@@ -36,7 +36,7 @@ Sheaf uses [Ollama](https://ollama.com), a free model runner, to run the models 
 Choose **Not now** to skip the AI. You can still search by word and clear out exact copies.
 
 ## 5. Use it
-Look through **Collections** and **Graph**, then open **Organise** to see a proposed plan. Nothing moves until you choose **Move Files**, and **History > Undo** puts everything back.
+The Overview shows one small step at a time: find a file, open a collection, put one thing right, then make one tidy folder. **Organise** appears once you have opened a collection, and plans one collection first; after that it can plan a whole folder. Close the guide with the × to see everything at once. Nothing moves until you choose **Move Files**, and **History > Undo** puts everything back.
 
 macOS will ask for permission the first time Sheaf reads Desktop, Documents or Downloads.
 

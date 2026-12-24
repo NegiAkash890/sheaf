@@ -18,7 +18,6 @@ struct GroupsView: View {
     @State private var lifeAreas = false
     @State private var groupFilter = ""
     @State private var cache = GroupsCache()
-    @AppStorage("visitedGroups") private var visitedGroups = false
     /// A group dropped on another: what to do is asked in a sheet.
     @State private var merging: MergeRequest?
     struct MergeRequest: Identifiable { let from: Int64; let to: Int64; var id: String { "\(from)-\(to)" } }
@@ -167,11 +166,11 @@ struct GroupsView: View {
             }
         }
         .onAppear { focus(); settle() }
+        .onChange(of: opened, initial: true) { _, id in if let id, id != Self.looseID { state.finish(.collection) } }
         .onChange(of: state.focusGroup) { _, _ in focus() }
         .onChange(of: state.clustersRevision) { _, _ in settle() }
         .navigationTitle("Collections")
         .sheet(isPresented: $lifeAreas) { LifeBrowser().environmentObject(state) }
-        .onAppear { if !state.isSample && !state.clusters.isEmpty { visitedGroups = true } }   // the sample window does not tick your own steps
         .sheet(item: $moving) { m in moveList(m) }
         .sheet(item: $merging) { m in
             MergeSheet(from: m.from, to: m.to).environmentObject(state)

@@ -10,9 +10,6 @@ struct OnboardingView: View {
     @AppStorage("onboarded") private var onboarded = false
     @Environment(\.openWindow) private var openWindow
     @State private var step: Step
-    /// What the person looks for most, as typed: "passport, rent agreement".
-    @State private var wanted = ""
-    @State private var saved = false
 
     init(start: Step = .folder) { _step = State(initialValue: start) }
 
@@ -63,7 +60,6 @@ struct OnboardingView: View {
         .focusEffectDisabled()
         .tint(Theme.accent)
         .onAppear {
-            wanted = state.wishes.joined(separator: ", ")
             // Opened again later only because the AI is missing: go straight to it.
             if onboarded && !modelsReady && !state.roots.isEmpty { step = .found }
         }
@@ -210,7 +206,7 @@ struct OnboardingView: View {
             }
             .animation(Motion.spring, value: shelf.count)
             .padding(.top, Gap.panel)
-            question.padding(.top, Gap.panel)
+            FindNow().padding(.top, Gap.panel)
             Spacer(minLength: Gap.item)
             HStack(spacing: Gap.panel) {
                 if SampleLibrary.available { Button("Look round a sample meanwhile") { openWindow(id: "sample") }.buttonStyle(.sheafLink).font(.lineStrong) }
@@ -245,32 +241,6 @@ struct OnboardingView: View {
         case 4?: return "All \(total) read. Naming your books."
         default: return "Getting started."
         }
-    }
-
-    /// The only question, asked while there is time to answer it.
-    var question: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(saved ? "Sheaf will look out for these" : "While you wait: what do you look for most?").font(.system(size: 15, weight: .semibold))
-            HStack(alignment: .bottom, spacing: Gap.item) {
-                TextField("", text: $wanted, prompt: Text("passport, rent agreement, resume").foregroundStyle(Theme.markText.opacity(0.55)))
-                    .textFieldStyle(.plain).font(.line).onSubmit(keep)
-                    .padding(.vertical, 6)
-                    .overlay(alignment: .bottom) { Rectangle().fill(Theme.markText).frame(height: 1.5) }
-                    .accessibilityLabel("What you look for most")
-                    .onChange(of: wanted) { _, _ in saved = false }
-                Button("Save", action: keep).buttonStyle(.sheafPrimary).controlSize(.small).disabled(saved || wishes.isEmpty)
-            }
-            Text(saved ? "You will be told when they turn up." : "Sheaf tells you when it finds them. You can skip this.").font(.note)
-        }
-        .foregroundStyle(Theme.markText).padding(Gap.inside).background(Theme.mark)
-        .environment(\.colorScheme, .light)
-    }
-    var wishes: [String] { Array(wanted.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.prefix(3)) }
-    func keep() {
-        guard !wishes.isEmpty else { return }
-        state.wishes = wishes
-        Notifier.requestAuthorization()
-        withAnimation(Motion.quick) { saved = true }
     }
 
     // MARK: 4. The first book

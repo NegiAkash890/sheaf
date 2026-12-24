@@ -8,6 +8,8 @@
 - "Leave code files alone" now also covers databases, logs, patches and build files. They leave your library the first time you open this version and stay where they are on your Mac.
 - Leave out folders, or kinds of file such as .dmg and .zip: Settings, "Leave out folders and file types". They are not read, grouped or moved, and you can take them back in at any time.
 - Collections keep their names. A collection whose files have not changed is no longer named again, and leaving files out only takes those files away: nothing else moves. Bring them back and they return to where they were.
+- A new way to start, one small step at a time: add a folder, find a file, open a collection, put one thing right, make one tidy folder. A step is ticked when you have done it. Organise appears once you have opened a collection, and starts with one collection rather than the whole folder. Libraries that already have collections keep everything where it was.
+- Find a file while the AI is still downloading: setup has a search that knows every file name straight away. After your first find, Sheaf shows the keys that search from any app.
 - Open Life areas in Collections to browse by school, employer, trip, home and more. You can rename a heading without moving files.
 - Sheaf recognises more local names for qualifications, work papers, taxes, benefits and housing documents. Shared details help keep different jobs and journeys apart.
 - Collections stay exactly as they are until every file in them has been read. Stopping halfway no longer loses any.

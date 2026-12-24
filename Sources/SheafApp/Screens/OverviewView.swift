@@ -10,7 +10,6 @@ struct OverviewView: View {
     @State private var insights: GraphInsights?
     @State private var bubbles: [Int64: BubbleLayout.Bubble] = [:]
     @AppStorage("hideNextSteps") private var hideSteps = false
-    @AppStorage("visitedGroups") private var visitedGroups = false
 
     var files: [FileRecord] { state.files.filter { !$0.missing } }
     var read: [FileRecord] { files.filter { $0.status == .indexed } }
@@ -37,7 +36,7 @@ struct OverviewView: View {
                         Hero(m: metrics)
                         VStack(alignment: .leading, spacing: Gap.section) {
                             WishlistCard()
-                            if !hideSteps && !allStepsDone { nextSteps }
+                            if !hideSteps && (state.firstSteps.next != nil || state.lastStep != nil) { FirstStepsCard() }
                             ValueTiles(m: metrics)
                                 .task(id: state.files.count &+ state.clusters.count &* 7919 &+ state.graphRevision) { metrics = state.store.metrics() }
                             if !state.clusters.isEmpty { shelf }
@@ -68,54 +67,6 @@ struct OverviewView: View {
         }
     }
 
-    // MARK: Getting started
-
-    struct Step { let title: String; let detail: String; let icon: String; let done: Bool; let action: String; let run: () -> Void }
-
-    var steps: [Step] {
-        [
-            Step(title: "Add a folder", detail: "Sheaf only reads it. Nothing moves until you say so.", icon: "folder.badge.plus",
-                 done: !state.roots.isEmpty, action: "Add Folder") { state.addFolder() },
-            Step(title: "Let Sheaf read it", detail: "Files are read and compared on this Mac.", icon: "doc.text.magnifyingglass",
-                 done: !read.isEmpty && pending == 0,
-                 action: state.busy ? "Reading" : pending > 0 ? "Read \(pending) Files" : "Check for Changes") { if !state.busy { state.understand() } },
-            Step(title: "Look over the collections", detail: "Rename, merge or move files between them.", icon: "square.stack.3d.up",
-                 done: visitedGroups && !state.clusters.isEmpty, action: "Open Collections") { visitedGroups = true; state.section = .groups },
-            Step(title: "Turn collections into folders", detail: "You approve every move, and can undo it.", icon: "wand.and.stars",
-                 done: !state.transactions.filter { $0.moveCount > 0 }.isEmpty, action: "Organise") { state.section = .organise },
-        ]
-    }
-    var allStepsDone: Bool { steps.allSatisfy(\.done) }
-
-    var nextSteps: some View {
-        let next = steps.firstIndex { !$0.done }
-        return VStack(alignment: .leading, spacing: Gap.item) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("Getting started").font(.blockTitle).foregroundStyle(Theme.ink)
-                Text("\(steps.filter(\.done).count) of \(steps.count)").font(.line).foregroundStyle(.secondary)
-                Spacer()
-                Button { hideSteps = true } label: { SIcon("xmark") }.buttonStyle(.plain).foregroundStyle(.secondary).focusEffectDisabled()
-                    .help("Hide this guide")
-            }
-            HStack(alignment: .top, spacing: Gap.panel) {
-                ForEach(Array(steps.enumerated()), id: \.offset) { i, st in
-                    VStack(alignment: .leading, spacing: 6) {
-                        Rectangle().fill(st.done || i == next ? Theme.accent : Theme.hairline).frame(height: 2)
-                        HStack(spacing: 6) {
-                            Text("\(i + 1). \(st.title)").font(.lineStrong).foregroundStyle(st.done ? Color.secondary : Theme.ink)
-                            if st.done { SIcon("checkmark").font(.caption.weight(.bold)).foregroundStyle(Theme.accent) }
-                        }
-                        Text(st.detail).font(.note).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                        if i == next {
-                            Button(st.action, action: st.run).buttonStyle(.sheafPrimary).controlSize(.small).padding(.top, 2)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .topLeading)
-                }
-            }
-        }
-    }
-
     // MARK: Headline numbers
 
     var attentionCount: Int { pending + failed + (insights?.misplaced.count ?? 0) + (insights?.unconnected.count ?? 0) + (proposed > 0 ? 1 : 0) }
@@ -143,7 +94,7 @@ struct OverviewView: View {
             }
             if proposed > 0 {
                 ActionRow(icon: "folder.badge.gearshape", text: "A plan with \(proposed) moves is waiting for you", action: "Review Plan") { state.section = .organise }
-            } else if !state.clusters.isEmpty {
+            } else if !state.clusters.isEmpty && state.offersWholeFolder {
                 ActionRow(icon: "folder.badge.plus", text: "Turn the collections into folders. You approve every move and can undo it.", action: "Organise") { state.section = .organise }
             }
             Spacer(minLength: 0)

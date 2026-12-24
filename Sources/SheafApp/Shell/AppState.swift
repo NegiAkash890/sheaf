@@ -310,6 +310,7 @@ final class AppState: ObservableObject {
         let path = sample ? SampleLibrary.prepare() : (ProcessInfo.processInfo.environment["SHEAF_DB"] ?? Store.defaultPath())
         store = try! Store(path: path)
         renameEnabled = store.setting("renameEnabled") == "1"
+        firstSteps = isSample ? FirstSteps(done: Set(FirstStep.allCases), established: true) : store.firstSteps()
         interrupted = (sample || shotSample) ? [] : ((try? FileOperator(store: store).recoverInterrupted()) ?? [])
         if !isSample {
             watcher = FolderWatcher { [weak self] in self?.foldersChanged() }
@@ -450,6 +451,7 @@ final class AppState: ObservableObject {
         do {
             try change()
             discardStalePlan(); graphRevision += 1; reload()
+            finish(.fix)
             if let snap {
                 offerUndo(text) { [weak self] in
                     guard let self else { return }
@@ -800,6 +802,7 @@ final class AppState: ObservableObject {
         if let h = highlightedGroup, !clusters.contains(where: { $0.id == h }) { highlightedGroup = nil }
         if let g = libraryGroup, !clusters.contains(where: { $0.id == g }) { libraryGroup = nil }
         transactions = tx
+        if !roots.isEmpty { finish(.folder) }
         watcher?.watch(watchFolders ? roots.map { $0.path } : [])
         if planID != nil { planOps = ops ?? []; planFolders = folders ?? [] } else { planFolders = [] }
         suggestions = sugg.filter { s in selectedRoot == nil || allFiles[s.fileID]?.rootID == selectedRoot }
@@ -884,6 +887,34 @@ final class AppState: ObservableObject {
                 if allowed { self.addFolder(path: path) } else { self.deniedFolder = path }
             }
         }
+    }
+
+    // MARK: First steps
+
+    /// The small things a new person does first (see FirstSteps). Ticked by doing them.
+    @Published private(set) var firstSteps = FirstSteps()
+    /// The step ticked last while the app has been open, so the guide can say what came of it.
+    @Published private(set) var lastStep: FirstStep?
+    /// Shown once, right after the first file was found by searching: the keys that do the same from any app.
+    @Published var shortcutTip = false
+
+    /// Closing the guide says "I will find my own way", so nothing is held back after that.
+    var guideClosed: Bool { UserDefaults.standard.bool(forKey: "hideNextSteps") }
+    var offersOrganise: Bool { firstSteps.offersOrganise || guideClosed || planOps.contains { $0.status == "proposed" } }
+    var offersWholeFolder: Bool { firstSteps.offersWholeFolder || guideClosed }
+
+    func closeGuide() { UserDefaults.standard.set(true, forKey: "hideNextSteps"); objectWillChange.send() }
+
+    func finish(_ step: FirstStep) {
+        guard !isSample, !firstSteps.done.contains(step), store.finish(step) else { return }
+        firstSteps = store.firstSteps(); lastStep = step
+    }
+
+    /// A file was found by searching and opened. Pass true when it was from the quick panel, where the shortcut is known already.
+    func found(fromPanel: Bool = false) {
+        guard !isSample, !firstSteps.done.contains(.find) else { return }
+        finish(.find)
+        if !fromPanel && quickPanelShortcut && !shortcutTaken { shortcutTip = true }
     }
 
     /// Opens a file in its own app. Used by double-click wherever a file is listed.
@@ -1728,8 +1759,9 @@ final class AppState: ObservableObject {
     /// Opening Organise with collections but no plan builds one straight away from what is already known:
     /// folders from the collections, and any clearer names already worked out. No model is called, so it is
     /// instant. "Propose Again" with clearer names on is still what asks the model for new names.
+    /// Not before a first collection has been organised: a plan for every file is no place to start.
     func proposeIfMissing() {
-        guard planID == nil, !busy, !clusters.isEmpty, let root = organiseRoot else { return }
+        guard offersWholeFolder, planID == nil, !busy, !clusters.isEmpty, let root = organiseRoot else { return }
         do { planID = try Organizer(store: store).propose(rootID: root.id, rename: renameEnabled); reload() } catch {}
     }
 
@@ -1750,6 +1782,7 @@ final class AppState: ObservableObject {
                 alert = "Something went wrong, so every change was undone. Nothing was moved. (\(r.error ?? ""))"
             } else {
                 lastApplied = r.txID
+                if r.moved > 0 { finish(.organise) }
                 status = (r.moved == 1 ? "Moved 1 file" : "Moved \(r.moved) files") + (r.skipped.isEmpty ? "" : ", skipped \(r.skipped.count)")
             }
             reload()
@@ -1808,6 +1841,7 @@ final class AppState: ObservableObject {
 
     func openHit(_ h: SearchHit) {
         if !isSample { UsageTracker.shared.found(query: hitsQuery) }
+        found()
         learnPick(h.file.id, query: hitsQuery)
         if let page = h.page, h.file.ext.lowercased() == "pdf" {
             pdfJump = PDFJump(path: h.file.path, page: page, terms: QueryParts.parse(hitsQuery).all)

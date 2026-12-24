@@ -66,7 +66,7 @@ struct OrganiseView: View {
                 Banner(icon: "checkmark.circle.fill", tint: Theme.accent, text: "Files were organised. You can put everything back exactly as it was.",
                        action: "Undo") { state.rollback(tx) }
             }
-            InkHeader(state.organiseRoot.map { "Organise “\($0.name)”" } ?? "Organise", detail: "Nothing moves until you approve. Every move can be undone.") {
+            InkHeader(state.offersWholeFolder ? state.organiseRoot.map { "Organise “\($0.name)”" } ?? "Organise" : "Organise", detail: "Nothing moves until you approve. Every move can be undone.") {
               HStack(spacing: Gap.inside) {
                 if !layout.clashes.isEmpty {
                     let n = layout.clashes.count, same = layout.clashes.values.filter(\.identical).count
@@ -88,13 +88,17 @@ struct OrganiseView: View {
                     .plainMenu()
                     .help("Files that would share a name. Click to choose what to do.")
                 }
+                if state.offersWholeFolder {
                 Toggle("Suggest clearer file names", isOn: $state.renameEnabled).toggleStyle(.checkbox).font(.line).foregroundStyle(.white).fixedSize()
                 Button(state.planID == nil ? "Propose a Plan" : "Propose Again") { state.propose() }
                     .buttonStyle(.sheafInk).fixedSize()
                     .disabled(state.clusters.isEmpty || state.organiseRoot == nil || state.busy)
+                }
               }
             }
-            if proposed.isEmpty {
+            if proposed.isEmpty && !state.offersWholeFolder && !state.clusters.isEmpty {
+                FirstFolder()
+            } else if proposed.isEmpty {
                 ContentUnavailableView {
                     Label(state.planID == nil ? "No plan yet" : "Nothing to move", systemImage: "folder.badge.gearshape")
                 } description: {
