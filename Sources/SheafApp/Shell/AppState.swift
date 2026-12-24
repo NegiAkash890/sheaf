@@ -236,6 +236,11 @@ final class AppState: ObservableObject {
     @Published var visionModel: String?
     @Published var visionModels: [String] = []
     @Published var undescribedPhotos = 0
+    /// Photos the picture model has not looked at yet, and how far it has got while it is looking.
+    @Published var photosWaiting = 0
+    @Published var photoProgress: (done: Int, total: Int)?
+    private var photoTask: Task<Void, Never>?
+    private var stopPhotos = Flag()
     /// True once the model server has been asked what is installed.
     @Published var aiChecked = false
     @Published var setupDismissed = false
@@ -317,7 +322,7 @@ final class AppState: ObservableObject {
                 }
             }
         }
-        Task { await refreshAI(); if !isSample { resumeNaming() } }
+        Task { await refreshAI(); if !isSample { resumeNaming(); readPhotos() } }
     }
 
     // MARK: Watching folders
@@ -1028,6 +1033,7 @@ final class AppState: ObservableObject {
         visionModel = client.visionModel
         visionModels = client.visionModels
         undescribedPhotos = visionModel == nil ? 0 : ((try? store.undescribedImages().count) ?? 0)
+        photosWaiting = client.pictureModel.map { m in (try? store.photosWithoutVector(tag: OllamaClient.pictureTag(m)).count) ?? 0 } ?? 0
         // A different embedding model than the one that made the stored vectors: read everything again.
         if reconcile, !isSample, await AIConfig.reconcileVectors(store: store, client: client) > 0 { reload() }
         aiChecked = true
@@ -1035,7 +1041,53 @@ final class AppState: ObservableObject {
 
     var describePhotos: Bool {
         get { store.setting("describeImages") != "0" }
-        set { store.setSetting("describeImages", newValue ? "1" : "0"); objectWillChange.send(); Task { await refreshAI() } }
+        set {
+            store.setSetting("describeImages", newValue ? "1" : "0"); objectWillChange.send()
+            if !newValue { stopPhotos.value = true }
+            Task { await refreshAI(); readPhotos() }
+        }
+    }
+
+    // MARK: Photos found by what they show
+
+    var pictureModelInstalled: Bool { OllamaClient.has(OllamaClient.pictureModel, in: installedModels) }
+    /// Offered only next to the search model it shares its vectors with.
+    var canSearchPhotos: Bool { OllamaClient.vectorsTag(embedModel) == OllamaClient.vectorsTag(OllamaClient.pictureModel) }
+    /// Chosen during setup: fetch the search model that also sees photos.
+    var wantsPhotoSearch: Bool {
+        get { store.setting("wantsPhotoSearch") == "1" }
+        set { store.setSetting("wantsPhotoSearch", newValue ? "1" : "0"); objectWillChange.send() }
+    }
+    func getPhotoSearch() {
+        store.setSetting("describeImages", "1")
+        download([OllamaClient.pictureModel])
+    }
+    /// The search model without sight, once the one with sight does its work.
+    var oldSearchModelIsSpare: Bool { ai.pictureModel != nil && OllamaClient.has(OllamaClient.defaultEmbedModel, in: installedModels) }
+    func removeOldSearchModel() {
+        guard oldSearchModelIsSpare else { return }
+        Task {
+            do { try await ai.delete(OllamaClient.defaultEmbedModel) } catch { pullError = "\(error)" }
+            await refreshAI()
+        }
+    }
+
+    /// Looks at photos in the background when nothing else is running. Reading files comes first: it stops this
+    /// after the photo in hand, and it carries on when the reading is done.
+    func readPhotos() {
+        guard photoTask == nil, !busy, !isSample, ollamaRunning, ai.pictureModel != nil, photosWaiting > 0 else { return }
+        let store = self.store, ai = self.ai, stop = Flag()
+        stopPhotos = stop
+        photoTask = Task { @MainActor in
+            await Task.detached(priority: .utility) {
+                await Indexer(store: store, ai: ai).readPictures(progress: { done, total in
+                    Task { @MainActor in if self.photoTask != nil { self.photoProgress = (done, total) } }
+                }, isCancelled: { stop.value })
+            }.value
+            photoTask = nil; photoProgress = nil
+            await refreshAI(reconcile: false)
+            if stop.value { readPhotos() }
+        }
     }
     func setVisionModel(_ m: String) { store.setSetting("visionModel", m); Task { await refreshAI() } }
 
@@ -1060,6 +1112,7 @@ final class AppState: ObservableObject {
             await pullInParallel(wanted)
             if let c = useChat, OllamaClient.has(c, in: installedModels) { setChatModel(c) }
             await refreshAI()
+            readPhotos()
         }
     }
 
@@ -1088,7 +1141,9 @@ final class AppState: ObservableObject {
 
     func setEmbedModel(_ m: String) {
         guard m != embedModel else { return }
+        let same = OllamaClient.vectorsTag(m) == OllamaClient.vectorsTag(embedModel)
         store.setSetting("embedModel", m); ai.embedModel = m; embedModel = m
+        if same { Task { await refreshAI() }; return }
         // Vectors from different models are not comparable: everything must be re-read.
         _ = try? store.markAllPending()
         store.setSetting("vectorsModel", OllamaClient.vectorsTag(m))
@@ -1126,7 +1181,7 @@ final class AppState: ObservableObject {
     // MARK: First-run setup in the background
 
     static func sizeMB(of model: String) -> Double {
-        let all = OllamaClient.embedChoices + OllamaClient.chatChoices
+        let all = OllamaClient.embedChoices + [OllamaClient.pictureChoice] + OllamaClient.chatChoices
         guard let size = all.first(where: { $0.name == model })?.size else { return 800 }
         let number = Double(size.filter { "0123456789.".contains($0) }) ?? 800
         return size.uppercased().contains("GB") ? number * 1000 : number
@@ -1176,7 +1231,9 @@ final class AppState: ObservableObject {
         setupError = nil; pullError = nil; setupNote = nil
         Task {
             await refreshAI()
-            let embed = embedModel.isEmpty ? OllamaClient.defaultEmbedModel : embedModel
+            // With photo search chosen, one model is fetched for text and photos instead of the plain one.
+            let plain = embedModel.isEmpty ? OllamaClient.defaultEmbedModel : embedModel
+            let embed = wantsPhotoSearch && !OllamaClient.has(plain, in: installedModels) ? OllamaClient.pictureModel : plain
             // A writing model already on this Mac is kept; otherwise the size chosen in setup is fetched.
             let chat = (!chatModel.isEmpty && OllamaClient.has(chatModel, in: installedModels)) ? chatModel : wantedTier.model
             let needOllama = !ollamaRunning && findOllamaBinary() == nil
@@ -1216,7 +1273,7 @@ final class AppState: ObservableObject {
     /// folders, the writing model names whatever collections are waiting. Neither waits for the other.
     func modelArrived(_ m: String) {
         guard !isSample, OllamaClient.has(m, in: installedModels), ollamaRunning else { return }
-        if m == embedModel || OllamaClient.has(embedModel, in: [m]) {
+        if m == embedModel || OllamaClient.has(embedModel, in: [m]) || (m == OllamaClient.pictureModel && !OllamaClient.has(embedModel, in: installedModels)) {
             if !busy, !roots.isEmpty, files.contains(where: { $0.status == .pending && !$0.missing }) { understand() }
         } else if !busy {
             resumeNaming()
@@ -1289,7 +1346,7 @@ final class AppState: ObservableObject {
 
     private func runIndex() {
         guard !busy else { return }
-        stopReading.value = true
+        stopReading.value = true; stopPhotos.value = true
         // A run that started and never finished leaves this set; saved work is kept, so say so.
         resumedRun = UserDefaults.standard.bool(forKey: "sheafRunActive") && files.contains { $0.status == .indexed }
         UserDefaults.standard.set(true, forKey: "sheafRunActive")
@@ -1346,6 +1403,8 @@ final class AppState: ObservableObject {
             finishedReading()
             // Collections made before the writing model arrived get their names now.
             if OllamaClient.has(chatModel, in: installedModels) && clustersNeedingNames(store) > 0 { resumeNaming() } else { checkNames() }
+            await refreshAI(reconcile: false)
+            readPhotos()
             if let e = err ?? (summary.failed > 0 ? summary.firstError : nil) {
                 alert = summary.failed > 0 ? "\(summary.failed) file(s) could not be understood. \(e)" : e
             }
@@ -1361,6 +1420,7 @@ final class AppState: ObservableObject {
         let tidied = (try? engine.tidyNames()) ?? 0
         guard clustersNeedingNames(store) > 0 else { if tidied > 0 { reload() }; checkNames(); return }
         busy = true; progress = 0; status = "Naming collections"
+        stopPhotos.value = true
         Task {
             _ = try? await engine.nameUnnamed(progress: { done, total in
                 Task { @MainActor in
@@ -1374,6 +1434,7 @@ final class AppState: ObservableObject {
             graphRevision += 1
             reload()
             checkNames()
+            readPhotos()
         }
     }
     private func clustersNeedingNames(_ store: Store) -> Int { ((try? store.clusters()) ?? []).filter { $0.label.isEmpty }.count }

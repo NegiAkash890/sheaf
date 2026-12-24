@@ -50,6 +50,8 @@ struct CLI {
             let t1 = Date()
             try await afterIndex(touched: s.touched, ai: ai)
             print("relationships + groups in \(Int(Date().timeIntervalSince(t1)))s; files with a model summary: \(try store.deepCount())")
+            let t2 = Date(), seen = await Indexer(store: store, ai: ai).readPictures()
+            if seen > 0 { print(String(format: "photos looked at: %d in %.1fs", seen, Date().timeIntervalSince(t2))) }
         case "show":
             for f in try store.files() where a.isEmpty || a.contains(String(f.id)) {
                 print("#\(f.id) \(f.name) [\(f.status.rawValue), \(f.extractMethod ?? "-")]")

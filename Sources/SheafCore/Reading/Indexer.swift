@@ -400,6 +400,43 @@ public final class Indexer: @unchecked Sendable {
         return (ExtractedText(text: parts.joined(separator: "\n"), method: described != nil ? "vision" : "labels"), described)
     }
 
+    /// Lets the picture model look at every photo it has not seen yet, one at a time. Runs after the documents:
+    /// each photo is saved as it is done, so this can stop at any point and carry on later. When the model cannot
+    /// be used (an older Ollama, or not enough memory) it stops, and photos are still found by Apple's labels.
+    /// Returns how many photos were looked at.
+    @discardableResult
+    public func readPictures(progress: @escaping (Int, Int) -> Void = { _, _ in },
+                             isCancelled: @escaping () -> Bool = { false }) async -> Int {
+        guard let model = ai.pictureModel else { return 0 }
+        let tag = OllamaClient.pictureTag(model)
+        let known = (try? store.photosWithoutVector(tag: tag)) ?? []
+        let here = Set(store.readable(known.map(\.file)).map(\.id))
+        let todo = known.filter { here.contains($0.file.id) }
+        var made = 0, failures = 0
+        for (i, item) in todo.enumerated() {
+            if isCancelled() { break }
+            progress(i, todo.count)
+            if let copy = store.pictureVector(hash: item.hash, tag: tag) {
+                try? store.savePictureVector(fileID: item.file.id, tag: tag, hash: item.hash, vector: copy); made += 1
+                continue
+            }
+            guard let jpeg = TextExtractor.smallJPEG(path: item.file.path) else {
+                try? store.savePictureVector(fileID: item.file.id, tag: tag, hash: item.hash, vector: [])   // not a picture macOS can open: do not try again
+                continue
+            }
+            do {
+                let v = try await ai.embed(picture: jpeg)
+                try store.savePictureVector(fileID: item.file.id, tag: tag, hash: item.hash, vector: v)
+                made += 1; failures = 0
+            } catch {
+                failures += 1
+                if failures >= 3 { break }
+            }
+        }
+        progress(todo.count, todo.count)
+        return made
+    }
+
     public func indexPending(progress: @escaping (IndexProgress) -> Void = { _ in },
                              isCancelled: @escaping () -> Bool = { false }) async -> IndexSummary {
         var summary = IndexSummary()

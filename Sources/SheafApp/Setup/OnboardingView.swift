@@ -123,7 +123,9 @@ struct OnboardingView: View {
         let all = files, kinds = Dictionary(grouping: all, by: OverviewView.kind)
         let photos = all.filter { TextExtractor.isImage(path: $0.path, uti: $0.uti) }.count
         let copies = state.quickWins.map { $0.duplicates.reduce(0) { $0 + $1.extras.count } }
-        let bigger = state.wantedTier == .bigger
+        let bigger = state.wantedTier == .bigger, sees = state.wantsPhotoSearch
+        let offersPhotos = photos > 0 && !embedReady && state.canSearchPhotos
+        let size = offersPhotos && sees ? (bigger ? "2.8" : "1.9") : (bigger ? "2.4" : "1.6")
         return VStack(alignment: .leading, spacing: 0) {
             if all.isEmpty {
                 header(state.busy ? "Looking in \(state.scopeName)" : "No files found in \(state.scopeName)",
@@ -142,7 +144,7 @@ struct OnboardingView: View {
                 HStack(spacing: Gap.inside) {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(modelsReady ? "Now let Sheaf gather them" : "Now let Sheaf read them").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
-                        Text(modelsReady ? "The AI is on this Mac and works offline." : "The AI is a \(bigger ? "2.4" : "1.6") GB download, once. Then it works offline.")
+                        Text(modelsReady ? "The AI is on this Mac and works offline." : "The AI is a \(size) GB download, once. Then it works offline.")
                             .font(.line).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 0)
@@ -153,6 +155,11 @@ struct OnboardingView: View {
                     .buttonStyle(.sheafPrimary).fixedSize().keyboardShortcut(.defaultAction)
                 }
                 .padding(Gap.inside).background(Theme.board).padding(.top, Gap.panel)
+                if offersPhotos && !state.settingUp {
+                    Toggle("Also find photos by what they show, 0.4 GB more", isOn: Binding(get: { state.wantsPhotoSearch }, set: { state.wantsPhotoSearch = $0 }))
+                        .toggleStyle(.checkbox).font(.line).padding(.top, Gap.item)
+                        .help("“A dog on the beach” finds the photo, whatever its name. You can add this later in Settings.")
+                }
                 HStack(spacing: Gap.panel) {
                   if !modelsReady && !state.settingUp {
                     Button(bigger ? "Use a lighter AI, 1.6 GB" : "Use the bigger AI, 2.4 GB") { state.wantedTier = bigger ? .light : .bigger }

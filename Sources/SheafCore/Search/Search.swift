@@ -168,12 +168,22 @@ public final class SemanticSearch: @unchecked Sendable {
         static let shared = PassageCache()
         private let lock = NSLock()
         private var map: [ObjectIdentifier: PassageIndex] = [:]
+        private var pictures: [ObjectIdentifier: PassageIndex] = [:]
         func index(for store: Store) throws -> PassageIndex {
             let key = store.passageKey()
             lock.lock(); defer { lock.unlock() }
             if let c = map[ObjectIdentifier(store)], c.key == key { return c }
             let built = PassageIndex(key: key, rows: try store.passageRows())
             map[ObjectIdentifier(store)] = built
+            return built
+        }
+        /// The same for photos: one vector each.
+        func pictures(for store: Store, tag: String) throws -> PassageIndex {
+            let key = store.pictureKey(tag: tag)
+            lock.lock(); defer { lock.unlock() }
+            if let c = pictures[ObjectIdentifier(store)], c.key == key { return c }
+            let built = PassageIndex(key: key, rows: try store.pictureRows(tag: tag))
+            pictures[ObjectIdentifier(store)] = built
             return built
         }
     }
@@ -184,6 +194,13 @@ public final class SemanticSearch: @unchecked Sendable {
     /// or not running), words alone still find files.
     /// Meaning-only results below this z-score are held back as noise.
     public static var noiseZ: Double { Double(ProcessInfo.processInfo.environment["SHEAF_NOISE_Z"] ?? "") ?? 2.2 }
+
+    /// How close a photo must be to the words typed to count as showing them. Measured on 100 real photos: the right
+    /// ones scored 0.71 or more, the best wrong ones 0.67 or less when nothing fitting was there.
+    public static var pictureLine: Double { Double(ProcessInfo.processInfo.environment["SHEAF_PICTURE_LINE"] ?? "") ?? 0.69 }
+
+    /// A photo's stored text when it holds nothing but Apple's picture labels (see Indexer.look).
+    static func onlyLabels(_ text: String) -> Bool { text.hasPrefix("Shows: ") && !text.contains("\n") }
 
     /// The meaning of the words, from the local model. With `patience`, gives up after that many seconds: while files are being read
     /// the model has a queue, and exact words now are worth more than meaning in half a minute.
@@ -201,7 +218,8 @@ public final class SemanticSearch: @unchecked Sendable {
         }
     }
 
-    public func search(_ query: String, limit: Int = 200, within: Set<Int64>? = nil, patience: Double? = nil) async throws -> [SearchHit] {
+    public func search(_ query: String, limit: Int = 200, within: Set<Int64>? = nil, patience: Double? = nil,
+                       pictures: Bool = true) async throws -> [SearchHit] {
         var q = QueryFilters.plain(query.trimmingCharacters(in: .whitespacesAndNewlines))
         guard !q.isEmpty else { return [] }
         // Kind, age, size, folder and name ("pkg files", "pdfs from last week about rent") are filters,
@@ -258,6 +276,21 @@ public final class SemanticSearch: @unchecked Sendable {
             }
         }
 
+        // Photos that show what was typed. Compared on their own, against a fixed line, so the scores of
+        // documents and what counts as noise among them do not change.
+        // For a photo with no text of its own, only Apple's labels ("Shows: animal, fish, water"), what the
+        // picture model saw decides its place. Those labels are broad, and text always sits closer to text than a picture does.
+        var shows: [Int64: Double] = [:], seen: [Int64: Double] = [:]
+        if pictures, let qv, let model = ai.pictureModel {
+            let photos = try PassageCache.shared.pictures(for: store, tag: OllamaClient.pictureTag(model))
+            let line = SemanticSearch.pictureLine   // once: reading the environment for every photo is slow
+            for (i, s) in photos.scores(qv).enumerated() {
+                let f = photos.fileIDs[i]
+                if Double(s) >= line { shows[f] = Double(s) }
+                if let b = bestSim[f], SemanticSearch.onlyLabels(index.texts[b.row]) { seen[f] = Double(s) }
+            }
+        }
+
         // How unusual each file's meaning score is for this query. Short queries give every file a similar
         // score, so the raw number says little; standing out from the crowd says more.
         var mu = 0.0, sd = 1.0
@@ -279,13 +312,14 @@ public final class SemanticSearch: @unchecked Sendable {
         let pages = store.bestPages(any: parts.all)
 
         // 3. One score per file.
-        let candidates = Set(bestSim.keys).union(lexical.keys).filter { allowed?.contains($0) ?? true }
+        let candidates = Set(bestSim.keys).union(lexical.keys).union(shows.keys).filter { allowed?.contains($0) ?? true }
         // The file you usually open for these words comes first; one opened once is only nudged up.
         let picks = store.picks(for: q)
         var scored: [(fid: Int64, base: Double, exact: Bool)] = []
         for f in candidates {
             let lex = lexical[f] ?? 0, named = inName[f] ?? false
-            let base = qv != nil ? (bestSim[f]?.sim ?? 0) + 0.05 * lex + (named ? 0.03 : 0) : lex + (named ? 0.1 : 0)
+            let meaning = seen[f] ?? max(bestSim[f]?.sim ?? 0, shows[f] ?? 0)
+            let base = qv != nil ? meaning + 0.05 * lex + (named ? 0.03 : 0) : lex + (named ? 0.1 : 0)
             scored.append((f, base + (picks[f]?.nudge ?? 0), isExact(f)))
         }
         // Exact matches first, then files named with every word typed ("meeting" → "BG for meeting.jpeg"),
@@ -316,13 +350,14 @@ public final class SemanticSearch: @unchecked Sendable {
             // golden set: every right answer found that way scored 2.3 or more): noise, so held back.
             let z = bestSim[item.fid].map { ($0.sim - mu) / sd }
             let usual = picks[item.fid]?.usual == true
-            let noise = !usual && !item.exact && matched.isEmpty && !nameAll.contains(item.fid) && (z.map { $0 < SemanticSearch.noiseZ } ?? false)
+            let noise = !usual && shows[item.fid] == nil && !item.exact && matched.isEmpty && !nameAll.contains(item.fid) && (z.map { $0 < SemanticSearch.noiseZ } ?? false)
             let weak = noise || !(item.exact || rank < 5 || item.base >= topLoose - 0.12 || !matched.isEmpty)
             var why: String
             if usual { why = "You usually open this" }
             else if item.exact { why = "Exact match" }
             else if qv == nil { why = matched.isEmpty ? "Related" : "Word match" }
             else { why = item.base >= topLoose - 0.005 ? "Best match" : (item.base >= topLoose - 0.03 ? "Close match" : "Related") }
+            if !item.exact, !usual, let s = shows[item.fid], seen[item.fid] != nil || s >= bestSim[item.fid]?.sim ?? 0 { why += " · by what the photo shows" }
             if !matched.isEmpty { why += " · contains “\(matched.joined(separator: "”, “"))”" }
             var hit = SearchHit(file: f, score: item.base + (item.exact ? 1 : 0), passage: passage, why: why, weak: weak)
             hit.page = page; hit.exact = item.exact; hit.wordsOnly = qv == nil

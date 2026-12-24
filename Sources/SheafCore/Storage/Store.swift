@@ -202,6 +202,8 @@ public final class Store: @unchecked Sendable {
                       .int(analysis.summary.isEmpty ? 0 : 1), .int(fileID)])
             try db.run("DELETE FROM chunks WHERE file_id=?", [.int(fileID)])
             try db.run("DELETE FROM cluster_vectors WHERE file_id=?", [.int(fileID)])   // made again for the new content
+            // A photo that has not changed keeps its picture vector when it is read again.
+            try db.run("DELETE FROM picture_vectors WHERE file_id=? AND content_hash<>?", [.int(fileID), .text(contentHash ?? "")])
             for (i, c) in chunks.enumerated() {
                 try db.run("INSERT INTO chunks(file_id, idx, text, vector) VALUES(?,?,?,?)",
                            [.int(fileID), .int(Int64(i)), .text(c.text), .blob(VectorMath.encode(c.vector))])
@@ -238,6 +240,9 @@ public final class Store: @unchecked Sendable {
                 try db.run("INSERT INTO pages(file_id, page, text) SELECT ?, page, text FROM pages WHERE file_id=?", [.int(target), .int(source)])
                 try db.run("UPDATE files SET read_mtime=mtime, read_method=(SELECT read_method FROM files WHERE id=?) WHERE id=?", [.int(source), .int(target)])
             }
+            try db.run("DELETE FROM picture_vectors WHERE file_id=?", [.int(target)])
+            try db.run("INSERT INTO picture_vectors(file_id, tag, content_hash, vector, made_at) SELECT ?, tag, content_hash, vector, ? FROM picture_vectors WHERE file_id=?",
+                       [.int(target), .double(Store.now), .int(source)])
             try db.run("DELETE FROM file_entities WHERE file_id=?", [.int(target)])
             try db.run("INSERT OR IGNORE INTO file_entities(file_id, entity_id) SELECT ?, entity_id FROM file_entities WHERE file_id=?", [.int(target), .int(source)])
         }
@@ -425,6 +430,46 @@ public final class Store: @unchecked Sendable {
         try db.run("INSERT OR REPLACE INTO cluster_vectors(file_id, tag, vector) VALUES(?,?,?)",
                    [.int(fileID), .text(tag), .blob(VectorMath.encode(vector))])
     }
+    // MARK: Pictures
+
+    /// Every read photo: a picture with little or no text in it. Screenshots and scans are left out, since their text already finds them.
+    public func photos() throws -> [FileRecord] {
+        try files().filter { f in
+            guard !f.missing, f.status == .indexed, f.size <= TextExtractor.maxBytes, TextExtractor.isImage(path: f.path, uti: f.uti) else { return false }
+            return ["labels", "vision", "metadata"].contains(f.extractMethod ?? "") || ((try? excerpt(fileID: f.id, maxChars: 400)) ?? "").count < Indexer.screenshotText
+        }
+    }
+    /// Photos the picture model has not looked at yet, with the fingerprint of their content.
+    public func photosWithoutVector(tag: String) throws -> [(file: FileRecord, hash: String)] {
+        var hash: [Int64: String] = [:]
+        for r in try db.query("SELECT id, content_hash FROM files WHERE content_hash IS NOT NULL AND id NOT IN (SELECT file_id FROM picture_vectors WHERE tag=?)", [.text(tag)]) {
+            if let id = r["id"].int { hash[id] = r["content_hash"].string }
+        }
+        return try photos().compactMap { f in hash[f.id].map { (f, $0) } }
+    }
+    /// The vector already made for a picture with exactly this content (a copy of the same photo).
+    func pictureVector(hash: String, tag: String) -> [Float]? {
+        ((try? db.query("SELECT vector FROM picture_vectors WHERE content_hash=? AND tag=? LIMIT 1", [.text(hash), .text(tag)]))?.first?["vector"].data).map(VectorMath.decode)
+    }
+    public func savePictureVector(fileID: Int64, tag: String, hash: String, vector: [Float]) throws {
+        try db.run("INSERT OR REPLACE INTO picture_vectors(file_id, tag, content_hash, vector, made_at) VALUES(?,?,?,?,?)",
+                   [.int(fileID), .text(tag), .text(hash), .blob(VectorMath.encode(vector)), .double(Store.now)])
+    }
+    /// Changes whenever the set of searchable photos changes, so an in-memory copy knows when to reload.
+    func pictureKey(tag: String) -> String {
+        let r = (try? db.query("""
+            SELECT count(*) n, ifnull(sum(p.file_id), 0) s, ifnull(max(p.made_at), 0) m FROM picture_vectors p JOIN files f ON f.id=p.file_id
+            WHERE p.tag=? AND f.status='indexed' AND f.missing=0
+            """, [.text(tag)]))?.first
+        return "\(tag)-\(r?["n"].int ?? 0)-\(r?["s"].int ?? 0)-\(r?["m"].double ?? 0)"
+    }
+    func pictureRows(tag: String) throws -> [(chunkID: Int64, fileID: Int64, text: String, vector: Data)] {
+        try db.query("""
+            SELECT p.file_id, p.vector FROM picture_vectors p JOIN files f ON f.id=p.file_id
+            WHERE p.tag=? AND f.status='indexed' AND f.missing=0 AND length(p.vector)>0 ORDER BY p.file_id
+            """, [.text(tag)]).compactMap { r in r["vector"].data.map { (r["file_id"].int!, r["file_id"].int!, "", $0) } }
+    }
+
     public func chunkVectors() throws -> [(chunkID: Int64, fileID: Int64, vector: [Float])] {
         try db.query("""
             SELECT c.id, c.file_id, c.vector FROM chunks c JOIN files f ON f.id=c.file_id

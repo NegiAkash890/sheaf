@@ -6,14 +6,18 @@ struct ModelsView: View {
     @AppStorage("onboarded") private var onboarded = true
 
     var chatChoices: [String] { state.installedModels.filter { !$0.contains("embed") } }
-    var embedChoices: [String] { state.installedModels.filter { $0.contains("embed") } }
+    /// The two forms of the default model are one choice: whichever is doing the work is the one listed.
+    var embedChoices: [String] {
+        let other = state.embedModel == OllamaClient.pictureModel ? OllamaClient.defaultEmbedModel : OllamaClient.pictureModel
+        return state.installedModels.filter { $0.contains("embed") && !OllamaClient.has(other, in: [$0]) }
+    }
     @State private var other = ""
     /// One model of the person's own choosing, on top of the two Sheaf needs.
     @AppStorage("customModel") private var customModel = ""
 
     /// Only the models Sheaf needs and does not have yet. Nothing else is offered.
     var missingRequired: [ModelChoice] {
-        [OllamaClient.embedChoices[0]].filter { !OllamaClient.has($0.name, in: state.installedModels) }
+        [OllamaClient.embedChoices[0]].filter { !OllamaClient.has($0.name, in: state.installedModels) && !state.pictureModelInstalled }
     }
     var customInstalled: Bool { OllamaClient.has(customModel, in: state.installedModels) }
 
@@ -96,6 +100,34 @@ struct ModelsView: View {
         SettingRow("Database") { Text(ProcessInfo.processInfo.environment["SHEAF_DB"] ?? Store.defaultPath()).font(.note).foregroundStyle(.secondary).textSelection(.enabled).lineLimit(1).truncationMode(.middle) }
     }
 
+    /// Finding photos by what they show: an optional download first, then a switch.
+    @ViewBuilder var photoSearch: some View {
+        if state.pictureModelInstalled || !state.visionModels.isEmpty {
+            SettingSwitch("Search photos by what is in them", isOn: Binding(get: { state.describePhotos }, set: { state.describePhotos = $0 }))
+        }
+        if !state.pictureModelInstalled && state.canSearchPhotos {
+            SettingRow(state.visionModels.isEmpty ? "Search photos by what is in them" : "Find photos by how they look") {
+                if let p = state.pulls[OllamaClient.pictureModel] {
+                    if let p { ProgressView(value: p).progressViewStyle(.sheafBar).frame(width: 90); Text("\(Int(p * 100))%").font(.note).monospacedDigit() }
+                    else { ProgressView().controlSize(.small) }
+                } else {
+                    Button("Get It, \(OllamaClient.pictureChoice.size)") { state.getPhotoSearch() }.disabled(!state.ollamaRunning)
+                        .help("One download. Then “a dog on the beach” finds the photo, whatever its name. Photos never leave this Mac.")
+                }
+            }
+        }
+        if let p = state.photoProgress, p.total > 0 {
+            SettingRow("Looking at your photos") { Text("\(p.done) of \(p.total)").font(.note).monospacedDigit().foregroundStyle(.secondary) }
+        } else if state.photosWaiting > 0 {
+            SettingRow("\(state.photosWaiting) \(state.photosWaiting == 1 ? "photo" : "photos") not looked at yet") { Button("Look Now") { state.readPhotos() }.disabled(state.busy) }
+        } else if state.oldSearchModelIsSpare {
+            SettingRow("The earlier search model is not needed now") {
+                Button("Remove It, \(OllamaClient.embedChoice.size)") { state.removeOldSearchModel() }
+                    .help("Removes \(OllamaClient.defaultEmbedModel) from Ollama. Keep it if another app uses it.")
+            }
+        }
+    }
+
     @State private var advancedOpen = false
 
     var body: some View {
@@ -118,9 +150,8 @@ struct ModelsView: View {
                     SettingBlock("Reading") {
                         SettingSwitch("Read new files automatically", isOn: Binding(get: { state.watchFolders }, set: { state.watchFolders = $0 }))
                         SettingSwitch("Leave code files alone", isOn: Binding(get: { state.skipCodeFiles }, set: { state.skipCodeFiles = $0; state.understand() }))
-                        SettingSwitch("Search photos by what is in them", isOn: Binding(get: { state.describePhotos }, set: { state.describePhotos = $0 }))
-                            .disabled(state.visionModels.isEmpty)
-                        if state.undescribedPhotos > 0 && !state.visionModels.isEmpty {
+                        photoSearch
+                        if state.undescribedPhotos > 0 && !state.visionModels.isEmpty && !state.pictureModelInstalled {
                             SettingRow("\(state.undescribedPhotos) photos not described yet") { Button("Describe Them") { state.queueUndescribedPhotos() } }
                         }
                         SettingRow("Read everything again") { Button("Rescan") { state.rescanEverything() }.disabled(state.busy || state.roots.isEmpty) }

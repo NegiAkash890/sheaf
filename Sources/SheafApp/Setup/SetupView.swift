@@ -132,7 +132,7 @@ struct SetupView: View {
                             .foregroundStyle(embedReady && chatReady ? Theme.accent : Color.secondary).font(.title3)
                         Text("Models").fontWeight(.medium)
                     }
-                    ModelRow(model: OllamaClient.embedChoice)
+                    ModelRow(model: state.embedModel == OllamaClient.pictureModel ? OllamaClient.pictureChoice : OllamaClient.embedChoice)
                     Divider()
                     Text("Writing model").font(.callout).foregroundStyle(.secondary)
                     Picker("", selection: $choice) {
