@@ -537,7 +537,7 @@ public final class ClusterEngine: @unchecked Sendable {
     public func tidyNames() throws -> Int {
         var changed = 0
         let typed = Set((store.setting("userLabels") ?? "").split(separator: "\n").map(String.init))
-        for c in try store.clusters() where !c.label.isEmpty && !typed.contains(c.label.lowercased()) {
+        for c in try store.clusters() where !c.label.isEmpty && !typed.contains(c.label.lowercased()) && !PhotoThemes.isTheme(c.label) {
             let t = ClusterEngine.looksLikeFileName(c.label) ? "" : (tidy(c.label) ?? "")
             if t != c.label { try store.nameCluster(c.id, label: t, description: t.isEmpty ? "" : c.description, rationale: c.rationale); changed += 1 }
         }
@@ -875,6 +875,8 @@ public final class ClusterEngine: @unchecked Sendable {
             .union(pins.values.filter { !$0.isEmpty }.map { $0.lowercased() })
         let previous = try store.clusters().filter { !$0.label.isEmpty }
             .filter { store.setting("namingVersion") == namingVersion || userTyped.contains($0.label.lowercased()) }
+            // Photo collections are made afresh from what the photos show (see placePhotos), so their names are not handed on.
+            .filter { !PhotoThemes.isTheme($0.label) || userTyped.contains($0.label.lowercased()) }
             .map { (c: Cluster) -> Cluster in
                 // Compared without the files that are away, or a collection would lose its name for missing half of itself.
                 var c = c
@@ -954,7 +956,9 @@ public final class ClusterEngine: @unchecked Sendable {
             }
             if let place { out[place].members += members } else { out.append((old.label, old.description, old.rationale, members)) }
         }
+        let named = namedPhotos(try store.clusters(), files: files)
         try store.replaceClusters(out, tiers: tier.mapValues(\.rawValue))
+        try await placePhotos(named: named)
         store.setSetting("namingVersion", namingVersion)
 
         return try await nameUnnamed(progress: progress, isCancelled: isCancelled)

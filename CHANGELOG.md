@@ -3,6 +3,7 @@
 ## 0.1.8 (coming next)
 
 - Find photos by describing them: "a dog on the beach", "boats full of fruit", also in Hindi. It comes with the AI when your folder has pictures, 0.4 GB more, and you can untick it. If you already use Sheaf, get it in Settings, 671 MB. Photos and screenshots are looked at on this Mac, after your documents, and nothing is read again. The earlier 304 MB search model can then be removed.
+- With photo search on, photos are sorted by what they show: "Bird Photos", "Beach Photos", "Church Photos". Three clear photos of the same thing make a collection, and the rest stay on their own rather than in "Photos 7". Collections you made or named, photos in folders you named, and collections of documents are left alone.
 - Search says how each file was found: Text, Meaning or Photo. Tabs above the results show only one of them.
 - Open Life areas in Collections to browse by school, employer, trip, home and more. You can rename a heading without moving files.
 - Sheaf recognises more local names for qualifications, work papers, taxes, benefits and housing documents. Shared details help keep different jobs and journeys apart.

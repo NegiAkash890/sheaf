@@ -1087,7 +1087,8 @@ final class AppState: ObservableObject {
     /// Looks at photos in the background when nothing else is running. Reading files comes first: it stops this
     /// after the photo in hand, and it carries on when the reading is done.
     func readPhotos() {
-        guard photoTask == nil, !busy, !isSample, ollamaRunning, ai.pictureModel != nil, photosWaiting > 0 else { return }
+        guard photoTask == nil, !busy, !isSample, ollamaRunning, ai.pictureModel != nil else { return }
+        guard photosWaiting > 0 else { sortPhotos(); return }
         let store = self.store, ai = self.ai, stop = Flag()
         stopPhotos = stop
         photoTask = Task { @MainActor in
@@ -1098,7 +1099,20 @@ final class AppState: ObservableObject {
             }.value
             photoTask = nil; photoProgress = nil
             await refreshAI(reconcile: false)
-            if stop.value { readPhotos() }
+            if stop.value { readPhotos() } else { sortPhotos() }
+        }
+    }
+
+    /// Puts photos into collections by what they show, once they have all been looked at. Document collections stay as they are.
+    /// Waits while the user is looking over a plan, because the plan was made from the collections as they are now.
+    func sortPhotos() {
+        guard photoTask == nil, !busy, !isSample, !planOps.contains(where: { $0.status == "proposed" }) else { return }
+        let engine = ClusterEngine(store: store, ai: ai)
+        guard engine.photosNeedSorting else { return }
+        photoTask = Task { @MainActor in
+            let moved = await Task.detached(priority: .utility) { (try? await engine.groupPhotos()) ?? 0 }.value
+            photoTask = nil
+            if moved > 0 { graphRevision += 1; reload() }
         }
     }
     func setVisionModel(_ m: String) { store.setSetting("visionModel", m); Task { await refreshAI() } }

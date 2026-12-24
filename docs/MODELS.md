@@ -16,6 +16,7 @@ Type "a dog on the beach" and the photo comes up, whatever its name. This needs 
 - Photos are looked at in the background after your documents, about one a second on an M2 Mac. It can stop and carry on at any time.
 - It reads text exactly as the plain search model does, so your documents are not read again and the plain model can be removed afterwards.
 - Screenshots are looked at too, so "a map with a blue route" can find one. Their text is still the surest way to find them.
+- Photos are also sorted into collections by what they show, from a fixed list of 33 subjects such as birds, food, mountains and sports. No other model is needed for this. A photo that fits none of them stays on its own.
 - Without it, photos are still found by the text in them and by Apple's picture labels.
 
 ## Memory on smaller Macs

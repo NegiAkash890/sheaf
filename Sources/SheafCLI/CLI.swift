@@ -52,6 +52,8 @@ struct CLI {
             print("relationships + groups in \(Int(Date().timeIntervalSince(t1)))s; files with a model summary: \(try store.deepCount())")
             let t2 = Date(), seen = await Indexer(store: store, ai: ai).readPictures()
             if seen > 0 { print(String(format: "photos looked at: %d in %.1fs", seen, Date().timeIntervalSince(t2))) }
+            let engine = ClusterEngine(store: store, ai: ai)
+            if engine.photosNeedSorting { let t3 = Date(), n = try await engine.groupPhotos(); print(String(format: "photos sorted into collections: %d in %.1fs", n, Date().timeIntervalSince(t3))) }
         case "show":
             for f in try store.files() where a.isEmpty || a.contains(String(f.id)) {
                 print("#\(f.id) \(f.name) [\(f.status.rawValue), \(f.extractMethod ?? "-")]")

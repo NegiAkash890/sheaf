@@ -248,6 +248,14 @@ public final class OllamaClient: @unchecked Sendable {
         return VectorMath.normalize(raw.map { Float(($0 as? NSNumber)?.doubleValue ?? 0) })
     }
 
+    /// Vectors for short phrases, comparable with those of pictures.
+    func embed(phrases: [String], model: String) async throws -> [[Float]] {
+        let input = phrases.map { OllamaClient.embedPrompt($0, model: model, kind: .query) }
+        let obj = try await request("api/embed", body: ["model": model, "input": input, "keep_alive": keepAlive])
+        guard let raw = obj["embeddings"] as? [[Any]], raw.count == phrases.count else { throw AIError("The picture model returned an unexpected response") }
+        return raw.map { VectorMath.normalize($0.map { Float(($0 as? NSNumber)?.doubleValue ?? 0) }) }
+    }
+
     /// Removes a model from this Mac through Ollama.
     public func delete(_ model: String) async throws { _ = try await request("api/delete", body: ["model": model], method: "DELETE") }
 
