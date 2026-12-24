@@ -99,7 +99,7 @@ Sheaf reads PDFs, Word documents, plain text and text in images locally. No acco
 ## Get started
 
 1. [Download Sheaf](https://github.com/NegiAkash890/sheaf/releases/latest), [verify the download](docs/INSTALL.md#1-download-and-verify) and drag Sheaf to **Applications**. Sheaf isn’t signed with an Apple Developer ID or notarised. Follow the [first-launch guide](docs/INSTALL.md#3-first-launch-important).
-2. Pick a folder, then choose **Get the AI** (2.4 GB, once) or the lighter one (1.6 GB). Sheaf gets [Ollama](https://ollama.com) for you if it isn’t there.
+2. Pick a folder, then choose **Get the AI** (2.4 GB, once) or the lighter one (1.6 GB). If the folder has pictures, finding them by what they show is ticked too, 0.4 GB more. Sheaf gets [Ollama](https://ollama.com) for you if it isn’t there.
 3. Search with **⌘F**. Add more folders with **⌘O**.
 
 <details>

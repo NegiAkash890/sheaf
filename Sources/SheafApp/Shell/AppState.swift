@@ -255,7 +255,19 @@ final class AppState: ObservableObject {
     @Published var moreShown = 0
     /// Strong matches first, then as many weaker ones as have been asked for.
     var visibleHits: [SearchHit] { hits.filter { !$0.weak } + hits.filter { $0.weak }.prefix(moreShown) }
-    var hiddenHitCount: Int { max(0, hits.filter { $0.weak }.count - moreShown) }
+    /// Less close matches not shown yet, on the tab that is open.
+    var hiddenHitCount: Int { max(0, hits.filter { $0.weak && (foundBy == nil || $0.foundBy.contains(foundBy!)) }.count - moreShown) }
+    /// The Search screen can show only what was found one way: by text, by meaning, or by what a photo shows.
+    @Published var foundBy: FoundBy?
+    /// The ways the results on show were found, with how many files each. Fewer than two leave nothing to choose.
+    var foundWays: [(way: FoundBy, count: Int)] {
+        FoundBy.allCases.map { w in (w, listed(w).count) }.filter { $0.1 > 0 }
+    }
+    var listedHits: [SearchHit] { foundBy.map(listed) ?? visibleHits }
+    private func listed(_ way: FoundBy) -> [SearchHit] {
+        let mine = hits.filter { $0.foundBy.contains(way) }
+        return mine.filter { !$0.weak } + mine.filter { $0.weak }.prefix(moreShown)
+    }
     @Published var searching = false
     @Published var searched = false
     /// The words the current results were found for, so a stale list is never opened by mistake.
@@ -1053,9 +1065,9 @@ final class AppState: ObservableObject {
     var pictureModelInstalled: Bool { OllamaClient.has(OllamaClient.pictureModel, in: installedModels) }
     /// Offered only next to the search model it shares its vectors with.
     var canSearchPhotos: Bool { OllamaClient.vectorsTag(embedModel) == OllamaClient.vectorsTag(OllamaClient.pictureModel) }
-    /// Chosen during setup: fetch the search model that also sees photos.
+    /// Fetch the search model that also sees photos. Yes when the folder has pictures, unless it was unticked during setup.
     var wantsPhotoSearch: Bool {
-        get { store.setting("wantsPhotoSearch") == "1" }
+        get { store.setting("wantsPhotoSearch").map { $0 == "1" } ?? files.contains { !$0.missing && TextExtractor.isImage(path: $0.path, uti: $0.uti) } }
         set { store.setSetting("wantsPhotoSearch", newValue ? "1" : "0"); objectWillChange.send() }
     }
     func getPhotoSearch() {
@@ -1233,7 +1245,7 @@ final class AppState: ObservableObject {
             await refreshAI()
             // With photo search chosen, one model is fetched for text and photos instead of the plain one.
             let plain = embedModel.isEmpty ? OllamaClient.defaultEmbedModel : embedModel
-            let embed = wantsPhotoSearch && !OllamaClient.has(plain, in: installedModels) ? OllamaClient.pictureModel : plain
+            let embed = wantsPhotoSearch && canSearchPhotos && !OllamaClient.has(plain, in: installedModels) ? OllamaClient.pictureModel : plain
             // A writing model already on this Mac is kept; otherwise the size chosen in setup is fetched.
             let chat = (!chatModel.isEmpty && OllamaClient.has(chatModel, in: installedModels)) ? chatModel : wantedTier.model
             let needOllama = !ollamaRunning && findOllamaBinary() == nil
@@ -1559,7 +1571,10 @@ final class AppState: ObservableObject {
             let result = await work.result
             guard run == searchRun else { return }       // a newer search has taken over
             switch result {
-            case .success(let (found, related)): hits = found; things = related; scope = nil; hitsQuery = q
+            case .success(let (found, related)):
+                if q != hitsQuery || scope != nil { foundBy = nil }
+                hits = found; things = related; scope = nil; hitsQuery = q
+                if foundWays.count < 2 { foundBy = nil }
             case .failure(let error): hits = []; things = []; alert = "\(error)"
             }
             searching = false
@@ -1575,7 +1590,7 @@ final class AppState: ObservableObject {
     @Published var activeThing: String?
 
     func show(_ thing: Thing) {
-        activeThing = thing.id
+        activeThing = thing.id; foundBy = nil
         hits = (try? SemanticSearch(store: store, ai: ai).files(for: thing)) ?? []
         scope = thing.kind == .name ? "Files that mention \(thing.name)" : "Files in the collection “\(thing.name)”"
         searched = true
@@ -1592,6 +1607,7 @@ final class AppState: ObservableObject {
     /// Lists the files most like the given one.
     func findSimilar(to id: Int64) {
         guard let f = allFiles[id] else { return }
+        foundBy = nil
         hits = (try? SemanticSearch(store: store, ai: ai).similar(to: id)) ?? []
         things = []
         scope = "Files similar to \(f.name)"

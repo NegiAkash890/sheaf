@@ -432,11 +432,10 @@ public final class Store: @unchecked Sendable {
     }
     // MARK: Pictures
 
-    /// Every read photo: a picture with little or no text in it. Screenshots and scans are left out, since their text already finds them.
+    /// Every read picture. Screenshots are looked at too: their text finds what they say, and the look finds "a map with a blue route".
     public func photos() throws -> [FileRecord] {
         try files().filter { f in
-            guard !f.missing, f.status == .indexed, f.size <= TextExtractor.maxBytes, TextExtractor.isImage(path: f.path, uti: f.uti) else { return false }
-            return ["labels", "vision", "metadata"].contains(f.extractMethod ?? "") || ((try? excerpt(fileID: f.id, maxChars: 400)) ?? "").count < Indexer.screenshotText
+            !f.missing && f.status == .indexed && f.size <= TextExtractor.maxBytes && TextExtractor.isImage(path: f.path, uti: f.uti)
         }
     }
     /// Photos the picture model has not looked at yet, with the fingerprint of their content.

@@ -34,7 +34,7 @@ private func library(_ names: [String]) throws -> (Store, URL, (String) throws -
     #expect(OllamaClient.vectorsTag("nomic-embed-text") != OllamaClient.vectorsTag(OllamaClient.pictureModel))
 }
 
-@Test func onlyPhotosWaitForThePictureModel() throws {
+@Test func photosAndScreenshotsWaitForThePictureModel() throws {
     let (store, _, file) = try library(["beach.jpg", "receipt.png", "sign.jpg", "notes.txt"])
     func save(_ n: String, _ method: String, _ text: String) throws {
         try store.saveIndexed(fileID: file(n).id, analysis: nothing, extractMethod: method, chunks: [(text, [1, 0])], fileVector: [1, 0], contentHash: "h-" + n)
@@ -43,12 +43,13 @@ private func library(_ names: [String]) throws -> (Store, URL, (String) throws -
     try save("receipt.png", "ocr", String(repeating: "Paid by card at the counter. ", count: 12))
     try save("sign.jpg", "ocr", "No entry")
     try save("notes.txt", "text", "Short note")
-    #expect(Set(try store.photosWithoutVector(tag: tag).map(\.file.name)) == ["beach.jpg", "sign.jpg"])
+    #expect(Set(try store.photosWithoutVector(tag: tag).map(\.file.name)) == ["beach.jpg", "receipt.png", "sign.jpg"])
+    try store.savePictureVector(fileID: file("receipt.png").id, tag: tag, hash: "h-receipt.png", vector: [1, 1])
     try store.savePictureVector(fileID: file("beach.jpg").id, tag: tag, hash: "h-beach.jpg", vector: [0, 1])
     try store.savePictureVector(fileID: file("sign.jpg").id, tag: tag, hash: "h-sign.jpg", vector: [])      // could not be opened
     #expect(try store.photosWithoutVector(tag: tag).isEmpty)
-    #expect(try store.pictureRows(tag: tag).map(\.fileID) == [file("beach.jpg").id])
-    #expect(try store.photosWithoutVector(tag: "another model").count == 2)
+    #expect(try store.pictureRows(tag: tag).map(\.fileID).sorted() == [file("beach.jpg").id, file("receipt.png").id].sorted())
+    #expect(try store.photosWithoutVector(tag: "another model").count == 3)
 }
 
 @Test func aPictureVectorStaysUntilThePhotoChanges() throws {
@@ -129,7 +130,10 @@ struct RealPictureTests {
             let hit = try await engine.search(q).first
             #expect(hit?.file.name == want && hit?.weak == false, "\(q) found \(hit?.file.name ?? "nothing")")
         }
-        #expect(try await engine.search("deposit for the rented flat").first?.file.name == "a1.txt")
+        let deposit = try await engine.search("deposit for the rented flat").first
+        #expect(deposit?.file.name == "a1.txt" && deposit?.foundBy.contains(.text) == true && deposit?.foundBy.contains(.photo) == false)
+        #expect(try await engine.search("yellow sunflower").first?.foundBy == [.photo])      // Apple's labels are not text in the file
+        #expect(try await engine.search("IMG_7003").first?.foundBy.contains(.text) == true)   // the name counts as text
         // Questions are answered from text, so photos stay out of them.
         #expect(try await !engine.search("yellow sunflower", pictures: false).contains { $0.why.contains("what the photo shows") })
     }
@@ -139,4 +143,10 @@ struct RealPictureTests {
     #expect(SemanticSearch.onlyLabels("Shows: animal, fish, water"))
     #expect(!SemanticSearch.onlyLabels("Shows: document\nPaid by card at the counter"))   // it has words of its own
     #expect(!SemanticSearch.onlyLabels("A blue fish swims past a reef.\nShows: animal, fish"))
+}
+
+@Test func whatAPhotoIsSaidToShowIsNotItsText() {
+    #expect(SemanticSearch.ownWords("Shows: fruit, boat").isEmpty)
+    #expect(SemanticSearch.ownWords("Boats full of fruit.\nShows: fruit, boat").isEmpty)
+    #expect(SemanticSearch.ownWords("A till receipt.\nShows: document\nPaid by card\nat the counter") == "Paid by card\nat the counter")
 }

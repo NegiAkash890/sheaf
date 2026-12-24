@@ -2,6 +2,16 @@ import Foundation
 import NaturalLanguage
 import Accelerate
 
+/// How a file was found. One file can be found in more than one way.
+public enum FoundBy: String, CaseIterable, Hashable, Sendable {
+    /// Words that were typed are in the file or in its name.
+    case text
+    /// The file is about what was typed, whatever words it uses.
+    case meaning
+    /// The picture shows what was typed.
+    case photo
+}
+
 public struct SearchHit: Identifiable, Hashable {
     public var id: Int64 { file.id }
     public var file: FileRecord
@@ -21,6 +31,8 @@ public struct SearchHit: Identifiable, Hashable {
     public var z: Double? = nil
     /// Every word typed is in the file's name.
     public var nameMatch = false
+    /// Empty for lists that are not a search by words: everything in a collection, or "pdfs from last week".
+    public var foundBy: Set<FoundBy> = []
 }
 
 /// What a query asks for literally, besides its meaning.
@@ -199,8 +211,19 @@ public final class SemanticSearch: @unchecked Sendable {
     /// ones scored 0.71 or more, the best wrong ones 0.67 or less when nothing fitting was there.
     public static var pictureLine: Double { Double(ProcessInfo.processInfo.environment["SHEAF_PICTURE_LINE"] ?? "") ?? 0.69 }
 
+    /// Words always sit closer to words than to a picture. A photo that clearly shows what was typed gets this much back, so it is not
+    /// lost behind documents that only share a word. Not for screenshots: their text already speaks for them.
+    static let pictureLift = 0.03
+
     /// A photo's stored text when it holds nothing but Apple's picture labels (see Indexer.look).
     static func onlyLabels(_ text: String) -> Bool { text.hasPrefix("Shows: ") && !text.contains("\n") }
+
+    /// The words that are really in a photo, without the description and labels stored in front of them (see Indexer.look).
+    static func ownWords(_ text: String) -> String {
+        let lines = text.components(separatedBy: "\n")
+        let after = lines.firstIndex { $0.hasPrefix("Shows: ") } ?? 0
+        return lines.dropFirst(after + 1).joined(separator: "\n")
+    }
 
     /// The meaning of the words, from the local model. With `patience`, gives up after that many seconds: while files are being read
     /// the model has a queue, and exact words now are worth more than meaning in half a minute.
@@ -261,6 +284,7 @@ public final class SemanticSearch: @unchecked Sendable {
         // 2. Meaning: the best passage of every embedded file. Words that sit in that same passage
         //    count for more than words found elsewhere in the file.
         var bestSim: [Int64: (sim: Double, row: Int)] = [:]
+        var about: [Int64: Double] = [:]      // the same without the help of shared words: what the label "Meaning" goes by
         if let qv, !index.chunkIDs.isEmpty {
             let sims = index.scores(qv)
             var near = [Double](repeating: 0, count: sims.count)
@@ -273,6 +297,7 @@ public final class SemanticSearch: @unchecked Sendable {
                 let tiny = index.texts[i].count < 60 ? 0.06 : 0
                 let fid = index.fileIDs[i], v = Double(sims[i]) + 0.08 * near[i] - tiny
                 if v > (bestSim[fid]?.sim ?? -2) { bestSim[fid] = (v, i) }
+                about[fid] = max(about[fid] ?? -2, Double(sims[i]) - tiny)
             }
         }
 
@@ -287,7 +312,7 @@ public final class SemanticSearch: @unchecked Sendable {
             for (i, s) in photos.scores(qv).enumerated() {
                 let f = photos.fileIDs[i]
                 if Double(s) >= line { shows[f] = Double(s) }
-                if let b = bestSim[f], SemanticSearch.onlyLabels(index.texts[b.row]) { seen[f] = Double(s) }
+                if let b = bestSim[f], SemanticSearch.onlyLabels(index.texts[b.row]) { seen[f] = Double(s) + (Double(s) >= line ? SemanticSearch.pictureLift : 0) }
             }
         }
 
@@ -298,6 +323,11 @@ public final class SemanticSearch: @unchecked Sendable {
             let v = bestSim.values.map(\.sim)
             mu = v.reduce(0, +) / Double(v.count)
             sd = max(1e-6, (v.map { ($0 - mu) * ($0 - mu) }.reduce(0, +) / Double(v.count)).squareRoot())
+        }
+        var aboutLine = Double.infinity
+        if !about.isEmpty {
+            let v = Array(about.values), m = v.reduce(0, +) / Double(v.count)
+            aboutLine = m + SemanticSearch.noiseZ * max(1e-6, (v.map { ($0 - m) * ($0 - m) }.reduce(0, +) / Double(v.count)).squareRoot())
         }
         // Words typed that are in a file's name: all of them is a strong sign it is the file meant.
         let nameWords = parts.words.filter { $0.count >= 3 }
@@ -363,6 +393,17 @@ public final class SemanticSearch: @unchecked Sendable {
             hit.page = page; hit.exact = item.exact; hit.wordsOnly = qv == nil
             hit.z = z
             hit.nameMatch = nameAll.contains(item.fid)
+            // What a photo is said to show (Apple's labels, or a model's description) is not text in the file.
+            let told = ["labels", "vision"].contains(f.extractMethod ?? "")
+            let own = told ? SemanticSearch.ownWords((try? store.excerpt(fileID: item.fid, maxChars: 2000)) ?? "") : ""
+            let inText = !told ? !matched.isEmpty || item.exact : matched.contains {
+                own.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) != nil || store.fileIDs(nameContaining: $0).contains(item.fid)
+            }
+            let near = about[item.fid].map { $0 >= aboutLine } ?? false
+            if inText || hit.nameMatch { hit.foundBy.insert(.text) }
+            if shows[item.fid] != nil || (told && (near || (!matched.isEmpty && !inText))) { hit.foundBy.insert(.photo) }
+            if near && !told { hit.foundBy.insert(.meaning) }
+            if hit.foundBy.isEmpty, qv != nil { hit.foundBy.insert(told ? .photo : .meaning) }
             return hit
         }
     }
