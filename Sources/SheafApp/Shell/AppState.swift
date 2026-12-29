@@ -84,10 +84,11 @@ final class AppState: ObservableObject {
     /// here, not in the screens, so Back returns to them.
     @Published var openName: Int64? { didSet { if oldValue != openName { navChanged(place { $0.openName = oldValue }) } } }
     @Published var openBook: Int64? { didSet { if oldValue != openBook { navChanged(place { $0.openBook = oldValue }) } } }
+    /// The collection on the Canvas. It stays when you leave, so the Canvas is as you left it.
+    @Published var openCanvas: Int64? { didSet { if oldValue != openCanvas { navChanged(place { $0.openCanvas = oldValue }) } } }
     @Published var openFolder: String? { didSet { if oldValue != openFolder { navChanged(place { $0.openFolder = oldValue }) } } }
-    /// Who People should open on, and which collection Canvas should, when they were asked for by name.
+    /// Who People should open on, when they were asked for by name.
     @Published var focusName: Int64?
-    @Published var canvasWish: Int64?
     /// What ">" can jump to. See prepareOffers.
     @Published var quickNames = GraphNames()
     @Published var quickDates: [RadarItem] = []
@@ -121,14 +122,17 @@ final class AppState: ObservableObject {
         var openName: Int64?
         var openBook: Int64?
         var openFolder: String?
+        var openCanvas: Int64?
+        /// The added folder that is shown, or nil for all of them.
+        var root: Int64?
     }
-    @Published private(set) var backStack: [NavPlace] = []
-    @Published private(set) var forwardStack: [NavPlace] = []
+    @Published private(set) var steps = StepHistory<NavPlace>()
     private var navBefore: NavPlace?
     private var navigating = false
     var navCurrent: NavPlace {
         NavPlace(section: section, graphPath: graphPath, libraryGroup: libraryGroup, query: section == .search ? query : "",
-                 peopleKind: peopleKind, openName: openName, openBook: openBook, openFolder: openFolder)
+                 peopleKind: peopleKind, openName: openName, openBook: openBook, openFolder: openFolder,
+                 openCanvas: openCanvas, root: selectedRoot)
     }
     /// Where we are, except for what has just changed.
     private func place(_ before: (inout NavPlace) -> Void) -> NavPlace { var p = navCurrent; before(&p); return p }
@@ -150,7 +154,7 @@ final class AppState: ObservableObject {
         }
         func moved(_ p: NavPlace) -> NavPlace {
             var p = p
-            p.openBook = p.openBook.map(new); p.libraryGroup = p.libraryGroup.map(new)
+            p.openBook = p.openBook.map(new); p.libraryGroup = p.libraryGroup.map(new); p.openCanvas = p.openCanvas.map(new)
             p.graphPath = p.graphPath.map { g in
                 switch g {
                 case .group(let id): return .group(new(id))
@@ -163,12 +167,11 @@ final class AppState: ObservableObject {
         let here = moved(navCurrent)
         quietly {
             if openBook != here.openBook { openBook = here.openBook }
+            if openCanvas != here.openCanvas { openCanvas = here.openCanvas }
             if libraryGroup != here.libraryGroup { libraryGroup = here.libraryGroup }
             if graphPath != here.graphPath { graphPath = here.graphPath }
         }
-        let back = backStack.map(moved), forward = forwardStack.map(moved)
-        if back != backStack { backStack = back }
-        if forward != forwardStack { forwardStack = forward }
+        steps.update(moved)
         navBefore = navBefore.map(moved)
     }
 
@@ -179,33 +182,55 @@ final class AppState: ObservableObject {
         DispatchQueue.main.async { [weak self] in
             guard let self, let b = self.navBefore else { return }
             self.navBefore = nil
-            guard b != self.navCurrent else { return }
-            self.backStack.append(b)
-            if self.backStack.count > 60 { self.backStack.removeFirst() }
-            self.forwardStack.removeAll()
+            self.steps.went(from: b, to: self.navCurrent)
         }
     }
 
-    func goBack() {
-        guard let p = backStack.popLast() else { return }
-        forwardStack.append(navCurrent)
-        apply(p)
+    func goBack() { if let p = steps.goBack(from: navCurrent, fix: stillThere) { apply(p) } }
+    func goForward() { if let p = steps.goForward(from: navCurrent, fix: stillThere) { apply(p) } }
+
+    /// A step up inside a screen ("All collections", the arrow in the Graph). When that is where you came from it is the same as
+    /// Back, so Forward returns, and Back does not lead in again.
+    func stepUp(_ change: (inout NavPlace) -> Void) {
+        var up = navCurrent
+        change(&up)
+        if steps.back.last == up { goBack(); return }
+        navChanged(navCurrent)
+        apply(up)
     }
 
-    func goForward() {
-        guard let p = forwardStack.popLast() else { return }
-        backStack.append(navCurrent)
-        apply(p)
+    /// A place without the collections and files that are gone since.
+    private func stillThere(_ p: NavPlace) -> NavPlace {
+        guard !allClusters.isEmpty || !clusters.isEmpty else { return p }
+        let known = Set(allClusters.map(\.id)).union(clusters.map(\.id)).union([GraphView.looseID])
+        var p = p
+        if let id = p.openBook, !known.contains(id) { p.openBook = nil }
+        if let id = p.openCanvas, !known.contains(id) { p.openCanvas = nil }
+        if let id = p.libraryGroup, !known.contains(id) { p.libraryGroup = nil }
+        if let r = p.root, !roots.contains(where: { $0.id == r }) { p.root = nil }
+        p.graphPath.removeAll {
+            switch $0 {
+            case .group(let id), .files(let id): return !known.contains(id)
+            case .file(let id): return allFiles[id] == nil
+            case .name: return false
+            }
+        }
+        return p
     }
 
     private func apply(_ p: NavPlace) {
         navigating = true
+        let elsewhere = p.root != selectedRoot
+        if elsewhere { selectedRoot = p.root; highlightedGroup = nil }
+        if elsewhere || p.section != section { selectedFileID = nil }      // details belong to the screen we leave
         libraryGroup = p.libraryGroup
         graphPath = p.graphPath
-        peopleKind = p.peopleKind; openName = p.openName; openBook = p.openBook; openFolder = p.openFolder
+        peopleKind = p.peopleKind; openName = p.openName; openBook = p.openBook; openFolder = p.openFolder; openCanvas = p.openCanvas
+        if p.section == .graph, case .file(let id)? = p.graphPath.last { selectedFileID = id }
         if p.section == .search, !p.query.isEmpty { query = p.query }
         section = p.section
         navigating = false
+        if elsewhere { reload() }
         if p.section == .search, !p.query.isEmpty { runSearch() }
     }
     @Published var roots: [RootFolder] = []
@@ -282,7 +307,7 @@ final class AppState: ObservableObject {
     private(set) var allClusters: [Cluster] = []
     /// The group picked out in the graph, if any.
     @Published var highlightedGroup: Int64?
-    @Published var showInspector = UserDefaults.standard.object(forKey: "showInspector") as? Bool ?? true
+    @Published var showInspector = UserDefaults.standard.object(forKey: "showDetails") as? Bool ?? true
     @Published var previewURL: URL?
     /// Bumped by Find (⌘F) so the search field opens and takes the cursor, from any screen.
     @Published var searchTick = 0
@@ -1053,10 +1078,12 @@ final class AppState: ObservableObject {
     /// unless the current screen is itself folder-scoped.
     /// Chooses which folder every screen shows. The current screen stays where it is.
     func selectFolder(_ id: Int64?) {
+        guard id != selectedRoot else { return }
+        navChanged(navCurrent)
         selectedRoot = id
         selectedFileID = nil
         highlightedGroup = nil
-        libraryGroup = nil
+        quietly { libraryGroup = nil; openFolder = nil; openBook = nil }
         reload()
     }
 
@@ -1101,7 +1128,7 @@ final class AppState: ObservableObject {
     /// Brings the main window forward; set by whichever scene is on screen.
     var openMainWindow: (() -> Void)?
 
-    func toggleInspector() { showInspector.toggle(); UserDefaults.standard.set(showInspector, forKey: "showInspector") }
+    func toggleInspector() { showInspector.toggle(); UserDefaults.standard.set(showInspector, forKey: "showDetails") }
 
     /// Space bar: Quick Look for the selected file, like Finder.
     func togglePreview() {

@@ -235,7 +235,6 @@ struct LibraryView: View {
           }
         }
         .navigationTitle("Library")
-        .onChange(of: state.selectedRoot) { state.quietly { openFolder = nil } }
         .onChange(of: LibraryNode.fileOrder(rows), initial: true) { _, ids in state.libraryOrder = ids }
     }
 
@@ -260,16 +259,16 @@ struct LibraryView: View {
                     Text("\(shownFiles.count)").monospacedDigit().foregroundStyle(.secondary)
                 }
                 .rightClickCard { done in BookCard(collection: g, actions: state.bookActions(g, here: .library), done: done) }
-                Button("Show All Files") { state.libraryGroup = nil }.buttonStyle(.sheafLink)
+                Button("Show All Files") { state.stepUp { $0.libraryGroup = nil } }.buttonStyle(.sheafLink)
             } else {
-                Button { openFolder = nil } label: { SIcon("chevron.left") }
+                Button { state.stepUp { $0.openFolder = nil } } label: { SIcon("chevron.left") }
                     .buttonStyle(.borderless).help("Back to the top level")
                 ForEach(Array(trail.enumerated()), id: \.offset) { i, step in
                     if i > 0 { SIcon("chevron.right").font(.caption2).foregroundStyle(.tertiary) }
                     if i == trail.count - 1 {
                         Text(step.name).font(.lineStrong).foregroundStyle(Theme.ink)
                     } else {
-                        Button(step.name) { openFolder = step.path }.buttonStyle(.sheafLink)
+                        Button(step.name) { state.stepUp { $0.openFolder = step.path } }.buttonStyle(.sheafLink)
                     }
                 }
             }
@@ -385,9 +384,10 @@ struct FileDetailView: View {
                     FileIcon(path: file.path, size: 44)
                     Text(file.name).font(.blockTitle).foregroundStyle(Theme.ink).textSelection(.enabled)
                     Spacer(minLength: 4)
-                    Button { state.toggleInspector() } label: { SIcon("xmark") }
+                    // Closes this file only: the next one you click shows its details again.
+                    Button { state.selectedFileID = nil } label: { SIcon("xmark").contentShape(Rectangle()) }
                         .buttonStyle(.plain).foregroundStyle(.secondary)
-                        .help("Hide details (⌥⌘I, or View ▸ Show Details to bring them back)")
+                        .help("Close").accessibilityLabel("Close details")
                 }
                 Text(file.path).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
                 HStack(spacing: 8) {
@@ -474,6 +474,24 @@ struct FileMenu: View {
         out += more
         out.append(StampAction("Move to Trash", "trash", off: files.isEmpty, rust: true) { state.askToTrash(ids) })
         return out
+    }
+}
+
+/// What to do next with the file you clicked, under its row. For screens with no room for the details beside the list.
+struct RowActions: View {
+    @EnvironmentObject var state: AppState
+    let id: Int64
+    var leading: CGFloat = 0
+    var body: some View {
+        HStack(spacing: Gap.inside) {
+            Button("Open") { state.openFile(id) }
+            Button("Quick Look") { state.selectedFileID = id; state.hoveredFileID = id; state.togglePreview() }
+            Button("Details") { state.selectedFileID = id; state.section = .library }.help("Show it in Library, with everything Sheaf knows about it")
+            Spacer(minLength: 0)
+        }
+        .buttonStyle(.sheafLink).font(.lineStrong)
+        .padding(.leading, leading).padding(.vertical, Gap.small)
+        .background(Theme.sage.opacity(0.6))
     }
 }
 

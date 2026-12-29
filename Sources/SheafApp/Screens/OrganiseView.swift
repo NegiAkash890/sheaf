@@ -314,7 +314,8 @@ struct OrganiseView: View {
 
     func row(_ op: PlanOp, folder: String) -> some View {
         let oldName = (op.src as NSString).lastPathComponent, newName = (op.dst as NSString).lastPathComponent
-        return HStack(spacing: Gap.item) {
+        return VStack(alignment: .leading, spacing: 0) {
+        HStack(spacing: Gap.item) {
             Toggle("", isOn: Binding(get: { op.approved }, set: { state.setApproved(op, $0) })).labelsHidden()
             FileIcon(path: op.src, size: 28)
             VStack(alignment: .leading, spacing: 2) {
@@ -354,6 +355,8 @@ struct OrganiseView: View {
         }
         .padding(.vertical, 7).padding(.horizontal, Gap.small)
         .background(selectedOp == op.id ? Theme.sage.opacity(0.6) : .clear)
+        if selectedOp == op.id { RowActions(id: op.fileID, leading: Gap.small) }
+        }
         .overlay(alignment: .bottom) { Rule() }
         .padding(.horizontal, Gap.page - Gap.small)
         .contentShape(Rectangle())

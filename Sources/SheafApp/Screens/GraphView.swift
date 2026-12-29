@@ -314,15 +314,14 @@ struct GraphView: View {
 
     func back() {
         guard !state.graphPath.isEmpty else { return }
-        state.graphPath.removeLast()
-        if case .file(let id)? = place { state.selectedFileID = id }
+        state.stepUp { $0.graphPath.removeLast() }
         zoom = 1; pan = .zero
         startTransition(zoomIn: false, origin: nil)
     }
 
     func jump(toDepth d: Int) {
         guard d < state.graphPath.count else { return }
-        state.graphPath = Array(state.graphPath.prefix(d))
+        state.stepUp { $0.graphPath = Array($0.graphPath.prefix(d)) }
         zoom = 1; pan = .zero
         startTransition(zoomIn: false, origin: nil)
     }
@@ -345,12 +344,11 @@ struct GraphView: View {
 
     var topBar: some View {
         HStack(spacing: 6) {
-            // Back one step: always visible once you are inside, also Esc or ⌘[.
+            // Up one step: always visible once you are inside, also Esc.
             Button { back() } label: { Label("Back", systemImage: "chevron.left").labelStyle(.iconOnly).frame(width: 22, height: 22) }
                 .buttonStyle(.borderless)
                 .disabled(state.graphPath.isEmpty)
-                .keyboardShortcut("[", modifiers: .command)
-                .help("Back one step (Esc or ⌘[)")
+                .help("Up one step (Esc)")
             crumb("All collections", depth: 0, current: state.graphPath.isEmpty)
             let path = state.graphPath
             let start = max(0, path.count - 3)

@@ -82,7 +82,8 @@ struct GroupsView: View {
     /// Opens a book, or the first one when there are only a few and nothing is open.
     func settle() {
         state.quietly {
-            if let id = opened, id != Self.looseID, openCluster == nil { opened = nil }
+            // One that is only out of sight, because another folder is being shown, is back in a moment.
+            if let id = opened, id != Self.looseID, openCluster == nil, !state.allClusters.contains(where: { $0.id == id }) { opened = nil }
             if opened == Self.looseID, loose.isEmpty { opened = nil }
             if opened == nil, few { opened = shownClusters.first?.id ?? (loose.isEmpty ? nil : Self.looseID) }
         }
@@ -159,7 +160,7 @@ struct GroupsView: View {
                             Text("Collections appear once your files are read.")
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    } else if let id = opened {
+                    } else if let id = opened, id == Self.looseID || openCluster != nil {
                         shelf(id)
                         page(id)
                     } else {
@@ -315,7 +316,7 @@ struct GroupsView: View {
         let allPicked = !ids.isEmpty && ids.isSubset(of: picked)
         ScrollView {
             VStack(alignment: .leading, spacing: Gap.inside) {
-                if !few { Button { opened = nil } label: { Label("All collections", systemImage: "chevron.left") }.buttonStyle(.sheafLink).font(.lineStrong) }
+                if !few { Button { state.stepUp { $0.openBook = nil } } label: { Label("All collections", systemImage: "chevron.left") }.buttonStyle(.sheafLink).font(.lineStrong) }
                 heading(id, c, ids: ids, allPicked: allPicked)
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 330), spacing: Gap.page, alignment: .top)], alignment: .leading, spacing: 0) {
                     ForEach(shown) { f in row(f, group: c?.id, loose: c?.weakIDs.contains(f.id) ?? false) }

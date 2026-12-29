@@ -257,9 +257,9 @@ struct RootView: View {
     /// The dark green strip along the top: back and forward, which folder is shown, new files, and the search.
     var topBar: some View {
         HStack(spacing: Gap.hair) {
-            barButton("chevron.left", "Back", help: "Back (⌘[)", off: state.backStack.isEmpty) { state.goBack() }
+            barButton("chevron.left", "Back", help: "Back (⌘[)", off: state.steps.back.isEmpty) { state.goBack() }
                 .keyboardShortcut("[", modifiers: .command)
-            barButton("chevron.right", "Forward", help: "Forward (⌘])", off: state.forwardStack.isEmpty) { state.goForward() }
+            barButton("chevron.right", "Forward", help: "Forward (⌘])", off: state.steps.forward.isEmpty) { state.goForward() }
                 .keyboardShortcut("]", modifiers: .command)
             if !state.roots.isEmpty { folderMenu.padding(.leading, Gap.small) }
             if state.isSample { Text("Demo").font(.note).foregroundStyle(Theme.onInk).padding(.leading, Gap.small) }

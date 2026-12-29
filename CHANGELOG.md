@@ -10,7 +10,8 @@
 - One Form 16, one tax return and one investment proof now make a collection called Tax Papers.
 - Better collection names: no more words misread from a scan, lists of words, or capitals. A name that says too little is asked for again.
 - Name the collections again whenever you like, in Settings.
-- Back goes back one step: to the book, the folder or the person you had open, not to the screen before it. It also finds a book again after files were sorted anew.
+- Back and Forward follow every step: the book, the folder, the person, the Canvas and the folder you chose at the top. They also find a book again after files were sorted anew.
+- Click a file and you see what to do next: its details open beside the list, or Open, Quick Look and Details appear under it. Closing the details closes that file only. They used to stay away for good.
 - Delete a file while Sheaf is reading or naming, and it goes to the Trash right away. Before, nothing happened. A deleted file also leaves the search results and the space you can free.
 - Screens that are still empty tell you something about your folder while Sheaf works: the oldest file, the busiest day, how many are called "final".
 - Rename a collection where its name stands: double-click it in Collections, in Library or in the Graph.

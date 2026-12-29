@@ -182,7 +182,7 @@ extension AppState {
             if typed.isEmpty { return shelves }
             let people: [QuickOffer] = names { s, id, _ in s.graphPath = [.name(id)]; s.section = .graph }
             return shelves + people
-        case .canvas: return books { s, id in s.canvasWish = id; s.section = .canvas }
+        case .canvas: return books { s, id in s.openCanvas = id; s.section = .canvas }
         case .organise: return books { $0.gather($1) }
         case .library: return pages { s, id in s.libraryGroup = nil; s.selectedFileID = id; s.section = .library }
         case .open: return pages { $0.openFile($1) }

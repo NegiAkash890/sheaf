@@ -61,7 +61,10 @@ struct CanvasView: View {
 
     enum Arrange: String, CaseIterable, Identifiable { case grid = "Grid", date = "By date", free = "Free"; var id: String { rawValue } }
 
-    @State private var clusterID: Int64?
+    private var clusterID: Int64? {
+        get { state.openCanvas }
+        nonmutating set { state.openCanvas = newValue }
+    }
     @State private var links: [PassageLink] = []
     @State private var loading = false
     @State private var kinds: Set<LinkKind> = []
@@ -177,18 +180,16 @@ struct CanvasView: View {
         .onAppear {
             hidden = Set((state.store.setting("canvasHidden") ?? "").split(separator: "\n").map(String.init))
             dismissed = Set((state.store.setting("canvasDismissed") ?? "").split(separator: "\n").map(String.init))
-            if let w = state.canvasWish { clusterID = w; DispatchQueue.main.async { state.canvasWish = nil } }
-            if clusterID == nil || cluster == nil { clusterID = state.clusters.first(where: { $0.memberIDs.count >= 2 })?.id ?? state.clusters.first?.id }
+            if clusterID == nil || cluster == nil { state.quietly { clusterID = state.clusters.first(where: { $0.memberIDs.count >= 2 })?.id ?? state.clusters.first?.id } }
             if links.isEmpty { load() }
         }
-        .onChange(of: state.canvasWish) { _, w in if let w { clusterID = w; DispatchQueue.main.async { state.canvasWish = nil } } }
         .onChange(of: clusterID) { _, _ in selected = nil; selectedCheck = nil; load() }
         .onChange(of: selectedCheck) { _, _ in selected = nil }
         .onReceive(NotificationCenter.default.publisher(for: .sheafShotPickFirst)) { _ in
             selectedCheck = (liveChecks.first { $0.verdict == .differs } ?? liveChecks.first)?.id
         }
         .onReceive(NotificationCenter.default.publisher(for: .sheafShotOpenFirst)) { _ in reader = activeCheck?.links.first ?? selectedLink ?? visible.first }
-        .onChange(of: state.clustersRevision) { _, _ in if cluster == nil { clusterID = state.clusters.first?.id } }
+        .onChange(of: state.clustersRevision) { _, _ in if cluster == nil { state.quietly { clusterID = state.clusters.first?.id } } }
         .onChange(of: arrange) { _, a in if a != .free { withAnimation(Motion.standard) { layout(); fit() } } }
         .onChange(of: exactOnly) { _, _ in if arrange != .free { layout() } }
         .onChange(of: kinds) { _, _ in if arrange != .free { layout() } }

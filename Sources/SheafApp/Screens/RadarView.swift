@@ -117,6 +117,7 @@ struct RadarView: View {
             }
             .padding(.vertical, 10).padding(.horizontal, Gap.small)
             .background(picked == item.id ? Theme.sage.opacity(0.6) : .clear)
+            if picked == item.id { RowActions(id: item.fileID, leading: 44 + Gap.inside + Gap.small) }
             Rule()
         }
         .contentShape(Rectangle())

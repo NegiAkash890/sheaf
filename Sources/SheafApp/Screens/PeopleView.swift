@@ -193,6 +193,7 @@ struct PeopleView: View {
     }
 
     func mention(_ f: FileRecord) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
         HStack(spacing: Gap.item) {
             FileIcon(path: f.path, size: 26)
             Text(f.name).font(.lineStrong).lineLimit(1).truncationMode(.middle).frame(width: 210, alignment: .leading)
@@ -205,6 +206,8 @@ struct PeopleView: View {
         }
         .padding(.vertical, 7).padding(.horizontal, Gap.small).frame(minHeight: 42)
         .background(state.selectedFileID == f.id ? Theme.sage.opacity(0.6) : .clear)
+        if state.selectedFileID == f.id { RowActions(id: f.id, leading: 26 + Gap.item + Gap.small) }
+        }
         .contentShape(Rectangle())
         .onTapGesture(count: 2) { state.openFile(f.id) }
         .onTapGesture { state.selectedFileID = f.id }
