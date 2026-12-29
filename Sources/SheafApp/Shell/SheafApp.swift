@@ -33,11 +33,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
-@main
+@main @MainActor
 enum Start {
     static func main() {
         let a = CommandLine.arguments
-        if let i = a.firstIndex(of: "--look"), i + 1 < a.count { MainActor.assumeIsolated { LookBook.run(to: a[i + 1]) } }
+        if let i = a.firstIndex(of: "--look"), i + 1 < a.count { LookBook.run(to: a[i + 1]) }
         SheafApp.main()
     }
 }

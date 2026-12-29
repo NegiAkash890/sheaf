@@ -396,8 +396,8 @@ struct FileDetailView: View {
                 }
                 // In a narrow panel the pictures go below the button.
                 ViewThatFits(in: .horizontal) {
-                    HStack(spacing: Gap.item) { open; tools }
-                    VStack(alignment: .leading, spacing: Gap.small) { open; tools.padding(.leading, -7) }
+                    HStack(spacing: Gap.item) { openButton; tools }
+                    VStack(alignment: .leading, spacing: Gap.small) { openButton; tools.padding(.leading, -7) }
                 }
                 if let e = file.error { Text(e).font(.line).foregroundStyle(Theme.rustText) }
                 DetailExtras(file: file)
@@ -408,7 +408,7 @@ struct FileDetailView: View {
         .background(Theme.page)
     }
 
-    private var open: some View { Button("Open") { state.openFile(file.id) }.buttonStyle(.sheafPrimary) }
+    private var openButton: some View { Button("Open") { state.openFile(file.id) }.buttonStyle(.sheafPrimary) }
     /// What the right-click card offers too, as pictures with their names on hover.
     private var tools: some View {
         HStack(spacing: 0) {
