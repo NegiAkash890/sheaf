@@ -21,14 +21,19 @@ extension ClusterEngine {
     /// How many of the files say something of the name: one of its words, in their own name or on their first page. A word counts in
     /// another form too ("Certificates" and "certification"). Words that fit any pile ("Documents") do not count.
     static func borneOut(_ label: String, by texts: [String]) -> Double {
-        let words = label.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init)
-            .filter { $0.count >= 3 && !$0.allSatisfy(\.isNumber) && !vague.contains($0) && !["and", "the", "for", "with", "from"].contains($0) }
-            .map { $0.count <= 4 ? $0 : String($0.prefix(max(4, Int((Double($0.count) * 0.65).rounded())))) }
+        func split(_ t: String) -> [String] { t.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init) }
+        let small: Set<String> = ["and", "the", "for", "with", "from"]
+        var words: [String] = []
+        for w in split(label) where w.count >= 3 && !w.allSatisfy(\.isNumber) && !vague.contains(w) && !small.contains(w) {
+            let keep = Int((Double(w.count) * 0.65).rounded())
+            words.append(w.count <= 4 ? w : String(w.prefix(max(4, keep))))
+        }
         guard !words.isEmpty, !texts.isEmpty else { return 0 }
-        let yes = texts.filter { t in
-            let own = t.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber })
-            return own.contains { w in words.contains { w.hasPrefix($0) } }
-        }.count
+        var yes = 0
+        for t in texts {
+            let own = split(t)
+            if own.contains(where: { w in words.contains { w.hasPrefix($0) } }) { yes += 1 }
+        }
         return Double(yes) / Double(texts.count)
     }
 
@@ -45,8 +50,9 @@ extension ClusterEngine {
         // "Payslips" on payslips: the name is what the files are.
         let bare = label.replacingOccurrences(of: " +[0-9]+$", with: "", options: .regularExpression)
         if let plain = evidenceName(members), plain.0.caseInsensitiveCompare(bare) == .orderedSame { return nil }
-        let texts = members.map { f in
-            (f.name as NSString).deletingPathExtension.replacingOccurrences(of: "[_\\-.]+", with: " ", options: .regularExpression) + " " + ((try? store.excerpt(fileID: f.id, maxChars: 1500)) ?? "")
+        let texts: [String] = members.map { f in
+            let page: String = (try? store.excerpt(fileID: f.id, maxChars: 1500)) ?? ""
+            return (f.name as NSString).deletingPathExtension + " " + page
         }
         let told = ClusterEngine.isUseful(label, places: []) ? ClusterEngine.borneOut(label, by: texts) : 0
         let kept = store.keptTogether().contains(label.lowercased())
@@ -56,8 +62,10 @@ extension ClusterEngine {
         let used = Set(((try? store.clusters()) ?? []).map { $0.label.lowercased() })
         let kind = ClusterEngine.kindLabel(members.map(\.id), kinds: memberKinds(members))
         var ideas: [String] = []
-        for idea in [(try? keywordName(members: members, sharedEntities: []))?.0, kind == "Related Files" ? nil : kind].compactMap({ $0 })
-            where ClusterEngine.isUseful(idea, places: []) && !used.contains(idea.lowercased()) && !ideas.contains(idea) { ideas.append(idea) }
+        var tries: [String] = []
+        if let words = try? keywordName(members: members, sharedEntities: []) { tries.append(words.0) }
+        if kind != "Related Files" { tries.append(kind) }
+        for idea in tries where ClusterEngine.isUseful(idea, places: []) && !used.contains(idea.lowercased()) && !ideas.contains(idea) { ideas.append(idea) }
         return .name(ideas: ideas)
     }
 }
