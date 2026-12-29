@@ -92,7 +92,7 @@ public enum ImageKind: String, CaseIterable {
         "assets", "the", "and", "for", "with", "from", "at", "pm", "am", "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug",
         "sep", "oct", "nov", "dec", "mvimg", "whatsapp", "portrait", "illustration", "headshot", "passport", "size", "selfie", "profile", "studio", "professional", "logo", "icon", "obs", "output", "raw"]
 
-    /// A word most of the pictures' file names share ("sprig" in sprig_wave.png, sprig_sit.png), or nil.
+    /// A word most of the pictures' file names share ("robot" in robot_wave.png, robot_sit.png), or nil.
     public static func sharedNameWord(_ names: [String]) -> String? {
         guard names.count >= 2 else { return nil }
         var count: [String: Int] = [:]

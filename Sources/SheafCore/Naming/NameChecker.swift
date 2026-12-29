@@ -122,7 +122,7 @@ public enum NameChecker {
         return out
     }
 
-    /// "Ramesh" and "Chopra" fold into "Ramesh Singh Rao" / "Sarla Chopra" when exactly one longer name contains them.
+    /// "Ramesh" and "Mehta" fold into "Ramesh Kumar Rao" / "Neha Mehta" when exactly one longer name contains them.
     static func mergeShortNames(_ list: [Candidate]) -> [Candidate] {
         var out = list
         for c in list where c.type == "person" && !c.name.contains(" ") {

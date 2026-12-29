@@ -373,7 +373,7 @@ public final class SemanticSearch: @unchecked Sendable {
             let base = qv != nil ? meaning + 0.05 * lex + (named ? 0.03 : 0) : lex + (named ? 0.1 : 0)
             scored.append((f, base + (picks[f]?.nudge ?? 0), isExact(f)))
         }
-        // Exact matches first, then files named with every word typed ("meeting" → "BG for meeting.jpeg"),
+        // Exact matches first, then files named with every word typed ("meeting" → "Notes for meeting.txt"),
         // then the rest by score.
         func tier(_ x: (fid: Int64, base: Double, exact: Bool)) -> Int { picks[x.fid]?.usual == true ? 3 : x.exact ? 2 : (nameAll.contains(x.fid) ? 1 : 0) }
         scored.sort { (tier($0), $0.base) > (tier($1), $1.base) }

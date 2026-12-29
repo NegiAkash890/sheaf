@@ -57,9 +57,9 @@ public final class ClusterEngine: @unchecked Sendable {
         return out.filter { $0.value.count >= minFiles }
     }
 
-    /// "LICENSES AGREEMENTS" -> "Licenses Agreements"; short acronyms (IMI, PAN, IRS) stay as they are.
+    /// "LICENSES AGREEMENTS" -> "Licenses Agreements"; short acronyms (IIT, PAN, IRS) stay as they are.
     static func unshout(_ label: String) -> String {
-        // All lower case ("mi finance investment") reads like a file name: give it capitals.
+        // All lower case ("my garden notes") reads like a file name: give it capitals.
         if label == label.lowercased() { return label.split(separator: " ").map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined(separator: " ") }
         return label.split(separator: " ").map { w -> String in
             let s = String(w)
@@ -523,7 +523,7 @@ public final class ClusterEngine: @unchecked Sendable {
             .filter { $0.contains(" ") }.sorted { $0.count > $1.count }
     }()
 
-    /// Every word of every person's name in the library ("subbaraman", "riya"), for checking single words.
+    /// Every word of every person's name in the library ("kapoor", "riya"), for checking single words.
     lazy var personWords: Set<String> = {
         guard let names = try? store.entityNames(), let types = try? store.entityTypes() else { return [] }
         return Set(types.filter { $0.value == "person" }.compactMap { names[$0.key] }
@@ -723,7 +723,7 @@ public final class ClusterEngine: @unchecked Sendable {
     }
 
     /// A plain, evidence-only name for a collection that is mostly pictures nobody has described
-    /// ("Screenshots", "Photos 2024", "Sprig Illustrations"). Nil when it is not mostly such pictures:
+    /// ("Screenshots", "Photos 2024", "Robot Illustrations"). Nil when it is not mostly such pictures:
     /// pictures a vision model has described are named by the writing model from what they show.
     func pictureName(_ members: [FileRecord]) -> (String, String)? {
         guard ProcessInfo.processInfo.environment["SHEAF_PICTURE_NAMES"] != "0", !members.isEmpty else { return nil }
@@ -742,7 +742,7 @@ public final class ClusterEngine: @unchecked Sendable {
             let shows = members.map { (try? store.excerpt(fileID: $0.id, maxChars: 800)) ?? "" }
             if let scene = ImageKind.scene(shows) { return (n.label.replacingOccurrences(of: "Photos", with: "\(scene) Photos"), n.description) }
         }
-        // Screenshots have words on them: the one they share says what they are of ("Rapido Screenshots").
+        // Screenshots have words on them: the one they share says what they are of ("Recipe Screenshots").
         if n.label.hasPrefix("Screenshots"), let w = screenWord(members), let l = tidy("\(w) Screenshots"), l != "Screenshots" { return (l, n.description) }
         let label = tidy(n.label).flatMap { $0.isEmpty ? nil : $0 } ?? ImageKind.collectionName(kinds: kinds, total: members.count, names: [], years: years)!.label
         return (label, n.description)
@@ -773,7 +773,7 @@ public final class ClusterEngine: @unchecked Sendable {
 
     /// Names that need no writing model because the files say what they are: pictures (see pictureName),
     /// a clear majority of one kind of paper ("Resumes", "Payslips"), or code from one project
-    /// ("Discovery Engine Code"). Nil when the evidence is not clear.
+    /// ("Weather App Code"). Nil when the evidence is not clear.
     func evidenceName(_ members: [FileRecord]) -> (String, String)? {
         guard ProcessInfo.processInfo.environment["SHEAF_EVIDENCE_NAMES"] != "0", members.count >= 2 else { return nil }
         if let p = pictureName(members) { return p }
@@ -826,7 +826,7 @@ public final class ClusterEngine: @unchecked Sendable {
     }
 
     /// What a group plainly is, when its files say so: "kind:resume" (7 in 10 are one kind of paper) or
-    /// "pic:illustration:sprig" (pictures of one kind sharing a file-name word). Nil otherwise.
+    /// "pic:illustration:robot" (pictures of one kind sharing a file-name word). Nil otherwise.
     func evidenceKey(_ g: [Int64], files: [Int64: FileRecord], kinds: [Int64: String]) -> String? {
         let counts = Dictionary(grouping: g.compactMap { kinds[$0] }, by: { $0 }).mapValues(\.count)
         if let company = commonEmployer(g.compactMap { files[$0] }, kinds: kinds) { return "job:" + company.lowercased() }
@@ -1170,7 +1170,7 @@ public final class ClusterEngine: @unchecked Sendable {
                 let year = Dictionary(grouping: years, by: { $0 }).max { $0.value.count < $1.value.count }?.key
                 let words = label.split(separator: " ")
                 let short = words.count >= 3 ? words.prefix(2).joined(separator: " ") : label
-                // A word these files share and the rest of the library rarely uses ("Zepto Observation Logs").
+                // A word these files share and the rest of the library rarely uses ("Weather Station Logs").
                 let lw = Set(label.lowercased().split(separator: " ").map(String.init))
                 // Not for pictures: their words are the classifier's guesses ("easter egg") and stray marks.
                 let distinct = pictures.contains(c.id) ? nil : (try? keywordName(members: members, sharedEntities: shared))?.0

@@ -20,27 +20,27 @@ import Testing
 }
 
 @Test func peoplesNamesAreNotCollectionNames() {
-    let people = ["Ramesh Singh Rao", "Karthi Subbaraman"]
+    let people = ["Ramesh Singh Rao", "Neha Mehta"]
     #expect(ClusterEngine.withoutPeople("Ramesh Singh Rao's", people: people) == "")
-    #expect(ClusterEngine.withoutPeople("Karthi Subbaraman UXR Materials", people: people) == "UXR Materials")
+    #expect(ClusterEngine.withoutPeople("Neha Mehta UXR Materials", people: people) == "UXR Materials")
     #expect(ClusterEngine.withoutPeople("Tax Returns", people: people) == "Tax Returns")
     #expect(ClusterEngine.kindLabel([1, 2, 3], kinds: [1: "identity", 2: "identity", 3: "marksheet"]) == "ID Documents")
 }
 
 @Test func kindOfPaperFromNameAndFirstPage() {
-    #expect(DocKind.guess(name: "Finals_Resume.pdf", text: "") == "resume")
-    #expect(DocKind.guess(name: "BCG_Certificate.pdf", text: "") == "certificate")
-    #expect(DocKind.guess(name: "SEMRUSH_Certificate_Email_Marketing.pdf", text: "") == "course certificate")
+    #expect(DocKind.guess(name: "Newest_Resume.pdf", text: "") == "resume")
+    #expect(DocKind.guess(name: "Chess_Certificate.pdf", text: "") == "certificate")
+    #expect(DocKind.guess(name: "SEMRUSH_Certificate_Basics.pdf", text: "") == "course certificate")
     #expect(DocKind.guess(name: "scan0042.pdf", text: "This certificate of completion is awarded to") == "course certificate")
-    #expect(DocKind.guess(name: "Inhouse training.pdf", text: "") == "course certificate")
-    #expect(DocKind.guess(name: "Charactor Certificate - Arjun.pdf", text: "") == "transfer certificate")
-    #expect(DocKind.guess(name: "POWERGRID_Internship_Completion_Certificate.pdf", text: "") == "experience letter")
-    #expect(DocKind.guess(name: "Aadhar _ New.png", text: "") == "identity")
-    #expect(DocKind.guess(name: "XIIth Transfer Cetificate 2018.pdf", text: "") == "transfer certificate")
-    #expect(DocKind.guess(name: "eval_results_17939.json", text: "") == "software")
+    #expect(DocKind.guess(name: "Inhouse training day.pdf", text: "") == "course certificate")
+    #expect(DocKind.guess(name: "Charactor Certificate Arjun.pdf", text: "") == "transfer certificate")
+    #expect(DocKind.guess(name: "Acorn_Internship_Completion_Certificate.pdf", text: "") == "experience letter")
+    #expect(DocKind.guess(name: "Aadhar scan.png", text: "") == "identity")
+    #expect(DocKind.guess(name: "School Transfer Cetificate.pdf", text: "") == "transfer certificate")
+    #expect(DocKind.guess(name: "test_output_1.json", text: "") == "software")
     // Cases from a real Downloads folder that went into the wrong collection.
     #expect(DocKind.guess(name: "passport size.png", text: "") == "portrait photo")
-    #expect(DocKind.guess(name: "JD_Standard Chartered Bank_IMI Delhi.pdf", text: "") == "job description")
+    #expect(DocKind.guess(name: "JD_Acorn_Analyst.pdf", text: "") == "job description")
     #expect(DocKind.guess(name: "scan.pdf", text: "Key Responsibilities: own the roadmap") == "job description")
     #expect(DocKind.guess(name: "IMG_2231.jpg", text: "INCOME TAX DEPARTMENT Permanent Account Number Card") == "identity")
     #expect(DocKind.guess(name: "RemotePackageInstallerNG-v0.0.9-macOS-universal/LICENSE", text: "MIT License Permission is hereby granted, free of charge") == "software")
@@ -66,18 +66,18 @@ import Testing
     #expect(ImageKind.classify(name: "screenshot.png", ext: "png", text: "", header: none) == .screenshot)
     #expect(ImageKind.classify(name: "DSC_0412.JPG", ext: "JPG", text: "Shows: people, celebration", header: none) == .photo)
     #expect(ImageKind.classify(name: "holiday.jpg", ext: "jpg", text: "", header: cam) == .photo)
-    #expect(ImageKind.classify(name: "sprig_wave.png", ext: "png", text: "Shows: easter egg, cartoon", header: none) == .illustration)
-    #expect(ImageKind.classify(name: "sprig_sit.png", ext: "png", text: "", header: clear) == .illustration)
+    #expect(ImageKind.classify(name: "robot_wave.png", ext: "png", text: "Shows: easter egg, cartoon", header: none) == .illustration)
+    #expect(ImageKind.classify(name: "robot_sit.png", ext: "png", text: "", header: clear) == .illustration)
     #expect(ImageKind.classify(name: "passport size.png", ext: "png", text: "", header: none) == .portrait)
     let app = String(repeating: "Amul Taaza Toned Milk Add to cart ", count: 5)
     #expect(ImageKind.classify(name: "a1.png", ext: "png", text: app, header: none) == .screenshot)
     #expect(ImageKind.classify(name: "10th Marksheet IMG.jpg", ext: "jpg", text: app, header: none) == nil)
-    #expect(ImageKind.classify(name: "sprig_idle.webp", ext: "webp", text: "", header: clear) == .illustration)
-    #expect(ImageKind.sharedNameWord(["Professional Studio Headshot 1.png", "Professional Studio Headshot 2.png", "passport size.png"]) == nil)
+    #expect(ImageKind.classify(name: "robot_idle.webp", ext: "webp", text: "", header: clear) == .illustration)
+    #expect(ImageKind.sharedNameWord(["Blue Studio Headshot 1.png", "Blue Studio Headshot 2.png", "passport size.png"]) == nil)
 
     let sprig = ImageKind.collectionName(kinds: [.illustration, .illustration, .illustration], total: 3,
-                                         names: ["sprig_wave.png", "sprig_sit.png", "sprig-happy.png"], years: [])
-    #expect(sprig?.label == "Sprig Illustrations")
+                                         names: ["robot_wave.png", "robot_sit.png", "robot-happy.png"], years: [])
+    #expect(sprig?.label == "Robot Illustrations")
     let dsc = ImageKind.collectionName(kinds: [.photo, .photo, .photo, .photo], total: 4,
                                        names: ["DSC_0401.JPG", "DSC_0402.JPG", "DSC_0403.JPG", "DSC_0404.JPG"], years: [2024, 2024, 2024, 2023])
     #expect(dsc?.label == "Photos 2024")
@@ -90,24 +90,24 @@ import Testing
 @Test func generatedDatasetsBecomeOneCollection() {
     var files: [(id: Int64, path: String)] = []
     var id: Int64 = 0
-    for i in 0..<12 { for n in ["screenshot.png", "hierarchy.xml", "capture_metadata.json"] {
-        id += 1; files.append((id, "/U/Desktop/journey/recording/_observations/obs_17914831\(i)00/\(n)"))
+    for i in 0..<12 { for n in ["screenshot.png", "hierarchy.xml", "frame_info.json"] {
+        id += 1; files.append((id, "/U/Desktop/recorder/recording/_observations/obs_1000000\(i)00/\(n)"))
     } }
-    for i in 0..<6 { id += 1; files.append((id, "/U/Desktop/journey/recording_2026100\(i)_2322/actions/action_00\(i).json")) }
+    for i in 0..<6 { id += 1; files.append((id, "/U/Desktop/recorder/recording_2026010\(i)_1000/actions/action_00\(i).json")) }
     // Ordinary folders with a year in their names are not a dataset.
     for y in ["Tax 2021", "Tax 2022", "Resumes"] { id += 1; files.append((id, "/U/Desktop/Papers/\(y)/a.pdf")) }
     let d = ClusterEngine.datasets(files: files, roots: ["/U/Desktop"])
-    #expect(d.keys.sorted() == ["/U/Desktop/journey"])
-    #expect(d["/U/Desktop/journey"]?.count == 42)
+    #expect(d.keys.sorted() == ["/U/Desktop/recorder"])
+    #expect(d["/U/Desktop/recorder"]?.count == 42)
     #expect(ClusterEngine.looksLikeFileName("play.py") && ClusterEngine.looksLikeFileName("hierarchy.xml"))
     #expect(!ClusterEngine.looksLikeFileName("Tax Returns") && !ClusterEngine.looksLikeFileName("Node.js Notes"))
 }
 
 @Test func shoutedNamesAreCalmedButAcronymsStay() {
     #expect(ClusterEngine.unshout("LICENSES AGREEMENTS") == "Licenses Agreements")
-    #expect(ClusterEngine.unshout("IMI RECEIPTS") == "IMI Receipts")
+    #expect(ClusterEngine.unshout("ABC RECEIPTS") == "ABC Receipts")
     #expect(ClusterEngine.unshout("PAN Card") == "PAN Card")
-    #expect(ClusterEngine.unshout("mi finance investment") == "Mi Finance Investment")
+    #expect(ClusterEngine.unshout("my garden notes") == "My Garden Notes")
 }
 
 @Test func pilesOfTheSameKindAreJoined() {
