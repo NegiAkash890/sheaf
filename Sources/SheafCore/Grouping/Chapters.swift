@@ -260,6 +260,15 @@ extension Store {
         all[new.lowercased()] = b
         saveChapterBooks(all)
     }
+    /// Someone who arranges a book means it to stay: its files are theirs from now on. Not the ones that fit only loosely, though:
+    /// dividing a book says nothing about those. A file put into a chapter by hand is sure, whatever Sheaf thought of it.
+    public func keepArranged(_ c: Cluster, before: ChapterBook, now: ChapterBook) throws {
+        let placed = now.placed.filter { before.placed[$0.key] != $0.value }.map(\.key)
+        let first = before.isEmpty && !now.isEmpty
+        let sure = Set(placed).union(first ? c.memberIDs.filter { !c.weakIDs.contains($0) } : [])
+        if !sure.isEmpty { try move(fileIDs: sure.sorted(), toCluster: c.id) }
+        if first { keepName(c.label) }
+    }
     /// What each file says about itself, for dividing a collection.
     public func facts(of files: [FileRecord]) -> [Int64: [Facet: String]] {
         var out: [Int64: [Facet: String]] = [:]

@@ -164,8 +164,15 @@ private func facts(_ list: [Fact], now: Double = 1_767_000_000) throws -> [Strin
     #expect(try ticked(o.propose(rootID: sb.root.id, rename: false)) == [i[0], i[1], i[3], i[4]])
     #expect(try ticked(o.propose(rootID: sb.root.id, rename: false, unsure: [orchard])) == [i[0], i[1]])
     #expect(try s.planOps(o.propose(rootID: sb.root.id, rename: false, onlyGroup: pottery)).count == 3)
-    // The person put it there: that is sure.
-    try s.move(fileIDs: [i[2]], toCluster: pottery)
+    // Dividing the book says nothing about the file that fits loosely.
+    let book = try #require(try s.clusters().first { $0.id == pottery })
+    var divided = ChapterBook(); divided.divide([], by: .type)
+    try s.keepArranged(book, before: ChapterBook(), now: divided)
+    #expect(try s.pins().keys.sorted() == [i[0], i[1]].sorted())
+    #expect(try ticked(o.propose(rootID: sb.root.id, rename: false)) == [i[0], i[1], i[3], i[4]])
+    // The person put it in a chapter: that is sure.
+    var placed = divided; placed.placed[i[2]] = ["Mugs"]
+    try s.keepArranged(book, before: divided, now: placed)
     #expect(try ticked(o.propose(rootID: sb.root.id, rename: false)) == Set(i))
 }
 

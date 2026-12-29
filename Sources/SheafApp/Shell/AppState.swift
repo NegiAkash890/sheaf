@@ -686,8 +686,7 @@ final class AppState: ObservableObject {
         let snap = try? store.takeGroupSnapshot()
         if !joining.isEmpty { try? store.move(fileIDs: joining, toCluster: c.id); graphRevision += 1 }
         store.saveChapterBook(book, for: c.label)
-        // Someone who arranges a book means it to stay: its files and its name are theirs from now on.
-        if before.isEmpty, !book.isEmpty { try? store.move(fileIDs: c.memberIDs, toCluster: c.id); store.keepName(c.label) }
+        try? store.keepArranged(c, before: before, now: book)
         reload()
         chaptersRevision += 1
         discardStalePlan()
