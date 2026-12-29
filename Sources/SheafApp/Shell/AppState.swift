@@ -777,7 +777,7 @@ final class AppState: ObservableObject {
     /// for themselves in one long expression.
     private struct Snapshot: Sendable {
         let roots: [RootFolder], everything: [FileRecord], allClusters: [Cluster], everyEdge: [Relationship]
-        let transactions: [FileTransaction], planOps: [PlanOp]?, planFolders: [PlanFolder]?, suggestions: [GroupSuggestion]
+        let transactions: [FileTransaction], planOps: [PlanOp]?, planFolders: [PlanFolder]?, suggestions: [GroupSuggestion], offline: Set<Int64>
 
         init(store: Store, plan: Int64?) {
             roots = (try? store.roots()) ?? []
@@ -788,6 +788,7 @@ final class AppState: ObservableObject {
             planOps = plan.flatMap { try? store.planOps($0) }
             planFolders = plan.flatMap { try? store.planFolders($0) }
             suggestions = (try? store.suggestions()) ?? []
+            offline = store.offlineRoots()
         }
     }
 
