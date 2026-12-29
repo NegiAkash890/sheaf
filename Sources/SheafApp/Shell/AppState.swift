@@ -244,6 +244,8 @@ final class AppState: ObservableObject {
     /// True once the model server has been asked what is installed.
     @Published var aiChecked = false
     @Published var setupDismissed = false
+    /// Whether Apple's model can write names on this Mac.
+    @Published var appleState = AppleModel.state
     /// Models being downloaded, with progress 0...1 (nil while Ollama has not reported a size yet).
     @Published var pulls: [String: Double?] = [:]
     @Published var pullError: String?
@@ -323,6 +325,13 @@ final class AppState: ObservableObject {
             applyShortcut()
         }
         reload()
+        if !isSample {
+            // Back from System Settings, perhaps with Apple Intelligence turned on; or macOS has finished getting it.
+            NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.checkApple() }
+            }
+            Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in Task { @MainActor in if self?.waitingForApple == true { self?.checkApple() } } }
+        }
         // Diagnostics: SHEAF_SECTION=Graph opens straight on one screen so each can be profiled alone.
         if let name = ProcessInfo.processInfo.environment["SHEAF_SECTION"], let sec = Section(rawValue: name) { section = sec }
         // SHEAF_AUTOSWITCH=Collections,Organise,Graph keeps flipping between screens, for repeatable profiling.
@@ -1183,6 +1192,7 @@ final class AppState: ObservableObject {
         ai = client
         ollamaRunning = await client.isRunning()
         installedModels = AppState.withApple((try? await client.installedModels()) ?? [])
+        appleState = AppleModel.state
         chatModel = client.chatModel
         embedModel = client.embedModel
         visionModel = client.visionModel
@@ -1269,7 +1279,83 @@ final class AppState: ObservableObject {
     }
 
     /// First-run setup is needed while the server or a required model is missing.
-    var needsSetup: Bool { aiChecked && !modelsReady }
+    var needsSetup: Bool { aiChecked && !modelsReady && !(searchReady && waitingForApple) }
+
+    // MARK: Who writes the names
+
+    /// The writing model setup will use. Apple's when macOS has it and nothing else was chosen before.
+    var writer: Writer {
+        get {
+            if let w = store.setting("writer").flatMap(Writer.init(rawValue:)), w != .apple || appleCanWrite { return w }
+            return Writer.suggested(apple: appleState, chosen: store.setting("chatModel"), light: wantedTier == .light)
+        }
+        set {
+            store.setSetting("writer", newValue.rawValue)
+            if let t = newValue.tier { wantedTier = t }
+            objectWillChange.send()
+        }
+    }
+    /// Apple's model is here or on its way.
+    var appleCanWrite: Bool { appleState == .ready || appleState == .gettingReady }
+    /// Apple's model is the choice and macOS is still fetching it. Search works meanwhile; names come when it is ready.
+    var waitingForApple: Bool { writer == .apple && appleState == .gettingReady && !OllamaClient.has(chatModel, in: installedModels) }
+    /// The model setup would use as things are now.
+    var plannedChat: String {
+        guard writer != .apple else { return AppleModel.name }
+        // A writing model already on this Mac is kept; otherwise the size chosen in setup is fetched.
+        let here = !chatModel.isEmpty && chatModel != AppleModel.name && OllamaClient.has(chatModel, in: installedModels)
+        let picked = store.setting("writer").flatMap(Writer.init(rawValue:))
+        return here && (picked == nil || picked == .apple) ? chatModel : writer.model
+    }
+    /// What is still to be downloaded with this writer, in MB.
+    func toDownload(_ w: Writer, photos: Bool) -> Double {
+        var mb = ollamaRunning || findOllamaBinary() != nil ? 0 : 185.0
+        if !OllamaClient.has(embedModel.isEmpty ? OllamaClient.defaultEmbedModel : embedModel, in: installedModels) {
+            mb += AppState.sizeMB(of: photos ? OllamaClient.pictureModel : OllamaClient.defaultEmbedModel)
+        }
+        if w != .apple, !OllamaClient.has(w == writer ? plannedChat : w.model, in: installedModels) { mb += AppState.sizeMB(of: w.model) }
+        return mb
+    }
+    /// Turned on in System Settings, or finished downloading, while Sheaf was open.
+    func checkApple() {
+        let now = AppleModel.state
+        guard now != appleState else { return }
+        appleState = now
+        Task {
+            if now == .ready, writer == .apple { store.setSetting("chatModel", AppleModel.name) }
+            await refreshAI(reconcile: false)
+            if now == .ready, writer == .apple { resumeNaming() }
+        }
+    }
+    func openAppleIntelligenceSettings() {
+        if let u = URL(string: "x-apple.systempreferences:com.apple.Siri-Settings.extension") { NSWorkspace.shared.open(u) }
+    }
+
+    /// Offered once to people who set Sheaf up before it could use Apple's model.
+    var offersApple: Bool { aiChecked && appleState == .ready && chatTier != nil && OllamaClient.has(chatModel, in: installedModels) && store.setting("appleOffer") != "no" && !isSample }
+    func answerAppleOffer(_ yes: Bool) {
+        store.setSetting("appleOffer", "no")
+        if yes { writer = .apple; setChatModel(AppleModel.name) }
+        objectWillChange.send()
+    }
+    /// A downloaded writing model that Sheaf fetched and no longer needs.
+    var spareWriter: ModelTier? {
+        chatModel == AppleModel.name && appleState == .ready ? ModelTier.allCases.first { OllamaClient.has($0.model, in: installedModels) } : nil
+    }
+    func removeSpareWriter() {
+        guard let t = spareWriter else { return }
+        Ask.run("Remove Granite from this Mac?", "It frees \(t.size). Apple Intelligence keeps writing the names. You can download Granite again in Settings. Keep it if another app uses it.",
+                confirm: "Remove", art: .sprig) { [weak self] in
+            guard let self else { return }
+            Task { do { try await self.ai.delete(t.model) } catch { self.pullError = "\(error)" }; await self.refreshAI(reconcile: false) }
+        }
+    }
+    /// Gives every collection a new name with the writing model in use. Names typed by hand stay.
+    func nameAgain() {
+        guard !busy else { return }
+        _ = try? ClusterEngine(store: store, ai: ai).dropGivenNames()
+        reload(); resumeNaming()
+    }
 
     /// Downloads models through Ollama, at the same time. The last reasoning model in the
     /// list becomes the one Sheaf uses.
@@ -1293,7 +1379,13 @@ final class AppState: ObservableObject {
 
     /// Apple's model counts as installed when macOS has it ready: nothing has to be downloaded.
     private static func withApple(_ list: [String]) -> [String] { AppleModel.state == .ready ? list + [AppleModel.name] : list }
-    func setChatModel(_ m: String) { store.setSetting("chatModel", m); ai.chatModel = m; chatModel = m }
+    func setChatModel(_ m: String) {
+        // The choice made here is the one setup starts from next time.
+        if m == AppleModel.name { store.setSetting("writer", Writer.apple.rawValue) }
+        else if let w = Writer.allCases.first(where: { $0 != .apple && OllamaClient.has($0.model, in: [m]) }) { store.setSetting("writer", w.rawValue) }
+        else { store.setSetting("writer", "own") }
+        store.setSetting("chatModel", m); ai.chatModel = m; chatModel = m
+    }
 
     /// Which size of writing model the person wants. Remembered so setup and Settings agree, even before it is downloaded.
     var wantedTier: ModelTier {
@@ -1405,12 +1497,11 @@ final class AppState: ObservableObject {
             // With photo search chosen, one model is fetched for text and photos instead of the plain one.
             let plain = embedModel.isEmpty ? OllamaClient.defaultEmbedModel : embedModel
             let embed = wantsPhotoSearch && canSearchPhotos && !OllamaClient.has(plain, in: installedModels) ? OllamaClient.pictureModel : plain
-            // A writing model already on this Mac is kept; otherwise the size chosen in setup is fetched.
-            let chat = (!chatModel.isEmpty && OllamaClient.has(chatModel, in: installedModels)) ? chatModel : wantedTier.model
+            let chat = plannedChat
             let needOllama = !ollamaRunning && findOllamaBinary() == nil
             var plan: [(name: String, mb: Double)] = []
             if needOllama { plan.append(("ollama", 185)) }
-            for m in [embed, chat] where !OllamaClient.has(m, in: installedModels) { plan.append((m, AppState.sizeMB(of: m))) }
+            for m in [embed, chat] where m != AppleModel.name && !OllamaClient.has(m, in: installedModels) { plan.append((m, AppState.sizeMB(of: m))) }
             setupPlan = plan
             ollamaStepDone = !needOllama
             if !ollamaRunning {
@@ -1427,14 +1518,15 @@ final class AppState: ObservableObject {
                 }
                 guard up else { setupError = "Ollama did not start. Try again."; settingUp = false; return }
             }
-            await pullInParallel([embed, chat].filter { !OllamaClient.has($0, in: installedModels) })
+            if chat == AppleModel.name { setChatModel(chat) }
+            await pullInParallel([embed, chat].filter { $0 != AppleModel.name && !OllamaClient.has($0, in: installedModels) })
             if OllamaClient.has(chat, in: installedModels) { setChatModel(chat) }
             await refreshAI()
-            if !modelsReady { setupError = pullError ?? "A model did not finish downloading. Try again." }
+            if !modelsReady && !(searchReady && waitingForApple) { setupError = pullError ?? "A model did not finish downloading. Try again." }
             settingUp = false
             // Setup promised "Sheaf reads your folders": once the models are here, start reading the
             // folders chosen in setup instead of waiting for a click on Read Files.
-            if modelsReady, !isSample, !roots.isEmpty, !busy, files.contains(where: { $0.status == .pending && !$0.missing }) {
+            if searchReady, !isSample, !roots.isEmpty, !busy, files.contains(where: { $0.status == .pending && !$0.missing }) {
                 understand()
             }
         }
@@ -1587,7 +1679,7 @@ final class AppState: ObservableObject {
     /// Collections left without a name (Sheaf quit while naming) are named at launch, and saved names are
     /// cleaned of people's names. Only when the namer model is on this Mac and nothing else is running.
     func resumeNaming() {
-        guard !busy, ollamaRunning, OllamaClient.has(chatModel, in: installedModels) else { checkNames(); return }
+        guard !busy, ollamaRunning || chatModel == AppleModel.name, OllamaClient.has(chatModel, in: installedModels) else { checkNames(); return }
         let store = self.store, ai = self.ai
         let engine = ClusterEngine(store: store, ai: ai)
         let tidied = (try? engine.tidyNames()) ?? 0

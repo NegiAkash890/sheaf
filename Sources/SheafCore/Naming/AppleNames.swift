@@ -55,10 +55,14 @@ enum AppleNames {
         return (s.applyingTransform(.toLatin, reverse: false) ?? s).folding(options: .diacriticInsensitive, locale: Locale(identifier: "en_US_POSIX"))
     }
 
+    static func withoutExtension(_ s: String) -> String {
+        s.replacingOccurrences(of: "\\.(pdf|docx?|xlsx?|pptx?|txt|md|csv|json|html?|jpe?g|png|webp|heic|gif|tiff?|zip)$", with: "", options: [.regularExpression, .caseInsensitive])
+    }
+
     /// One short line, or nothing: an apology or a sentence is not a title.
     static func title(from answer: String) -> String? {
         let line = answer.split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
-        let t = line.trimmingCharacters(in: CharacterSet(charactersIn: " \"“”'.*#"))
+        let t = withoutExtension(line.trimmingCharacters(in: CharacterSet(charactersIn: " \"“”'.*#")))
         let words = t.split(separator: " ")
         guard (1...7).contains(words.count), !t.lowercased().hasPrefix("i "), !t.lowercased().hasPrefix("i'm"), !t.lowercased().hasPrefix("sorry") else { return nil }
         return t
@@ -74,15 +78,19 @@ enum AppleNames {
 
     /// The name with what the file is in it: "Riya Kapoor" and "resume" make "Riya Kapoor Resume". When the name is a detail and it
     /// is known who or what the file is about, that takes the detail's place.
-    static func complete(name: String, what: String, about: String, page: String) -> String? {
+    static func complete(name raw: String, what: String, about: String, page: String) -> String? {
+        let name = withoutExtension(raw)
         let kind = what.split(separator: " ").prefix(3).joined(separator: " ")
         let stems = { (s: String) in Set(s.lowercased().split(whereSeparator: { !$0.isLetter }).filter { $0.count >= 3 }.map { String($0.prefix(5)) }) }
         if name.isEmpty && kind.isEmpty { return nil }
         guard !kind.isEmpty, !empty.contains(kind.lowercased()), kind.contains(where: \.isLetter) else { return name.isEmpty ? nil : name }
         if !stems(name).isDisjoint(with: stems(kind)) { return name }
-        let short = { (s: String) in s.split(separator: " ").prefix(6 - kind.split(separator: " ").count).joined(separator: " ") }
+        // "Lisbon Tram Tickets" and "day tickets" say tickets once.
+        let own = stems(kind)
+        let short = { (s: String) in s.split(separator: " ").filter { stems(String($0)).isDisjoint(with: own) || stems(String($0)).isEmpty }
+            .prefix(6 - kind.split(separator: " ").count).joined(separator: " ") }
         let known = !about.isEmpty && !stems(about).isEmpty && stems(about).isSubset(of: stems(page))
-        if known { return short(about) + " " + kind }
+        if known, !short(about).isEmpty { return short(about) + " " + kind }
         // One word on its own is a detail ("Paneer"); two or more say something worth keeping.
         return name.split(separator: " ").count <= 1 ? kind : short(name) + " " + kind
     }

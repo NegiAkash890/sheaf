@@ -2,10 +2,12 @@
 
 ## 0.1.9 (coming next)
 
-- Apple Intelligence can be the writing model, with nothing to download. Choose it in Settings, on a Mac with macOS 26 or later and Apple Intelligence turned on. Search still uses Sheaf's own model.
-- Collections mix fewer unrelated files: a photo of a car bill no longer lands with the rent papers.
-- Lone tax papers find each other: one Form 16, one tax return and one investment proof make a collection called Tax Papers.
-- Collection names no longer come out in capitals.
+- Your Mac may already have the AI that names things. On macOS 26 with Apple Intelligence on, Sheaf uses it, and the first download is 0.5 GB instead of 2.6 GB. Other Macs download Granite as before, and you can choose in setup or in Settings.
+- Already using Sheaf? Settings offers the switch once. Nothing changes unless you say so.
+- Clear file names are left alone. Sheaf suggests a new name for DSC_0001.jpg, not for a file you named yourself.
+- One Form 16, one tax return and one investment proof now make a collection called Tax Papers.
+- Better collection names: no more words misread from a scan, lists of words, or capitals. A name that says too little is asked for again.
+- Name the collections again whenever you like, in Settings.
 
 ## 0.1.8 (2026-12-29)
 

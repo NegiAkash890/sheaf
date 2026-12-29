@@ -32,6 +32,25 @@ enum Snapshotter {
                 }
                 NSApp.terminate(nil); return
             }
+            if let tag = ProcessInfo.processInfo.environment["SHEAF_SHOT_SETUP"] {
+                // The two setup screens that depend on the Mac, as they are with nothing downloaded (see SHEAF_APPLE_STATE), then Settings.
+                for step in [OnboardingView.Step.found, .gathering] {
+                    state.installedModels = []; state.ollamaRunning = false
+                    let h = QuickPanel.content(OnboardingView(start: step).environmentObject(state).progressViewStyle(.sheafRing))
+                    let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 840, height: 480), styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false)
+                    QuickPanel.dress(w)
+                    w.contentView = h; w.center(); w.orderFront(nil)
+                    try? await Task.sleep(nanoseconds: 2_500_000_000)
+                    capture(window: w, to: dir.appendingPathComponent("setup-\(tag)-\(step.rawValue).png"))
+                    w.orderOut(nil)
+                }
+                state.section = .settings
+                try? await Task.sleep(nanoseconds: 1_500_000_000)
+                state.installedModels = [state.chatModel, state.embedModel]; state.ollamaRunning = true
+                try? await Task.sleep(nanoseconds: 1_500_000_000)
+                capture(to: dir.appendingPathComponent("setup-\(tag)-settings.png"))
+                NSApp.terminate(nil); return
+            }
             if let only = ProcessInfo.processInfo.environment["SHEAF_SHOT_ONLY"], let s = Section(rawValue: only) {
                 // One screen only, then the same screen with its first item picked.
                 state.section = s

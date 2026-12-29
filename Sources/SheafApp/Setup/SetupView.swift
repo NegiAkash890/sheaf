@@ -79,7 +79,7 @@ struct AppleModelRow: View {
     @EnvironmentObject var state: AppState
 
     var body: some View {
-        let now = AppleModel.state, chosen = state.chatModel == AppleModel.name
+        let now = state.appleState, chosen = state.chatModel == AppleModel.name
         if now != .needsNewerMacOS && now != .notOnThisMac {
             Button { state.setChatModel(AppleModel.name) } label: {
                 HStack(spacing: 10) {
@@ -89,7 +89,7 @@ struct AppleModelRow: View {
                             Text(AppleModel.title).fontWeight(.medium)
                             Text("No download").font(.caption).foregroundStyle(.secondary)
                         }
-                        Text(now == .ready ? "The model that comes with macOS. New in Sheaf, so names may be less good." : now.advice)
+                        Text(now == .ready ? "The model that comes with macOS. Quick, and nothing extra in memory from Sheaf." : now.advice)
                             .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer()

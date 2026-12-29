@@ -25,6 +25,17 @@ public enum AppleModel {
     }
 
     public static var state: State {
+        #if DEBUG
+        // To look at setup as it is on another Mac: SHEAF_APPLE_STATE=ready, off, waiting, none or old.
+        switch ProcessInfo.processInfo.environment["SHEAF_APPLE_STATE"] {
+        case "ready": return .ready
+        case "off": return .turnedOff
+        case "waiting": return .gettingReady
+        case "none": return .notOnThisMac
+        case "old": return .needsNewerMacOS
+        default: break
+        }
+        #endif
         #if canImport(FoundationModels)
         guard #available(macOS 26.0, *) else { return .needsNewerMacOS }
         switch SystemLanguageModel.default.availability {
@@ -114,14 +125,25 @@ public enum AppleModel {
         }
     }
 
+    #endif
+    static let declined = "Apple Intelligence declined to read this text"
+    static let otherLanguage = "Apple Intelligence does not know this language yet"
+    static let tooLong = "The text was too long for Apple Intelligence"
+    /// Trouble with this one text. Asking the same again gives the same answer, unlike when the model is busy or not ready.
+    static func isAboutTheText(_ error: Error) -> Bool {
+        guard let e = error as? AIError else { return false }
+        return [declined, otherLanguage, tooLong].contains(e.message)
+    }
+    #if canImport(FoundationModels)
+
     /// Apple's own reasons in words that say what happened to this one request.
     @available(macOS 26.0, *)
     private static func plain(_ error: Error) -> Error {
         guard let e = error as? LanguageModelSession.GenerationError else { return error }
         switch e {
-        case .guardrailViolation: return AIError("Apple Intelligence declined to read this text")
-        case .unsupportedLanguageOrLocale: return AIError("Apple Intelligence does not know this language yet")
-        case .exceededContextWindowSize: return AIError("The text was too long for Apple Intelligence")
+        case .guardrailViolation, .refusal: return AIError(declined)
+        case .unsupportedLanguageOrLocale: return AIError(otherLanguage)
+        case .exceededContextWindowSize: return AIError(tooLong)
         case .rateLimited: return AIError("Apple Intelligence is busy. Try again in a moment")
         case .assetsUnavailable: return AIError("Apple Intelligence is not ready yet")
         default: return AIError("Apple Intelligence could not answer: \(e.localizedDescription)")

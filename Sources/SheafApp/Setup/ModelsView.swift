@@ -58,7 +58,7 @@ struct ModelsView: View {
 
     /// Models, grouping and speed: things most people never need to touch.
     @ViewBuilder var advanced: some View {
-        VStack(alignment: .leading, spacing: Gap.small) { Text("Writing model size"); TierPicker(immediate: true); AppleModelRow() }.padding(.vertical, 10)
+        VStack(alignment: .leading, spacing: Gap.small) { Text("Who writes the names"); AppleModelRow(); TierPicker(immediate: true) }.padding(.vertical, 10)
         Rule()
         SettingRow("Search model") {
             Picker("", selection: Binding(get: { state.embedModel }, set: { state.setEmbedModel($0) })) {
@@ -94,6 +94,13 @@ struct ModelsView: View {
         SettingRow("Sort the collections again") {
             Button("Regroup") { state.regroup() }
                 .disabled(state.busy || !state.files.contains(where: { $0.status == .indexed }))
+        }
+        SettingRow("Name the collections again") {
+            Button("Name Again") { state.nameAgain() }.disabled(state.busy || state.clusters.isEmpty)
+                .help("New names from the AI chosen above. Names you typed stay.")
+        }
+        if let t = state.spareWriter {
+            SettingRow("Granite is not needed now") { Button("Remove It, \(t.size)") { state.removeSpareWriter() } }
         }
         SettingSwitch("Summarise every file (slower)", isOn: Binding(get: { state.summariseEverything }, set: { state.summariseEverything = $0 }))
         SettingSwitch("Look inside software projects", isOn: Binding(get: { state.lookInsideProjects }, set: { state.lookInsideProjects = $0 }))
@@ -149,6 +156,18 @@ struct ModelsView: View {
                             Text("Sheaf’s models are not running").font(.lineStrong)
                             Spacer()
                             Button("Start") { state.startOllama() }.buttonStyle(.sheafPrimary)
+                        }
+                        .foregroundStyle(Theme.markText).padding(Gap.inside).background(Theme.mark)
+                    }
+                    if state.offersApple, let t = state.chatTier {
+                        HStack(spacing: Gap.inside) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Your Mac can name your files by itself").font(.lineStrong)
+                                Text("Apple Intelligence can take over from Granite, which frees \(t.size).").font(.note)
+                            }
+                            Spacer()
+                            Button("Keep Granite") { state.answerAppleOffer(false) }.buttonStyle(.plain).font(.noteStrong).underline()
+                            Button("Use It") { state.answerAppleOffer(true) }.buttonStyle(.sheafPrimary)
                         }
                         .foregroundStyle(Theme.markText).padding(Gap.inside).background(Theme.mark)
                     }

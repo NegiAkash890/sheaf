@@ -47,6 +47,8 @@ public final class Indexer: @unchecked Sendable {
     /// The library owner's names, left out of names built from a recipe (see NameTemplate).
     public var owners: [String] = []
     public var ownerPeople: [String] = []
+    /// Words of people's names: a file called after a person does not say what it is (see ClearNames).
+    private lazy var people = store.personWords()
     /// Issuers the library shows per kind of paper (see ClusterEngine.issuerBook).
     public var issuerBook: [String: [String]] = [:]
 
@@ -179,8 +181,9 @@ public final class Indexer: @unchecked Sendable {
     public func proposeName(_ f: FileRecord) async throws -> (name: String, source: String, values: String?)? {
         let text = try store.excerpt(fileID: f.id, maxChars: 900)
         guard !text.isEmpty else { return nil }
+        let clear = ClearNames.isClear(f.name, people: people)
         switch Indexer.labelOnly(text) {
-        case .name(let n): return (PathSafety.sanitizeComponent(n), "labels", nil)
+        case .name(let n): return clear ? nil : (PathSafety.sanitizeComponent(n), "labels", nil)
         case .nothingSpecific: return nil
         case .notLabels: break
         }
@@ -188,6 +191,8 @@ public final class Indexer: @unchecked Sendable {
         // free-form name below is the fallback when the page does not give them.
         let page = (try? store.excerpt(fileID: f.id, maxChars: 3000)) ?? text
         if let r = await recipeName(fileName: f.name, page: page) { return (r.name, "recipe", r.json) }
+        // A name that already says what the file is stays as it is.
+        if clear { return nil }
         guard let name = try await freeFormName(text: text, fileName: f.name) else { return nil }
         // A name the file does not support is dropped: the file keeps the name it has.
         guard NameGrounding.supported(name: name, page: page, fileName: f.name, alsoKinds: ai.chatModel == AppleModel.name && AppleNames.on ? AppleNames.kindWords : []) else {

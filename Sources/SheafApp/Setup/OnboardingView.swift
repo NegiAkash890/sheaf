@@ -16,7 +16,8 @@ struct OnboardingView: View {
     enum Step: Int, CaseIterable { case folder, found, gathering, books }
 
     var embedReady: Bool { OllamaClient.has(state.embedModel, in: state.installedModels) }
-    var chatReady: Bool { OllamaClient.has(state.chatModel, in: state.installedModels) }
+    /// The writing model setup will use is on this Mac, or macOS is getting it: that is no reason to wait with reading.
+    var chatReady: Bool { OllamaClient.has(state.plannedChat, in: state.installedModels) || state.waitingForApple }
     var modelsReady: Bool { state.ollamaRunning && embedReady && chatReady }
 
     var files: [FileRecord] { state.files.filter { !$0.missing } }
@@ -119,9 +120,9 @@ struct OnboardingView: View {
         let all = files, kinds = Dictionary(grouping: all, by: OverviewView.kind)
         let photos = all.filter { TextExtractor.isImage(path: $0.path, uti: $0.uti) }.count
         let copies = state.quickWins.map { $0.duplicates.reduce(0) { $0 + $1.extras.count } }
-        let bigger = state.wantedTier == .bigger, sees = state.wantsPhotoSearch
+        let sees = state.wantsPhotoSearch
         let offersPhotos = photos > 0 && !embedReady && state.canSearchPhotos
-        let size = offersPhotos && sees ? (bigger ? "2.8" : "1.9") : (bigger ? "2.4" : "1.6")
+        let size = Writer.size(state.toDownload(state.writer, photos: offersPhotos && sees))
         return VStack(alignment: .leading, spacing: 0) {
             if all.isEmpty {
                 header(state.busy ? "Looking in \(state.scopeName)" : "No files found in \(state.scopeName)",
@@ -140,12 +141,13 @@ struct OnboardingView: View {
                 HStack(spacing: Gap.inside) {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(modelsReady ? "Now let Sheaf gather them" : "Now let Sheaf read them").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
-                        Text(modelsReady ? "The AI is on this Mac and works offline." : "The AI is a \(size) GB download, once. Then it works offline.")
+                        Text(aboutAI(size))
                             .font(.line).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 0)
                     Button(modelsReady ? "Gather" : "Get the AI") {
-                        if !modelsReady && !state.settingUp { state.startSetup() }
+                        if !modelsReady { if !state.settingUp { state.startSetup() } }
+                        else if state.chatModel != state.plannedChat { state.setChatModel(state.plannedChat) }
                         go(.gathering)
                     }
                     .buttonStyle(.sheafPrimary).fixedSize().keyboardShortcut(.defaultAction)
@@ -157,10 +159,7 @@ struct OnboardingView: View {
                         .help("“A dog on the beach” finds the photo, whatever its name. You can add this later in Settings.")
                 }
                 HStack(spacing: Gap.panel) {
-                  if !modelsReady && !state.settingUp {
-                    Button(bigger ? "Use a lighter AI, 1.6 GB" : "Use the bigger AI, 2.4 GB") { state.wantedTier = bigger ? .light : .bigger }
-                        .help(bigger ? "Quicker to get, with more general collection names" : "More specific collection names")
-                  }
+                  if !state.settingUp { writerMenu(photos: offersPhotos && sees) }
                   if let q = state.quickWins, !q.isEmpty {
                     Button("Free \(ByteCountFormatter.string(fromByteCount: q.reclaimableBytes, countStyle: .file)) now") { state.trashQuickWins() }
                         .help("Move extra copies and old installers to the Trash. One copy of each stays, and you can put everything back.")
@@ -177,7 +176,46 @@ struct OnboardingView: View {
             }
         }
         .task { if files.isEmpty && !state.busy && !state.roots.isEmpty { state.scan() } }
+        // Turned on in System Settings meanwhile: the smaller download shows by itself.
+        .task { while !Task.isCancelled { state.checkApple(); try? await Task.sleep(for: .seconds(2)) } }
         .task(id: files.count) { if !files.isEmpty { state.findQuickWins() } }
+    }
+
+    /// What is still to come, in one or two short sentences.
+    func aboutAI(_ size: String) -> String {
+        let apple = state.writer == .apple
+        if modelsReady {
+            if state.waitingForApple { return "Search is ready. Names come once macOS has Apple Intelligence ready." }
+            return apple ? "Apple Intelligence writes the names. It all works offline." : "The AI is on this Mac and works offline."
+        }
+        if !apple {
+            return state.appleState == .turnedOff ? "The AI is a \(size) download, once. With Apple Intelligence on, it is \(Writer.size(state.toDownload(.apple, photos: state.wantsPhotoSearch && !embedReady && state.canSearchPhotos)))."
+                : "The AI is a \(size) download, once. Then it works offline."
+        }
+        switch state.appleState {
+        case .gettingReady: return "\(size) to download, once. macOS is still getting Apple Intelligence ready, so names come a little later."
+        default: return "Your Mac already has most of it. \(size) to go, once. Then it works offline."
+        }
+    }
+
+    /// Who writes the names, and the way to choose another.
+    @ViewBuilder func writerMenu(photos: Bool) -> some View {
+        if state.appleState == .turnedOff {
+            Button("Turn on Apple Intelligence") { state.openAppleIntelligenceSettings() }
+                .help("Opens System Settings. Come back here when it is on.")
+        }
+        Menu {
+            ForEach(Writer.allCases) { w in
+                if w != .apple || state.appleCanWrite {
+                    Button { state.writer = w } label: {
+                        let mb = state.toDownload(w, photos: photos), name = w == .apple ? AppleModel.title : (w == .bigger ? "Granite" : "Granite Light")
+                        Text((state.writer == w ? "✓ " : "") + name + (mb > 0 ? ", \(Writer.size(mb)) in all" : ", nothing to download"))
+                    }
+                }
+            }
+        } label: { Text("Use another AI").font(.lineStrong) }
+            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().tint(Theme.accent)
+            .help("The AI that writes the names of your books. You can change it later in Settings.")
     }
 
     // MARK: 3. Watch it gather
@@ -206,6 +244,7 @@ struct OnboardingView: View {
             }
             .animation(Motion.spring, value: shelf.count)
             .padding(.top, Gap.panel)
+            if let w = writtenBy { Text(w).font(.note).foregroundStyle(.secondary).padding(.top, Gap.item) }
             FindNow().padding(.top, Gap.panel)
             Spacer(minLength: Gap.item)
             HStack(spacing: Gap.panel) {
@@ -242,6 +281,8 @@ struct OnboardingView: View {
         default: return "Getting started."
         }
     }
+    /// Shown under the books while names are being written.
+    var writtenBy: String? { modelsReady && state.chatModel == AppleModel.name && ProgressPanel.step(state.status) == 4 ? "Named by Apple Intelligence, on this Mac." : nil }
 
     // MARK: 4. The first book
 

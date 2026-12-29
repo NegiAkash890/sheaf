@@ -623,5 +623,25 @@
   "Negotiation points.docx": "Word file",
   "Zoom-6.2.pkg": "installer: no readable content",
   "Docker.dmg": "disk image: no readable content"
- }
+ },
+ "clear": [
+  "moving checklist.txt",
+  "rent receipts.csv",
+  "itr notes.txt",
+  "80C proofs.csv",
+  "form16 summary.txt",
+  "resume notes.md",
+  "cover letter draft.txt",
+  "interview prep.md",
+  "standup notes.txt",
+  "runs log.csv",
+  "wifi setup.txt",
+  "book notes.txt",
+  "car service.txt",
+  "Negotiation points.docx",
+  "🏖️ beach run!!.txt",
+  "Goa photos.zip",
+  "Kitebase/sync_fix.swift",
+  "Zoom-6.2.pkg"
+ ]
 }

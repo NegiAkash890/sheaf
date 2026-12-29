@@ -79,6 +79,8 @@ for f, ideal in G["file_names"].items():
     stem = os.path.splitext(f)[0]
     changed = bool(s) and words(s) != words(stem)
     good = (not changed) if f in G.get("keep_name", []) else (changed and bool(words(s) & words(ideal)))
+    # A name that already says what the file is, as judged by hand, is right to keep: shown both, its owner mostly keeps it.
+    good = good or (not changed and f in G.get("clear", []))
     fnames.append({"file": f, "golden": ideal, "got": s or "", "verdict": "good" if good else ("changed" if changed else "unchanged")})
 qres = []
 for q, want, kind in G["queries"]:

@@ -1,4 +1,5 @@
 import Foundation
+import NaturalLanguage
 
 /// Finds groups of related files from the relationship graph and asks the local
 /// model to name groups when the catalogue and shared fields cannot name them.
@@ -372,11 +373,10 @@ public final class ClusterEngine: @unchecked Sendable {
         return g.count - odd.count >= 2 ? odd : []
     }
 
-    /// How readily two piles are kept apart while files gather. 1 is the textbook value, and in a library with a few large themes it
-    /// joins piles that only share some everyday words (a photo of a car bill and the rent papers). Measured on three made-up
-    /// folders: anything from 1.5 to 2 does better than 1, also when every link is nudged at random.
+    /// How readily two piles are kept apart while files gather. 1 is the textbook value. 1.6 scored better on one Mac and worse on
+    /// another (it took the flight tickets out of their trip), and on a real library people liked neither more, so it stays 1.
     /// `SHEAF_FINENESS` sets it for a comparison.
-    public static var fineness: Double { ProcessInfo.processInfo.environment["SHEAF_FINENESS"].flatMap(Double.init) ?? 1.6 }
+    public static var fineness: Double { ProcessInfo.processInfo.environment["SHEAF_FINENESS"].flatMap(Double.init) ?? 1 }
 
     public static func communities(nodes: [Int64], edges: [Pair: Double], fineness: Double = 1) -> [[Int64]] {
         var adj: [Int64: [(Int64, Double)]] = [:]
@@ -435,6 +435,8 @@ public final class ClusterEngine: @unchecked Sendable {
         return words.joined(separator: " ")
     }
 
+    static let dictionary = NLEmbedding.wordEmbedding(for: .english)
+
     /// Names a group with no model at all: a name the files share, plus the words that are common
     /// in these files and rare in the rest of the library. Used before (or instead of) a chat model.
     func keywordName(members: [FileRecord], sharedEntities: [String]) throws -> (String, String, String) {
@@ -448,7 +450,10 @@ public final class ClusterEngine: @unchecked Sendable {
             }
         }
         let n = Double(members.count)
+        // Badly scanned pages share words that are not words ("0ffice Paqe"): each has to be in a file's name or in the dictionary.
+        let inNames = Set(members.flatMap { SemanticSearch.words(($0.name as NSString).deletingPathExtension.replacingOccurrences(of: "[_\\-.]+", with: " ", options: .regularExpression)) })
         let candidates = inGroup.filter { Double($0.value) >= max(2, n * 0.3) }.keys
+            .filter { w in w.allSatisfy(\.isLetter) && (inNames.contains(w) || (ClusterEngine.dictionary?.contains(w) ?? true)) }
         let ranked = candidates.map { w -> (String, Double) in
             let df = Double(max(1, store.fileIDs(textContaining: w).count))
             return (w, Double(inGroup[w]!) / n * log(total / df))
@@ -619,7 +624,56 @@ public final class ClusterEngine: @unchecked Sendable {
         return out.isEmpty ? label : out
     }
 
+    /// Names that could stand on any collection.
+    static let vague: Set<String> = ["file", "files", "document", "documents", "pdf", "pdfs", "photo", "image", "images", "picture", "data", "academic", "related", "misc", "miscellaneous",
+                                     "various", "items", "folder", "collection", "text", "html", "excel", "csv", "group", "papers", "other", "general", "labelled", "content", "contents"]
+    /// Says something, and says it plainly: not "Files", not a date, not a list ("Budget, Lists"), not only a place ("Spain Madrid") and
+    /// not a word read wrong off a scan ("0ffice").
+    static func isUseful(_ label: String, places: Set<String>) -> Bool {
+        let words = label.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init)
+        guard !label.contains(","), words.contains(where: { $0.filter(\.isLetter).count >= 2 }) else { return false }
+        if words.contains(where: { $0.count >= 5 && $0.range(of: "^[0-9]\\p{L}{3,}|\\p{L}[0-9]\\p{L}", options: .regularExpression) != nil }) { return false }
+        let own = words.filter { !$0.allSatisfy(\.isNumber) }
+        return !own.allSatisfy(vague.contains) && !own.allSatisfy(places.contains)
+    }
+    private lazy var placeWords: Set<String> = {
+        guard let names = try? store.entityNames(), let types = try? store.entityTypes() else { return [] }
+        return Set(types.filter { $0.value == "place" }.compactMap { names[$0.key] }.flatMap { Store.normalizeEntity($0).split(separator: " ").map(String.init) })
+    }()
+
+    /// A collection's name, asked for again when the first answer is too vague to use. The words the files share, or the kind of paper
+    /// they are, take its place when the writing model has nothing better, or will not read these files.
     func name(members: [FileRecord], sharedEntities: [String]) async throws -> (String, String, String) {
+        var first: (String, String, String)?, refused = ""
+        for _ in 0..<2 {
+            do {
+                let r = try await askName(members: members, sharedEntities: sharedEntities, not: refused)
+                if ClusterEngine.isUseful(r.0, places: placeWords) { return r }
+                first = first ?? r; refused = r.0
+            } catch {
+                guard AppleModel.isAboutTheText(error) else { if first == nil { throw error }; break }
+                if let t = await shortName(members), ClusterEngine.isUseful(t, places: placeWords) { return (t, "", "") }
+                break
+            }
+        }
+        let shared = sharedEntities.filter { s in !ownerNames.contains { $0.caseInsensitiveCompare(s) == .orderedSame } }
+        let kinds = memberKinds(members), ids = members.map(\.id)
+        if let words = try? keywordName(members: members, sharedEntities: shared), ClusterEngine.isUseful(words.0, places: placeWords),
+           ClusterEngine.isTrue(words.0, ids: ids, kinds: kinds) { return (words.0, first?.1 ?? words.1, first?.2 ?? words.2) }
+        return (ClusterEngine.kindLabel(ids, kinds: kinds), first?.1 ?? "", first?.2 ?? "")
+    }
+
+    /// Apple's model turned the files' words down: ask once more with the file names alone.
+    private func shortName(_ members: [FileRecord]) async -> String? {
+        let list = members.prefix(8).map { "- " + AppleNames.romanised(($0.name as NSString).deletingPathExtension) }.joined(separator: "\n")
+        guard let answer = try? await AppleModel.text(system: "Give a folder a title of 1 to 3 English words that says what its files have in common. Answer with the title only.",
+                                                      user: list, maxTokens: 16, relaxed: true), let t = AppleNames.title(from: answer) else { return nil }
+        let label = ClusterEngine.capWords(PathSafety.sanitizeComponent(t))
+        guard ClusterEngine.isTrue(label, ids: members.map(\.id), kinds: memberKinds(members)) else { return nil }
+        return tidy(label).map { ClusterEngine.quiet($0, text: ownWords(members)) }
+    }
+
+    private func askName(members: [FileRecord], sharedEntities: [String], not refused: String) async throws -> (String, String, String) {
         let owners = Set(ownerNames.map { $0.lowercased() })
         let shared = sharedEntities.filter { !owners.contains($0.lowercased()) }
         if ProcessInfo.processInfo.environment["SHEAF_NAMER"] == "keywords" {
@@ -639,7 +693,7 @@ public final class ClusterEngine: @unchecked Sendable {
         - label: 1 to 3 words saying what kind of files these are or what they are about. Never a person's name: names printed on the files (the owner, a parent, a signatory) do not describe the group. A company, product, place or project name is fine. Use words from the lines above, not a generic category. Say only what the lines show: never guess an occasion, trip, event or place that is not written there.
         - description: one sentence describing what the group contains.
         - rationale: one sentence explaining what ties these files together.
-        """
+        """ + (refused.isEmpty ? "" : "\nDo not answer “\(refused)”: it is too vague. Name the subject, the project or the kind of paper, as a title and not a list.")
         // Apple's model names a group after its first file unless it has said what they all have in common first.
         let apple = ai.chatModel == AppleModel.name && AppleNames.on
         var schema = ClusterEngine.schema
@@ -850,6 +904,7 @@ public final class ClusterEngine: @unchecked Sendable {
             label = tidy(label).map { ClusterEngine.quiet($0, text: ownWords(groups[n - 1].members)) } ?? ClusterEngine.kindLabel(groups[n - 1].members.map(\.id), kinds: memberKinds(groups[n - 1].members))
             if ClusterEngine.looksLikeFileName(label) { continue }
             if !ClusterEngine.isTrue(label, ids: groups[n - 1].members.map(\.id), kinds: memberKinds(groups[n - 1].members)) { continue }
+            if !ClusterEngine.isUseful(label, places: placeWords) { continue }
             guard !label.isEmpty else { continue }
             var d = ((item["description"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             if let last = d.last, !".!?".contains(last) { d += "." }
@@ -1035,6 +1090,16 @@ public final class ClusterEngine: @unchecked Sendable {
         store.setSetting("namingVersion", namingVersion)
 
         return try await nameUnnamed(progress: progress, isCancelled: isCancelled)
+    }
+
+    /// Takes the names Sheaf gave its collections off, so that `nameUnnamed` gives new ones. Names the person typed stay, and so do
+    /// photo collections, which are named after what the photos show. Returns how many need a name.
+    @discardableResult
+    public func dropGivenNames() throws -> Int {
+        let typed = Set((store.setting("userLabels") ?? "").split(separator: "\n").map(String.init))
+        let given = try store.clusters().filter { !$0.label.isEmpty && !typed.contains($0.label.lowercased()) && !PhotoThemes.isTheme($0.label) }
+        try store.db.transaction { for c in given { try store.db.run("UPDATE clusters SET label='', description='' WHERE id=?", [.int(c.id)]) } }
+        return given.count
     }
 
     /// For when files have only left the library: every collection stays as it is without them, and one that lost most of its

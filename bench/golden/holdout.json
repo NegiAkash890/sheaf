@@ -156,5 +156,17 @@
   "chess.txt": "Chess Opening Notes",
   "plants.txt": "Plant Care Notes"
  },
- "queries": []
+ "queries": [],
+ "clear": [
+  "menu ideas.txt",
+  "ppt outline.txt",
+  "survey responses.csv",
+  "guide comments.txt",
+  "feedback call.md",
+  "copy deck.txt",
+  "elss_proof.txt",
+  "physio plan.txt",
+  "scooter ad.txt",
+  "ca note.txt"
+ ]
 }

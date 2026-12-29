@@ -95,6 +95,8 @@ public final class Organizer: @unchecked Sendable {
         // One spelling per word across all the new names ("Orbit Learning", not "Orbit Learning" in one and "Orbit Learning" in the next).
         let named = try store.files(rootID: onlyGroup == nil ? rootID : nil).compactMap { f in f.suggestedName.map { (f.id, $0) } }
         let spelled = Dictionary(uniqueKeysWithValues: zip(named.map(\.0), NameTemplate.sameSpelling(named.map(\.1))))
+        // Names the model suggested in an earlier version, for files whose own name was already clear, are not used.
+        let byModel = store.namedByModel(), people = store.personWords()
         for c in try store.clusters() where onlyGroup == nil || c.id == onlyGroup {
             let everyone = try c.memberIDs.compactMap { try store.file($0) }.filter { !$0.missing }
             let members = onlyGroup == nil ? everyone.filter { $0.rootID == rootID } : everyone
@@ -106,6 +108,7 @@ public final class Organizer: @unchecked Sendable {
                 var base = (f.name as NSString).deletingPathExtension
                 var renamed = false
                 if rename, let s = spelled[f.id] ?? f.suggestedName, !s.isEmpty, s.caseInsensitiveCompare(base) != .orderedSame,
+                   !(byModel.contains(f.id) && ClearNames.isClear(f.name, people: people)),
                    case let clean = PathSafety.sanitizeComponent(s), !clean.isEmpty {
                     base = clean; renamed = true
                 }
