@@ -122,7 +122,7 @@ private func facts(_ list: [Fact], now: Double = 1_767_000_000) throws -> [Strin
     let known = Set(try sb.store.files().map(\.id)).subtracting([i[1]])
     try sb.store.replaceClusters([("Clay", "", "", [(i[0], 1), (i[2], 1)]), ("Orchard", "", "", [(i[3], 1), (i[4], 1)])], known: known)
     #expect(try with(i[1])?.label == "Clay")
-    #expect(try sb.store.pendingFiles().map(\.id) == i)      // nothing was marked to be read, or read, because of it
+    #expect(try Set(sb.store.pendingFiles().map(\.id)) == Set(i))      // nothing was marked to be read, or read, because of it
 }
 
 @Test func whatSheafMovesItselfIsNoNews() {

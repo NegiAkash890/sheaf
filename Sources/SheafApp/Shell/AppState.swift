@@ -303,7 +303,7 @@ final class AppState: ObservableObject {
     var setupPlan: [(name: String, mb: Double)] = []
     var ollamaStepDone = false
 
-    @Published var clusters: [Cluster] = [] { didSet { clustersRevision &+= 1; followBooks(from: oldValue) } }
+    @Published var clusters: [Cluster] = [] { didSet { clustersRevision &+= 1; followBooks(from: oldValue); lookForDoubts() } }
     private(set) var allClusters: [Cluster] = []
     /// The group picked out in the graph, if any.
     @Published var highlightedGroup: Int64?
@@ -612,6 +612,51 @@ final class AppState: ObservableObject {
     func newGroup(named name: String, with ids: [Int64]) {
         guard !ids.isEmpty else { return }
         groupChange("Made the collection “\(name)”") { try store.createGroup(label: name, fileIDs: ids) }
+    }
+
+    /// What Sheaf is not sure about, by collection. Worked out as each gets its name, so the question is there right away.
+    @Published private(set) var doubts: [Int64: CollectionDoubt] = [:]
+    private var doubtsSeen: [String: CollectionDoubt?] = [:]
+    private var doubtsTask: Task<Void, Never>?
+
+    private func doubtKey(_ c: Cluster) -> String { "\(c.label)|\(c.memberIDs.sorted().map(String.init).joined(separator: ","))" }
+
+    private func lookForDoubts() {
+        guard doubtsTask == nil else { return }         // looks again by itself when it is done
+        let list = clusters.filter { !$0.label.isEmpty }
+        let open = list.filter { doubtsSeen[doubtKey($0)] == nil }
+        guard !open.isEmpty else { showDoubts(); return }
+        let store = self.store, ai = self.ai
+        doubtsTask = Task { @MainActor in
+            let found = await Task.detached(priority: .utility) { () -> [CollectionDoubt?] in
+                let engine = ClusterEngine(store: store, ai: ai)
+                return open.map { engine.doubt(about: $0) }
+            }.value
+            for (c, d) in zip(open, found) { doubtsSeen[doubtKey(c)] = .some(d) }
+            doubtsTask = nil
+            lookForDoubts()
+        }
+    }
+    private func showDoubts() {
+        var now: [Int64: CollectionDoubt] = [:]
+        for c in clusters where !c.label.isEmpty { if let d = doubtsSeen[doubtKey(c)] ?? nil { now[c.id] = d } }
+        if now != doubts { withAnimation(Motion.standard) { doubts = now } }
+        if doubtsSeen.count > clusters.count * 4 + 200 {
+            let keys = Set(clusters.map(doubtKey)); doubtsSeen = doubtsSeen.filter { keys.contains($0.key) }
+        }
+    }
+    /// The collections with a question, the ones that may not belong together first, then by size.
+    var doubtful: [Cluster] {
+        clusters.filter { doubts[$0.id] != nil }.sorted {
+            let x = doubts[$0.id] == .together, y = doubts[$1.id] == .together
+            return x != y ? x : ($0.memberIDs.count, $1.id) > ($1.memberIDs.count, $0.id)
+        }
+    }
+    /// The person answered: the name is right, or the files do belong together.
+    func settleDoubt(_ c: Cluster) {
+        if doubts[c.id] == .together { store.keepTogether(c.label) } else { store.keepName(c.label) }
+        doubtsSeen[doubtKey(c)] = nil
+        lookForDoubts()
     }
 
     /// What the card of a collection offers, leaving out the screen it is on.

@@ -69,7 +69,7 @@ struct OverviewView: View {
 
     // MARK: Headline numbers
 
-    var attentionCount: Int { pending + failed + (insights?.misplaced.count ?? 0) + (insights?.unconnected.count ?? 0) + (proposed > 0 ? 1 : 0) + (state.offersBetterNames ? 1 : 0) }
+    var attentionCount: Int { pending + failed + (insights?.misplaced.count ?? 0) + (insights?.unconnected.count ?? 0) + (proposed > 0 ? 1 : 0) + (state.offersBetterNames ? 1 : 0) + state.doubts.count }
 
     // MARK: Needs attention
 
@@ -85,6 +85,15 @@ struct OverviewView: View {
             }
             if state.offersBetterNames {
                 ActionRow(icon: "wand.and.stars", text: "An AI can give your books better names", action: "Choose") { state.choosingNames = true }
+            }
+            // Whether a collection is one comes before what it is called.
+            let doubtful = state.doubtful, piles = doubtful.filter { state.doubts[$0.id] == .together }
+            if let first = piles.first {
+                ActionRow(icon: "square.stack.3d.up", text: piles.count == 1 ? "1 collection may not belong together" : "\(piles.count) collections may not belong together", action: "Look") { state.showGroup(first.id) }
+            }
+            if let first = doubtful.dropFirst(piles.count).first {
+                let n = doubtful.count - piles.count
+                ActionRow(icon: "tag", text: n == 1 ? "1 collection needs a name from you" : "\(n) collections need a name from you", action: "Name") { state.showGroup(first.id) }
             }
             if failed > 0 {
                 ActionRow(icon: "xmark.octagon", text: failed == 1 ? "1 file could not be read" : "\(failed) files could not be read", action: "Show") { state.section = .library }

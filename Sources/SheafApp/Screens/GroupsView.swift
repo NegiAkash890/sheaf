@@ -205,6 +205,7 @@ struct GroupsView: View {
         let on = opened == c.id
         // A tappable shape rather than a button: a button would keep the mouse, and the book could not be dragged.
         return LiftingBook(label: c.label, count: c.memberIDs.count, cloth: state.cloth(c.id), logo: width >= 100 ? state.coverStamp(c.label) : nil, width: width, on: on)
+        .overlay(alignment: .topTrailing) { if let d = state.doubts[c.id] { DoubtTag(doubt: d).offset(x: width * 0.03, y: width * 0.04).transition(.opacity) } }
         .onTapGesture { opened = c.id }
         .accessibilityAction { opened = c.id }
         .opacity(lit ? 1 : 0.3)
@@ -390,6 +391,9 @@ struct GroupsView: View {
                     clothLine(c)
                     tools(id, c, ids: ids, allPicked: allPicked).padding(.top, Gap.item)
                 }
+            }
+            if let c, let d = state.doubts[c.id] {
+                DoubtSlip(collection: c, doubt: d, next: state.doubtful.first { $0.id != c.id }) { renaming = c } go: { opened = $0 }
             }
             if !line.isEmpty { Text(line).font(.line).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).help(c?.rationale ?? "") }
         }
@@ -869,6 +873,55 @@ private struct LiftingBook: View {
     var body: some View {
         Book(label: label, count: count, cloth: cloth, logo: logo, width: width, lifted: hover || on)
             .contentShape(Rectangle()).onHover { hover = $0 }
+    }
+}
+
+/// A yellow slip that sticks out of a book Sheaf has a question about. Yellow is always a question for you.
+private struct DoubtTag: View {
+    let doubt: CollectionDoubt
+    var body: some View {
+        let ask = doubt == .together ? "Together?" : "Name?"
+        Text(ask).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.markText)
+            .padding(.horizontal, 9).padding(.vertical, 5)
+            .background(Theme.mark).clipShape(RoundedRectangle(cornerRadius: 2))
+            .help(doubt == .together ? "These files may not belong together" : "Sheaf is not sure about this name")
+            .allowsHitTesting(false)
+    }
+}
+
+/// The question itself, under the name of the open book, with the answers beside it.
+private struct DoubtSlip: View {
+    @EnvironmentObject var state: AppState
+    let collection: Cluster
+    let doubt: CollectionDoubt
+    let next: Cluster?
+    let write: () -> Void
+    let go: (Int64) -> Void
+    var body: some View {
+        VStack(alignment: .leading, spacing: Gap.item) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(doubt == .together ? "Do these files belong together?" : "What would you call this?").font(.lineStrong)
+                Spacer(minLength: Gap.item)
+                if let next { Button("Next question") { go(next.id) }.buttonStyle(.plain).font(.lineStrong).underline() }
+            }
+            HStack(spacing: Gap.small) {
+                switch doubt {
+                case .together:
+                    Button("They do") { state.settleDoubt(collection) }.buttonStyle(.sheafSecondary)
+                    Button("Take them apart") { state.move(collection.memberIDs, toGroup: nil) }.buttonStyle(.sheafSecondary)
+                        .help("The files stay where they are. You can undo it.")
+                case .name(let ideas):
+                    ForEach(ideas, id: \.self) { idea in Button(idea) { state.renameGroup(collection.id, to: idea) }.buttonStyle(.sheafSecondary) }
+                    Button("Write a name") { write() }.buttonStyle(.sheafSecondary)
+                    Button("Keep this one") { state.settleDoubt(collection) }.buttonStyle(.sheafSecondary)
+                }
+            }
+            .lineLimit(1)
+        }
+        .foregroundStyle(Theme.markText)
+        .padding(Gap.inside).frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.mark).environment(\.colorScheme, .light)
+        .transition(.opacity)
     }
 }
 
