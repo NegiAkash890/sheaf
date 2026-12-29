@@ -35,7 +35,7 @@ struct ModelsView: View {
                     Text(customModel).fontWeight(.medium)
                     Text(customInstalled ? (customModel.contains("embed") ? "Installed. Choose it as the search model above." : "Installed and used for writing.")
                          : (state.pulls[customModel] != nil ? "Downloading" : "Not downloaded yet."))
-                        .font(.callout).foregroundStyle(.secondary)
+                        .font(.callout).foregroundStyle(Theme.soft)
                 }
                 Spacer()
                 if let entry = state.pulls[customModel] {
@@ -107,7 +107,7 @@ struct ModelsView: View {
         }
         SettingSwitch("Summarise every file (slower)", isOn: Binding(get: { state.summariseEverything }, set: { state.summariseEverything = $0 }))
         SettingSwitch("Look inside software projects", isOn: Binding(get: { state.lookInsideProjects }, set: { state.lookInsideProjects = $0 }))
-        SettingRow("Database") { Text(ProcessInfo.processInfo.environment["SHEAF_DB"] ?? Store.defaultPath()).font(.note).foregroundStyle(.secondary).textSelection(.enabled).lineLimit(1).truncationMode(.middle) }
+        SettingRow("Database") { Text(ProcessInfo.processInfo.environment["SHEAF_DB"] ?? Store.defaultPath()).font(.note).foregroundStyle(Theme.soft).textSelection(.enabled).lineLimit(1).truncationMode(.middle) }
     }
 
     /// Finding photos by what they show: an optional download first, then a switch.
@@ -127,7 +127,7 @@ struct ModelsView: View {
             }
         }
         if let p = state.photoProgress, p.total > 0 {
-            SettingRow("Looking at your photos") { Text("\(p.done) of \(p.total)").font(.note).monospacedDigit().foregroundStyle(.secondary) }
+            SettingRow("Looking at your photos") { Text("\(p.done) of \(p.total)").font(.note).monospacedDigit().foregroundStyle(Theme.soft) }
         } else if state.photosWaiting > 0 {
             SettingRow("\(state.photosWaiting) \(state.photosWaiting == 1 ? "photo" : "photos") not looked at yet") { Button("Look Now") { state.readPhotos() }.disabled(state.busy) }
         } else if state.oldSearchModelIsSpare {
@@ -151,7 +151,7 @@ struct ModelsView: View {
                 VStack(alignment: .leading, spacing: Gap.page) {
                     VStack(alignment: .leading, spacing: Gap.hair) {
                         Text("Settings").font(.pageTitle).tracking(-0.8).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
-                        Text("Your files never leave this Mac.").font(.line).foregroundStyle(.secondary)
+                        Text("Your files never leave this Mac.").font(.line).foregroundStyle(Theme.soft)
                     }
                     // Only shown when something needs attention.
                     if !state.ollamaRunning {
@@ -178,7 +178,7 @@ struct ModelsView: View {
                         SettingSwitch("Read new files automatically", isOn: Binding(get: { state.watchFolders }, set: { state.watchFolders = $0 }))
                         SettingSwitch("Leave code, databases and logs alone", isOn: Binding(get: { state.skipCodeFiles }, set: { state.skipCodeFiles = $0; state.recheckFolders() }))
                         SettingRow("Leave out folders and file types") {
-                            Text(state.leftOutSummary).font(.note).foregroundStyle(.secondary).lineLimit(1)
+                            Text(state.leftOutSummary).font(.note).foregroundStyle(Theme.soft).lineLimit(1)
                             Button(state.leftOutSummary.isEmpty ? "Choose…" : "Edit…") { editingLeftOut = true }
                         }
                         photoSearch
@@ -206,7 +206,7 @@ struct ModelsView: View {
                     SettingBlock("Advanced") {
                         Button { withAnimation(Motion.quick) { advancedOpen.toggle() } } label: {
                             HStack {
-                                Text("Models, collection size and database").foregroundStyle(.secondary)
+                                Text("Models, collection size and database").foregroundStyle(Theme.soft)
                                 Spacer()
                                 SheafIcons.sized("chevron.down", 16).rotationEffect(.degrees(advancedOpen ? 180 : 0))
                             }
@@ -241,7 +241,7 @@ struct LearnedSettings: View {
         SettingBlock("Learned") {
             if lessons.isEmpty {
                 Text("Nothing yet. Move a file, rename one or open a search result a couple of times, and Sheaf remembers. It stays on this Mac.")
-                    .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).padding(.vertical, 11)
+                    .foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true).padding(.vertical, 11)
                 Rule()
             }
             ForEach(all ? lessons : Array(lessons.prefix(6))) { l in
@@ -252,7 +252,7 @@ struct LearnedSettings: View {
             }
             if count.recent + count.before > 0 {
                 SettingRow("Files you moved by hand") {
-                    Text("\(count.recent) in the last 30 days, \(count.before) in the 30 before").font(.note).foregroundStyle(.secondary).monospacedDigit()
+                    Text("\(count.recent) in the last 30 days, \(count.before) in the 30 before").font(.note).foregroundStyle(Theme.soft).monospacedDigit()
                 }
             }
             if !lessons.isEmpty {

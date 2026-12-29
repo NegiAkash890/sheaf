@@ -22,7 +22,7 @@ struct AskView: View {
                         VStack(alignment: .leading, spacing: 10) {
                             Text("Ask your files").font(.title2.weight(.semibold))
                             Text("Answers come from your own documents, written by the model on this Mac. Nothing is sent anywhere.")
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Theme.soft)
                             ForEach(Self.examples, id: \.self) { ex in
                                 Button { question = ex; submit() } label: {
                                     Label(ex, systemImage: "text.bubble").frame(maxWidth: .infinity, alignment: .leading)
@@ -32,7 +32,7 @@ struct AskView: View {
                         }.padding(.top, 30)
                     }
                     ForEach(turns) { t in turn(t) }
-                    if asking { HStack { ProgressView().controlSize(.small); Text("Reading your files").foregroundStyle(.secondary) } }
+                    if asking { HStack { ProgressView().controlSize(.small); Text("Reading your files").foregroundStyle(Theme.soft) } }
                 }
                 .padding(20).frame(maxWidth: 720, alignment: .leading).frame(maxWidth: .infinity)
             }
@@ -54,7 +54,7 @@ struct AskView: View {
             Text(t.question).font(.headline)
             Text(t.answer).textSelection(.enabled).foregroundStyle(t.failed ? Color.red : Color.primary)
             if !t.sources.isEmpty {
-                Text("From").font(.caption).foregroundStyle(.secondary)
+                Text("From").font(.caption).foregroundStyle(Theme.soft)
                 ForEach(t.sources) { h in
                     Button { state.selectedFileID = h.file.id } label: {
                         HStack(alignment: .top, spacing: 8) {
@@ -62,7 +62,7 @@ struct AskView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(h.file.name).lineLimit(1).truncationMode(.middle)
                                 Text(String(h.passage.replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression).prefix(140)))
-                                    .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                                    .font(.caption).foregroundStyle(Theme.soft).lineLimit(2)
                             }
                             Spacer(minLength: 0)
                         }

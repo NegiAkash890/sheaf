@@ -659,6 +659,83 @@ final class AppState: ObservableObject {
         lookForDoubts()
     }
 
+    // MARK: Chapters
+
+    /// The contents page of the open collection, by collection. Nil until it is worked out.
+    @Published private(set) var contents: [Int64: [ChapterLine]] = [:]
+    @Published private(set) var chaptersRevision = 0
+
+    /// Works out what each file says about itself, and from that the chapters. Off the main thread: it reads first pages.
+    func loadContents(_ id: Int64) async {
+        guard let c = clusters.first(where: { $0.id == id }), !c.label.isEmpty else { return }
+        let files = c.memberIDs.compactMap { allFiles[$0] }.filter { !$0.missing }, store = self.store
+        let lines = await Task.detached(priority: .userInitiated) {
+            Chapters.contents(files.map(\.id), facts: store.facts(of: files), book: store.chapterBook(c.label))
+        }.value
+        guard !Task.isCancelled, contents[id] != lines else { return }
+        withAnimation(Motion.standard) { contents = contents.filter { k, _ in clusters.contains { $0.id == k } }; contents[id] = lines }
+    }
+
+    /// Every change to the inside of a collection goes through here, so each can be undone.
+    private func changeChapters(_ c: Cluster, _ text: String, _ edit: (inout ChapterBook) -> Void) {
+        let before = store.chapterBook(c.label)
+        var book = before
+        edit(&book)
+        guard book != before else { return }
+        store.saveChapterBook(book, for: c.label)
+        // Someone who arranges a book means it to stay: its files and its name are theirs from now on.
+        if before.isEmpty, !book.isEmpty { try? store.move(fileIDs: c.memberIDs, toCluster: c.id); store.keepName(c.label); reload() }
+        chaptersRevision += 1
+        discardStalePlan()
+        offerUndo(text) { [weak self] in
+            guard let self else { return }
+            store.saveChapterBook(before, for: c.label); chaptersRevision += 1; discardStalePlan()
+        }
+    }
+    func divide(_ c: Cluster, _ path: [String], by facet: Facet?) {
+        changeChapters(c, facet == nil ? "Put \(path.last ?? c.label) back together" : "Divided \(path.last ?? c.label)") {
+            $0.plan.change(path) { $0.by = facet; $0.inside = [:]; $0.settled = facet == nil }
+        }
+    }
+    /// The answer "leave it": it is not asked again.
+    func leaveWhole(_ c: Cluster, _ path: [String]) {
+        var book = store.chapterBook(c.label)
+        book.plan.change(path) { $0.settled = true }
+        store.saveChapterBook(book, for: c.label)
+        chaptersRevision += 1
+    }
+    /// Files dropped on a chapter. One from another collection joins this one first.
+    func put(_ ids: [Int64], in path: [String], of c: Cluster) {
+        let mine = Set(c.memberIDs), strangers = ids.filter { !mine.contains($0) }
+        if !strangers.isEmpty { move(strangers, toGroup: c.id) }
+        changeChapters(c, ids.count == 1 ? "Moved 1 file to \(path.last ?? c.label)" : "Moved \(ids.count) files to \(path.last ?? c.label)") { b in
+            for id in ids { b.placed[id] = path }
+        }
+    }
+    func addChapter(_ name: String, in path: [String], of c: Cluster, with ids: [Int64] = []) {
+        let name = PathSafety.sanitizeComponent(name)
+        guard !name.isEmpty else { return }
+        changeChapters(c, "Made the chapter \(name)") { b in
+            let new = path + [name]
+            if !b.own.contains(new) { b.own.append(new) }
+            for id in ids { b.placed[id] = new }
+        }
+    }
+    func renameChapter(_ path: [String], to name: String, of c: Cluster) {
+        let name = PathSafety.sanitizeComponent(name)
+        guard !name.isEmpty, !path.isEmpty else { return }
+        changeChapters(c, "Renamed a chapter to \(name)") { $0.titles[ChapterBook.key(path)] = name == path.last ? nil : name }
+    }
+    func isOwnChapter(_ path: [String], of c: Cluster) -> Bool { !path.isEmpty && store.chapterBook(c.label).own.contains(path) }
+    func chapterTitle(_ path: [String], of c: Cluster) -> String { store.chapterBook(c.label).title(path) }
+    /// Only one the person made: its files go back to where they would be without it.
+    func removeChapter(_ path: [String], of c: Cluster) {
+        changeChapters(c, "Removed the chapter \(path.last ?? "")") { b in
+            b.own.removeAll { $0.starts(with: path) }
+            b.placed = b.placed.filter { !$0.value.starts(with: path) }
+        }
+    }
+
     /// What the card of a collection offers, leaving out the screen it is on.
     func bookActions(_ c: Cluster, here: Section) -> [StampAction] {
         var out: [StampAction] = []

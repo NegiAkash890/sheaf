@@ -15,6 +15,9 @@
 - Put files back, one or a whole collection, and each goes to the collection it was in. Nothing else is read or moved. Before, deleting or putting back could start a run over the whole folder.
 - Delete a file while Sheaf is reading or naming, and it goes to the Trash right away. Before, nothing happened. A deleted file also leaves the search results and the space you can free.
 - Screens that are still empty tell you something about your folder while Sheaf works: the oldest file, the busiest day, how many are called "final".
+- Chapters: divide a collection by level, course, term, year, kind and more, and each part again, as deep as you like. Sheaf asks one question at a time and shows what each answer gives. Drag files between chapters, make your own, rename them. New files find their chapter, and Make a Folder makes the folders inside too.
+- File details say the essentials: what it is, a short summary, its collection, who is in it and what goes with it. The rest is under More.
+- Easier to read: green words, grey words and the bar for selected files stand out from their background, in light and in dark.
 - Sheaf asks when it is not sure. A yellow slip on a book says Name? as soon as the book is made, with names from its own files to pick from. If the files may not belong together, that is asked first.
 - Rename a collection where its name stands: double-click it in Collections, in Library or in the Graph.
 - Right-click a file or a collection for a card of pictures instead of a list. A collection's card has the colour of its book, and its name can be changed right on it.

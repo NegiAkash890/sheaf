@@ -151,6 +151,7 @@ struct MenuBarPanel: View {
         }
         .padding(.horizontal, Gap.panel - 4).padding(.vertical, 10)
         .background(Theme.mark)
+        .environment(\.colorScheme, .light)
     }
 
     func coming(_ item: RadarItem) -> some View {
@@ -159,7 +160,7 @@ struct MenuBarPanel: View {
                 CalendarLeaf(date: item.date, width: 38)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(item.title).font(.lineStrong).foregroundStyle(Theme.ink).lineLimit(1)
-                    Text(item.when).font(.note).foregroundStyle(.secondary)
+                    Text(item.when).font(.note).foregroundStyle(Theme.soft)
                 }
                 Spacer(minLength: 0)
             }
@@ -188,7 +189,7 @@ struct MenuBarPanel: View {
             }
             if let p = state.progress { ProgressView(value: p).progressViewStyle(.sheafBar) } else { ProgressView().progressViewStyle(.sheafBar) }
             HStack {
-                Text(state.status).font(.note).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                Text(state.status).font(.note).foregroundStyle(Theme.soft).lineLimit(1).truncationMode(.middle)
                 Spacer(minLength: Gap.small)
                 Button("Stop") { state.cancel() }.buttonStyle(.sheafSecondary)
             }
@@ -227,7 +228,7 @@ struct MenuBarPanel: View {
             if !largest.isEmpty { Rectangle().fill(Theme.twine).frame(height: 4) }
             HStack(alignment: .top, spacing: 0) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("Recent").font(.noteStrong).foregroundStyle(.secondary).padding(.horizontal, Gap.small + 2).padding(.bottom, Gap.hair)
+                    Text("Recent").font(.noteStrong).foregroundStyle(Theme.soft).padding(.horizontal, Gap.small + 2).padding(.bottom, Gap.hair)
                     ForEach(Array(rows.enumerated()), id: \.element.id) { i, r in row(i, r) }
                     Spacer(minLength: 0)
                 }
@@ -270,7 +271,7 @@ struct MenuBarPanel: View {
                     Book(label: c.label, count: c.memberIDs.count, cloth: state.cloth(c.id), logo: state.coverStamp(c.label), width: 168)
                     Text(state.query.hasPrefix(">") ? "Press ↵ to go there" : CollectionMention.typed(state.query)?.alone == true ? "Press ↵ to open it, ⇥ to search inside it" : "Press ↵ to search inside it").font(.note).foregroundStyle(Theme.ink)
                 } else {
-                    if let p = o.path { FileIcon(path: p, size: 120) } else { SheafIcons.sized(o.icon, 56).foregroundStyle(Theme.accent) }
+                    if let p = o.path { FileIcon(path: p, size: 120) } else { SheafIcons.sized(o.icon, 56).foregroundStyle(Theme.link) }
                     Text(o.title).font(.blockTitle).foregroundStyle(Theme.ink).multilineTextAlignment(.center).lineLimit(3)
                     if let more = o.more, state.query.hasPrefix(">") { Text("Press ⇥ to add a name: \(more)").font(.note).foregroundStyle(Theme.ink) }
                 }
@@ -328,11 +329,11 @@ struct MenuBarPanel: View {
         if !typed.isEmpty && !state.searchReady {
             Text(state.settingUp ? "Matching exact words for now. Search by meaning starts when the AI finishes downloading (\(Int(((state.setupFraction ?? 0) * 100).rounded()))%)."
                  : "Matching exact words only. Open Sheaf and choose Set Up to search by meaning.")
-                .font(.note).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.note).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, Gap.inside).padding(.top, Gap.item)
         }
         if rows.isEmpty, !typed.isEmpty, state.searched, !state.searching, state.hitsQuery == typed {
-            Text("Nothing close enough.").font(.line).foregroundStyle(.secondary).padding(Gap.inside)
+            Text("Nothing close enough.").font(.line).foregroundStyle(Theme.soft).padding(Gap.inside)
         }
     }
 
@@ -350,10 +351,10 @@ struct MenuBarPanel: View {
                 FileIcon(path: r.file.path, size: 32)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(r.file.name).font(.system(size: 13.5, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(1).truncationMode(.middle)
-                    Text(r.detail).font(.note).foregroundStyle(.secondary).lineLimit(1)
+                    Text(r.detail).font(.note).foregroundStyle(Theme.soft).lineLimit(1)
                 }
                 Spacer(minLength: 0)
-                if wide || !typed.isEmpty { Text("⌘\(i + 1)").font(.system(size: 11)).foregroundStyle(.secondary) }
+                if wide || !typed.isEmpty { Text("⌘\(i + 1)").font(.system(size: 11)).foregroundStyle(Theme.soft) }
             }
             .padding(.vertical, 7).padding(.horizontal, Gap.small + 2)
             .background(on ? Theme.sage : .clear)

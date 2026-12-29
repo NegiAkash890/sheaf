@@ -30,7 +30,7 @@ struct LeftOutView: View {
         VStack(alignment: .leading, spacing: Gap.inside) {
             VStack(alignment: .leading, spacing: Gap.hair) {
                 Text("Left out of Sheaf").font(.system(size: 22, weight: .semibold)).tracking(-0.3).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
-                Text("Not read, grouped or moved. The files stay where they are on your Mac.").font(.line).foregroundStyle(.secondary)
+                Text("Not read, grouped or moved. The files stay where they are on your Mac.").font(.line).foregroundStyle(Theme.soft)
             }
             SheafTabs(options: [(Page.folders, count("Folders", folders.count)), (Page.types, count("File types", types.count))], selection: $page)
             Group { if page == .folders { folderList } else { typeList } }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -53,7 +53,7 @@ struct LeftOutView: View {
         VStack(alignment: .leading, spacing: Gap.item) {
             Button("Add Folder…") { chooseFolders() }.buttonStyle(.sheafSecondary)
             if folders.isEmpty {
-                Text("No folders yet. Add one to leave out everything in it.").font(.line).foregroundStyle(.secondary)
+                Text("No folders yet. Add one to leave out everything in it.").font(.line).foregroundStyle(Theme.soft)
             } else {
                 ScrollView {
                     LazyVStack(spacing: 0) {
@@ -62,7 +62,7 @@ struct LeftOutView: View {
                                 FolderIcon(path: path, size: 24).accessibilityHidden(true)
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text((path as NSString).lastPathComponent).font(.line).lineLimit(1).truncationMode(.middle)
-                                    Text(((path as NSString).deletingLastPathComponent as NSString).abbreviatingWithTildeInPath).font(.note).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                                    Text(((path as NSString).deletingLastPathComponent as NSString).abbreviatingWithTildeInPath).font(.note).foregroundStyle(Theme.soft).lineLimit(1).truncationMode(.middle)
                                 }
                                 Spacer(minLength: Gap.small)
                                 remove("Read \((path as NSString).lastPathComponent) again") { folders.removeAll { $0 == path } }
@@ -98,11 +98,11 @@ struct LeftOutView: View {
                     }
                     if !offered.isEmpty {
                         VStack(alignment: .leading, spacing: Gap.small) {
-                            Text("In your library now. Click to leave out").font(.note).foregroundStyle(.secondary)
+                            Text("In your library now. Click to leave out").font(.note).foregroundStyle(Theme.soft)
                             FlowLayout(spacing: Gap.small) {
                                 ForEach(offered, id: \.type) { o in
                                     Button { add(o.type) } label: {
-                                        HStack(spacing: 6) { Text(".\(o.type)"); Text("\(o.count)").monospacedDigit().foregroundStyle(.secondary) }
+                                        HStack(spacing: 6) { Text(".\(o.type)"); Text("\(o.count)").monospacedDigit().foregroundStyle(Theme.soft) }
                                             .font(.line).padding(.horizontal, 10).frame(height: 28).overlay(Capsule().stroke(Theme.ink.opacity(0.35))).contentShape(Capsule())
                                     }
                                     .buttonStyle(.plain).accessibilityLabel("Leave out .\(o.type), \(o.count) \(o.count == 1 ? "file" : "files")")
@@ -111,7 +111,7 @@ struct LeftOutView: View {
                         }
                     }
                     if state.skipCodeFiles {
-                        Text("Code, databases, logs and build files are already left out by the switch in Settings.").font(.note).foregroundStyle(.secondary)
+                        Text("Code, databases, logs and build files are already left out by the switch in Settings.").font(.note).foregroundStyle(Theme.soft)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.trailing, Gap.item)
@@ -120,7 +120,7 @@ struct LeftOutView: View {
     }
 
     private func remove(_ label: String, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) { SheafIcons.sized("xmark", 12).foregroundStyle(.secondary).frame(width: 22, height: 22).contentShape(Rectangle()) }
+        Button(action: action) { SheafIcons.sized("xmark", 12).foregroundStyle(Theme.soft).frame(width: 22, height: 22).contentShape(Rectangle()) }
             .buttonStyle(.plain).help(label).accessibilityLabel(label)
     }
 

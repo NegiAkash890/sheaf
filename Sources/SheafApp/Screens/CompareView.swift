@@ -126,8 +126,8 @@ struct CompareSheet: View {
         VStack(spacing: 10) {
             VStack(spacing: 2) {
                 Text(url.lastPathComponent).font(.blockTitle).foregroundStyle(Theme.ink).lineLimit(1).truncationMode(.middle)
-                Text(facts(url)).font(.callout).foregroundStyle(.secondary)
-                Text(place).font(.caption).foregroundStyle(.tertiary).lineLimit(1).truncationMode(.head)
+                Text(facts(url)).font(.callout).foregroundStyle(Theme.soft)
+                Text(place).font(.caption).foregroundStyle(Theme.soft).lineLimit(1).truncationMode(.head)
             }
             preview(url).frame(maxWidth: .infinity, maxHeight: .infinity)
             HStack(spacing: 14) {
@@ -145,7 +145,7 @@ struct CompareSheet: View {
                 Text("Keep which one?").font(.bigTitle).tracking(-0.3).foregroundStyle(Theme.ink)
                 Label(item.identical ? "Identical" : "Different",
                       systemImage: item.identical ? "checkmark.seal" : "exclamationmark.circle")
-                    .font(.callout).foregroundStyle(item.identical ? Theme.accent : Theme.rustText)
+                    .font(.callout).foregroundStyle(item.identical ? Theme.link : Theme.rustText)
             }
             HStack(alignment: .top, spacing: 18) {
                 card(item.left, place: item.leftPlace, button: item.rightOpID == nil ? "Move This One" : "Keep This One", prominent: true, choice: .left)

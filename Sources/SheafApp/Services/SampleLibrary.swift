@@ -120,10 +120,10 @@ struct SampleGuide: View {
                     SIcon(folded ? "chevron.up" : "minus").font(.system(size: 14, weight: .semibold))
                         .frame(width: 26, height: 24).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).foregroundStyle(.secondary).help(folded ? "Show the tour" : "Fold the tour away")
+                .buttonStyle(.plain).foregroundStyle(Theme.soft).help(folded ? "Show the tour" : "Fold the tour away")
             }
             if folded {
-                Text("\(i + 1) of \(Self.steps.count) · \(s.title)").font(.caption).foregroundStyle(.secondary)
+                Text("\(i + 1) of \(Self.steps.count) · \(s.title)").font(.caption).foregroundStyle(Theme.soft)
             } else {
                 VStack(alignment: .leading, spacing: 5) {
                     ForEach(Array(Self.steps.enumerated()), id: \.offset) { j, st in
@@ -131,14 +131,14 @@ struct SampleGuide: View {
                             HStack(spacing: 8) {
                                 Circle().fill(j < i ? Theme.sage : (j == i ? Theme.accent : Color.secondary.opacity(0.3))).frame(width: 7, height: 7)
                                 Text(st.title).font(.callout.weight(j == i ? .semibold : .regular))
-                                    .foregroundStyle(j == i ? Color.primary : Color.secondary)
+                                    .foregroundStyle(j == i ? Color.primary : Theme.soft)
                             }
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                     }
                 }
-                Text(s.text).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(s.text).font(.caption).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 8) {
                     if let a = s.action { Button(a) { s.go(state) }.buttonStyle(.sheafLink).font(.caption) }
                     Spacer()

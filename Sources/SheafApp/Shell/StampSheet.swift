@@ -84,7 +84,7 @@ struct FileCard: View {
                 if let f = files.first { FileIcon(path: f.path, size: 30) }
                 VStack(alignment: .leading, spacing: 1) {
                     Text(files.count == 1 ? files[0].name : "\(files.count) files").font(.lineStrong).foregroundStyle(Theme.ink).lineLimit(1).truncationMode(.middle)
-                    Text(ByteCountFormatter.string(fromByteCount: files.reduce(0) { $0 + $1.size }, countStyle: .file)).font(.note).foregroundStyle(.secondary)
+                    Text(ByteCountFormatter.string(fromByteCount: files.reduce(0) { $0 + $1.size }, countStyle: .file)).font(.note).foregroundStyle(Theme.soft)
                 }
             }
             .padding(.horizontal, Gap.inside).padding(.vertical, Gap.item)

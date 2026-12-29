@@ -1059,6 +1059,7 @@ public final class Store: @unchecked Sendable {
     }
     /// A renamed collection keeps its cloth and its chosen logo. The old name keeps them too, so undoing the rename brings them back.
     func carryLook(from old: String, to new: String) {
+        carryChapters(from: old, to: new)
         var c = savedCloths()
         if let cloth = c[old.lowercased()] { c[new.lowercased()] = cloth; saveCloths(c) }
         var m = stamps()

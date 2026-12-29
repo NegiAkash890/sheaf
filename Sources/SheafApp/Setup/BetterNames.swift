@@ -92,7 +92,7 @@ struct BetterNames: View {
     func header(_ title: String, _ detail: String) -> some View {
         VStack(alignment: .leading, spacing: Gap.small) {
             Text(title).font(.system(size: 28, weight: .semibold)).tracking(-0.6).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
-            Text(detail).font(.system(size: 15)).lineSpacing(2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Text(detail).font(.system(size: 15)).lineSpacing(2).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -130,18 +130,18 @@ struct BetterNames: View {
         return HStack(spacing: Gap.inside) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(w.title).font(.lineStrong).foregroundStyle(Theme.ink)
-                Text(w == .apple && state.appleState != .ready ? state.appleState.advice : w.about).font(.note).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(w == .apple && state.appleState != .ready ? state.appleState.advice : w.about).font(.note).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: Gap.small)
             if let p = state.pulls[w.model] {
                 if let p { ProgressView(value: p).progressViewStyle(.sheafBar).frame(width: 90); Text("\(Int(p * 100))%").font(.note).monospacedDigit() }
                 else { ProgressView().controlSize(.small) }
             } else if used {
-                HStack(spacing: 5) { SheafIcons.sized("checkmark", 14); Text("In use").font(.noteStrong) }.foregroundStyle(Theme.accent)
+                HStack(spacing: 5) { SheafIcons.sized("checkmark", 14); Text("In use").font(.noteStrong) }.foregroundStyle(Theme.link)
             } else if w == .apple && state.appleState == .turnedOff {
                 Button("Turn On") { state.openAppleIntelligenceSettings() }.buttonStyle(.sheafSecondary).controlSize(.small)
             } else if w != .apple || state.appleState == .ready {
-                Text(state.has(w) ? "On this Mac" : w.tier?.size ?? "").font(.note).foregroundStyle(.secondary)
+                Text(state.has(w) ? "On this Mac" : w.tier?.size ?? "").font(.note).foregroundStyle(Theme.soft)
                 Button(state.has(w) ? "Use" : "Get") { state.use(w); if state.has(w) { done() } }.buttonStyle(.sheafPrimary).controlSize(.small)
                     .disabled(state.busy || state.fetching != nil)
             }
@@ -200,7 +200,7 @@ struct BetterNames: View {
             HStack(spacing: Gap.item) {
                 FileIcon(path: state.allFiles[c.id]?.path ?? c.fileName, size: 40)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Now").font(.note).foregroundStyle(.secondary)
+                    Text("Now").font(.note).foregroundStyle(Theme.soft)
                     Text(c.fileName).font(.line).lineLimit(1).truncationMode(.middle)
                 }
             }
@@ -258,14 +258,14 @@ struct BetterNames: View {
                 HStack(spacing: Gap.item) {
                     Text(picks[c.id].flatMap(c.name(by:)) ?? c.fileName).font(.line).lineLimit(1).truncationMode(.middle)
                     Spacer(minLength: Gap.small)
-                    Text(picks[c.id]?.title ?? "No difference").font(.note).foregroundStyle(.secondary)
+                    Text(picks[c.id]?.title ?? "No difference").font(.note).foregroundStyle(Theme.soft)
                 }
                 .frame(minHeight: 30)
                 Rule()
             }
         }
         .padding(.top, Gap.inside)
-        Text("No file was renamed. Sheaf suggests these names when you organise.").font(.note).foregroundStyle(.secondary).padding(.top, Gap.small)
+        Text("No file was renamed. Sheaf suggests these names when you organise.").font(.note).foregroundStyle(Theme.soft).padding(.top, Gap.small)
         Spacer(minLength: Gap.item)
         HStack(spacing: Gap.small) {
             Spacer(minLength: Gap.small)

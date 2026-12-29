@@ -66,13 +66,13 @@ struct HistoryView: View {
 
     private func edit(_ e: EditNote) -> some View {
         HStack(spacing: Gap.item) {
-            SheafIcons.sized("square.stack.3d.up", 18).foregroundStyle(e.undone ? Color.secondary : Theme.accent).frame(width: 26)
+            SheafIcons.sized("square.stack.3d.up", 18).foregroundStyle(e.undone ? Theme.soft : Theme.link).frame(width: 26)
             VStack(alignment: .leading, spacing: 2) {
                 Text(e.text).font(.lineStrong).strikethrough(e.undone).lineLimit(1).truncationMode(.middle)
-                Text("This session · \(e.date.formatted(.dateTime.hour().minute()))").font(.note).foregroundStyle(.secondary)
+                Text("This session · \(e.date.formatted(.dateTime.hour().minute()))").font(.note).foregroundStyle(Theme.soft)
             }
             Spacer(minLength: Gap.small)
-            if e.undone { Text("Undone").font(.note).foregroundStyle(.secondary) }
+            if e.undone { Text("Undone").font(.note).foregroundStyle(Theme.soft) }
             else if e.id == state.undoableEditID { Button(e.action) { state.undoEdit(e.id) }.buttonStyle(.sheafSecondary) }
         }
         .padding(.vertical, 9)
@@ -101,10 +101,10 @@ private struct LogRow: View {
                     HStack(spacing: 10) {
                         Button { withAnimation(Motion.spring) { open.toggle() } } label: {
                             HStack(spacing: 10) {
-                                SheafIcons.sized("chevron.right", 16).rotationEffect(.degrees(open ? 90 : 0)).foregroundStyle(Theme.accent).frame(width: 26)
+                                SheafIcons.sized("chevron.right", 16).rotationEffect(.degrees(open ? 90 : 0)).foregroundStyle(Theme.link).frame(width: 26)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text("\(entries.count) files").font(.lineStrong)
-                                    Text(time).font(.note).foregroundStyle(.secondary)
+                                    Text(time).font(.note).foregroundStyle(Theme.soft)
                                 }
                                 Spacer()
                             }
@@ -112,7 +112,7 @@ private struct LogRow: View {
                         }
                         .buttonStyle(.plain)
                         if availableEntries.isEmpty {
-                            Text("All put back or gone").font(.caption).foregroundStyle(.tertiary)
+                            Text("All put back or gone").font(.caption).foregroundStyle(Theme.soft)
                         } else {
                             Button(availableEntries.count == entries.count ? "Put All Back" : "Put \(availableEntries.count) Back") {
                                 state.putBack(tx: tx.id, entries: availableEntries)
@@ -166,13 +166,13 @@ private struct EntryRow: View {
             FileIcon(path: entry.src, size: 26)
             VStack(alignment: .leading, spacing: 2) {
                 Text((entry.src as NSString).lastPathComponent).font(.lineStrong).lineLimit(1).truncationMode(.middle)
-                Text(detail).font(.note).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                Text(detail).font(.note).foregroundStyle(Theme.soft).lineLimit(1).truncationMode(.middle)
             }
             Spacer()
             if canPutBack {
                 Button("Put Back") { state.putBack(tx: tx, entries: [entry]) }.buttonStyle(.sheafSecondary)
             } else {
-                Text(note).font(.note).foregroundStyle(.secondary)
+                Text(note).font(.note).foregroundStyle(Theme.soft)
             }
         }
         .opacity(canPutBack ? 1 : 0.6)

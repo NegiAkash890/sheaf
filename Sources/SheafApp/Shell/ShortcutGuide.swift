@@ -91,7 +91,7 @@ struct ShortcutHint: View {
                 Text(key).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.ink)
                     .padding(.horizontal, 7).padding(.vertical, 3).background(RoundedRectangle(cornerRadius: 4).fill(Theme.sage))
             }
-            Text(guide.how).font(.line).foregroundStyle(.secondary).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
+            Text(guide.how).font(.line).foregroundStyle(Theme.soft).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
             if !examples.isEmpty {
                 VStack(spacing: 0) {
                     Rule()
@@ -145,7 +145,7 @@ private struct ExampleRow: View {
                 HStack(spacing: Gap.small) {
                     Text(type).font(.lineStrong).foregroundStyle(Theme.ink).lineLimit(1).truncationMode(.tail)
                     Spacer(minLength: Gap.small)
-                    Text(does).font(.note).foregroundStyle(.secondary).lineLimit(1).layoutPriority(1)
+                    Text(does).font(.note).foregroundStyle(Theme.soft).lineLimit(1).layoutPriority(1)
                 }
                 .padding(.horizontal, Gap.hair).frame(height: 36)
                 .background(hover ? Theme.sage.opacity(0.6) : .clear)

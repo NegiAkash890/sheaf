@@ -6,13 +6,18 @@ import AppKit
 /// Shared drawing for the Sheaf mark, plus a few small view helpers. The interface
 /// otherwise uses standard macOS controls, colours and the system accent.
 enum Theme {
-    /// The Sheaf green: deeper in the light appearance, a little brighter in the dark one so it stays readable.
+    /// The Sheaf green, for things that are filled with it: white lettering has to read on it. For words and icons in green, see `link`.
     static let accent = Color(nsColor: NSColor(name: nil) { appearance in
         appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            ? NSColor(srgbRed: 0.25, green: 0.57, blue: 0.46, alpha: 1)
+            ? NSColor(srgbRed: 0.20, green: 0.49, blue: 0.39, alpha: 1)
             : NSColor(srgbRed: 0.16, green: 0.43, blue: 0.34, alpha: 1)
     })
-
+    // Words must stand out from every background they are used on, in light and in dark (4.5 to 1 or more).
+    // `scripts/check-contrast.py` works it out from the numbers in this file.
+    /// Green words and icons: links, ticks, the way back up.
+    static let link = adaptive((0.120, 0.375, 0.290), (0.530, 0.820, 0.710))
+    /// Quiet words: counts, dates, what is less important. macOS's own grey is too pale on paper.
+    static let soft = adaptive((0.330, 0.385, 0.355), (0.700, 0.750, 0.725))
 
     /// Adaptive colour from a light and a dark sRGB value.
     static func adaptive(_ light: (Double, Double, Double), _ dark: (Double, Double, Double)) -> Color {
@@ -48,7 +53,7 @@ enum Theme {
     static let markText = Color(red: 0.122, green: 0.169, blue: 0.149)
     /// Rust means the date has passed.
     static let rust = Color(red: 0.639, green: 0.231, blue: 0.122)
-    static let rustText = adaptive((0.639, 0.231, 0.122), (0.90, 0.53, 0.42))
+    static let rustText = adaptive((0.600, 0.210, 0.110), (0.950, 0.660, 0.560))
     static let leafGreen = Color(red: 0.161, green: 0.431, blue: 0.341)
     static let twine = Color(red: 0.851, green: 0.796, blue: 0.639)
     static let twineEdge = Color(red: 0.549, green: 0.498, blue: 0.369)
@@ -179,9 +184,9 @@ struct TagButton: View {
                     SmallBook(color: tint, size: 16)
                 } else if let icon, let kind = Self.seals[icon] {
                     Seal(name: text, type: kind, size: 22)
-                } else if let icon { SIcon(icon).font(.caption).foregroundStyle(.secondary) }
+                } else if let icon { SIcon(icon).font(.caption).foregroundStyle(Theme.soft) }
                 Text(text).fontWeight(.medium).lineLimit(1).underline(hovering || selected)
-                if let count { Text("\(count)").monospacedDigit().foregroundStyle(.secondary) }
+                if let count { Text("\(count)").monospacedDigit().foregroundStyle(Theme.soft) }
             }
             .font(font)
             .foregroundStyle(Theme.ink)
@@ -244,11 +249,28 @@ struct FadeIn: ViewModifier {
 /// Text links in the Sheaf green instead of the system blue.
 struct SheafLinkStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.foregroundStyle(Theme.accent).opacity(configuration.isPressed ? 0.6 : 1)
+        configuration.label.foregroundStyle(Theme.link).opacity(configuration.isPressed ? 0.6 : 1)
     }
 }
 extension ButtonStyle where Self == SheafLinkStyle { static var sheafLink: SheafLinkStyle { SheafLinkStyle() } }
 
+
+/// Plain words with an icon, on a green or yellow strip.
+struct SheafStripStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { Strip(configuration: configuration) }
+    private struct Strip: View {
+        let configuration: ButtonStyleConfiguration
+        @Environment(\.isEnabled) private var enabled
+        @State private var hover = false
+        var body: some View {
+            configuration.label.font(.lineStrong).foregroundStyle(Theme.ink).opacity(enabled ? (configuration.isPressed ? 0.6 : 1) : 0.45)
+                .padding(.horizontal, 10).frame(height: 30)
+                .background(RoundedRectangle(cornerRadius: 4).fill(hover && enabled ? Theme.page.opacity(0.55) : Color.clear))
+                .contentShape(Rectangle()).onHover { hover = $0 }
+        }
+    }
+}
+extension ButtonStyle where Self == SheafStripStyle { static var sheafStrip: SheafStripStyle { SheafStripStyle() } }
 
 /// The main button: Sheaf green, white text, always drawn the same whether or not the window is active.
 struct SheafPrimaryStyle: ButtonStyle {

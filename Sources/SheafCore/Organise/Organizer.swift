@@ -102,9 +102,18 @@ public final class Organizer: @unchecked Sendable {
             let members = onlyGroup == nil ? everyone.filter { $0.rootID == rootID } : everyone
             guard members.count >= (onlyGroup == nil ? 2 : 1) else { continue }
             guard !PathSafety.sanitizeComponent(c.label).isEmpty else { continue }     // still waiting for its name
-            let place = home(for: members, root: root, label: c.label)
+            // A collection divided into chapters becomes a folder with folders in it. A file that is in its chapter's folder already
+            // counts as being in the folder of the collection.
+            let chapters = store.chapterFolders(of: members, label: c.label)
+            let place = home(for: members.map { f in
+                var f = f
+                let dir = (f.path as NSString).deletingLastPathComponent, inner = "/" + (chapters[f.id] ?? []).joined(separator: "/")
+                if inner.count > 1, dir.hasSuffix(inner) { f.path = String(dir.dropLast(inner.count)) + "/" + f.name }
+                return f
+            }, root: root, label: c.label)
             var moved = 0
             for f in members {
+                let folder = ([place.folder] + (chapters[f.id] ?? [])).joined(separator: "/")
                 var base = (f.name as NSString).deletingPathExtension
                 var renamed = false
                 if rename, let s = spelled[f.id] ?? f.suggestedName, !s.isEmpty, s.caseInsensitiveCompare(base) != .orderedSame,
@@ -115,7 +124,7 @@ public final class Organizer: @unchecked Sendable {
                 let ext = (f.name as NSString).pathExtension
                 func candidate(_ n: Int) -> String {
                     let stem = n == 1 ? base : "\(base) \(n)"
-                    return "\(place.folder)/\(ext.isEmpty ? stem : stem + "." + ext)"
+                    return "\(folder)/\(ext.isEmpty ? stem : stem + "." + ext)"
                 }
                 var n = 1
                 var dst = candidate(n)
@@ -130,6 +139,9 @@ public final class Organizer: @unchecked Sendable {
                 if renamed, let s = f.summary, !s.isEmpty { reason += (reason.isEmpty ? "" : " ") + "New name reflects its content: \(s)" }
                 ops.append((f.id, f.path, dst, reason))
                 briefs[f.id] = ClusterEngine.briefReason(fileID: f.id, cluster: c, store: store)
+                if folder != place.folder, !folders.contains(where: { $0.folder == folder }) {
+                    folders.append(PlanFolder(folder: folder, note: "A chapter of \(c.label).", existing: fm.fileExists(atPath: folder), groupLabel: ""))
+                }
                 moved += 1
             }
             if moved > 0 {

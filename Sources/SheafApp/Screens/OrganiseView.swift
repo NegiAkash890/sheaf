@@ -223,7 +223,7 @@ struct OrganiseView: View {
                     renaming = FolderRef(id: folder)
                 }
                 Text("\(existing ? "Existing folder" : "New folder"), \(ops.count) \(ops.count == 1 ? "file" : "files")")
-                    .font(.line).foregroundStyle(.secondary).lineLimit(1).fixedSize().padding(.bottom, 9)
+                    .font(.line).foregroundStyle(Theme.soft).lineLimit(1).fixedSize().padding(.bottom, 9)
                 Spacer(minLength: Gap.small)
                 Button(all ? "Leave these" : "Move these") { state.setApproved(ops, !all) }
                     .buttonStyle(.sheafLink).font(.lineStrong).fixedSize().padding(.bottom, 9)
@@ -320,9 +320,9 @@ struct OrganiseView: View {
             FileIcon(path: op.src, size: 28)
             VStack(alignment: .leading, spacing: 2) {
                 Text(newName).font(.system(size: 14, weight: .semibold)).strikethrough(!op.approved)
-                    .foregroundStyle(op.approved ? .primary : .secondary).lineLimit(1).truncationMode(.middle)
+                    .foregroundStyle(op.approved ? .primary : Theme.soft).lineLimit(1).truncationMode(.middle)
                 Text((selectedOp == op.id && oldName != newName ? "was \(oldName)  ·  " : "") + "from " + fromFolder(op))
-                    .font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                    .font(.system(size: 12)).foregroundStyle(Theme.soft).lineLimit(1).truncationMode(.middle)
             }
             Spacer(minLength: 0)
             if selectedOp == op.id {

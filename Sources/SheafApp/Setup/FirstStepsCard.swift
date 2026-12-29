@@ -57,20 +57,20 @@ struct FirstStepsCard: View {
                 ForEach(Array(FirstStep.allCases.enumerated()), id: \.offset) { _, s in
                     Rectangle().fill(state.firstSteps.done.contains(s) ? Theme.accent : Theme.hairline).frame(width: 34, height: 4)
                 }
-                Text("\(done) of \(all)").font(.note).monospacedDigit().foregroundStyle(.secondary).padding(.leading, 5)
+                Text("\(done) of \(all)").font(.note).monospacedDigit().foregroundStyle(Theme.soft).padding(.leading, 5)
                 if let cameOfIt {
                     HStack(spacing: 5) { SIcon("checkmark").font(.caption.weight(.bold)); Text(cameOfIt).font(.noteStrong) }
-                        .foregroundStyle(Theme.accent).padding(.leading, Gap.small)
+                        .foregroundStyle(Theme.link).padding(.leading, Gap.small)
                 }
                 Spacer(minLength: 0)
-                Button { state.closeGuide() } label: { SIcon("xmark") }.buttonStyle(.plain).foregroundStyle(.secondary).focusEffectDisabled()
+                Button { state.closeGuide() } label: { SIcon("xmark") }.buttonStyle(.plain).foregroundStyle(Theme.soft).focusEffectDisabled()
                     .help("Close this guide and show everything").accessibilityLabel("Close this guide")
             }
             .accessibilityElement(children: .contain)
             HStack(alignment: .center, spacing: Gap.panel) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(p.title).font(.blockTitle).foregroundStyle(Theme.ink)
-                    Text(p.gives).font(.line).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Text(p.gives).font(.line).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: Gap.small)
                 if let a = p.action { Button(a, action: p.run).buttonStyle(.sheafPrimary).lineLimit(1).frame(maxWidth: 300, alignment: .trailing) }
@@ -90,7 +90,7 @@ struct FirstFolder: View {
         VStack(alignment: .leading, spacing: Gap.panel) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(picks.isEmpty ? "Start with one collection" : picks.count == 1 ? "Start with this one" : "Start with one of these").font(.blockTitle).foregroundStyle(Theme.ink)
-                Text("Its files go into one folder. You see every move first, and nothing happens until you say so.").font(.line).foregroundStyle(.secondary)
+                Text("Its files go into one folder. You see every move first, and nothing happens until you say so.").font(.line).foregroundStyle(Theme.soft)
             }
             if picks.isEmpty {
                 Text("Open a collection you know well and choose Make a folder.").font(.line)

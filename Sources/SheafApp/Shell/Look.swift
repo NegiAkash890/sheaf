@@ -49,7 +49,7 @@ enum Look {
     static func isDark(_ i: Int) -> Bool {
         let c = cloths[((i % cloths.count) + cloths.count) % cloths.count]
         func lin(_ v: Double) -> Double { v <= 0.03928 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
-        return 0.2126 * lin(c.0) + 0.7152 * lin(c.1) + 0.0722 * lin(c.2) < 0.22
+        return 0.2126 * lin(c.0) + 0.7152 * lin(c.1) + 0.0722 * lin(c.2) < 0.25
     }
     /// A stamped logo: pale gold on dark cloth, ink on light cloth.
     static func stamping(_ i: Int) -> Color { isDark(i) ? Color(red: 0.918, green: 0.863, blue: 0.698).opacity(0.9) : Theme.deep.opacity(0.62) }
@@ -519,7 +519,7 @@ struct BlockTitle: View {
         HStack(alignment: .firstTextBaseline, spacing: Gap.small) {
             Text(title).font(.blockTitle).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
             Spacer(minLength: Gap.small)
-            if let note { Text(note).font(.note).monospacedDigit().foregroundStyle(.secondary) }
+            if let note { Text(note).font(.note).monospacedDigit().foregroundStyle(Theme.soft) }
             if let link, let go { Button(link, action: go).buttonStyle(.sheafLink).font(.lineStrong) }
         }
     }
@@ -564,11 +564,11 @@ struct SheafField: View {
     var body: some View {
         HStack(spacing: Gap.small) {
             if let icon { SheafIcons.sized(icon, 15).foregroundStyle(onInk ? Color.white : Theme.ink).accessibilityHidden(true) }
-            TextField("", text: $text, prompt: Text(prompt).foregroundStyle(onInk ? Theme.onInk : Color.secondary))
+            TextField("", text: $text, prompt: Text(prompt).foregroundStyle(onInk ? Theme.onInk : Theme.soft))
                 .textFieldStyle(.plain).font(.line).foregroundStyle(onInk ? Color.white : Color.primary)
                 .accessibilityLabel(prompt)
             if !text.isEmpty {
-                Button { text = "" } label: { SheafIcons.sized("xmark", 13).foregroundStyle(onInk ? Theme.onInk : Color.secondary).contentShape(Rectangle()) }
+                Button { text = "" } label: { SheafIcons.sized("xmark", 13).foregroundStyle(onInk ? Theme.onInk : Theme.soft).contentShape(Rectangle()) }
                     .buttonStyle(.plain).focusEffectDisabled().help("Clear").accessibilityLabel("Clear")
             }
         }

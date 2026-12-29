@@ -104,14 +104,14 @@ struct RadarView: View {
                 CalendarLeaf(date: item.date, width: 44)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.title).font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(2)
-                    Text(state.allFiles[item.fileID]?.name ?? "File").font(.note).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                    Text(state.allFiles[item.fileID]?.name ?? "File").font(.note).foregroundStyle(Theme.soft).lineLimit(1).truncationMode(.middle)
                 }
                 Spacer(minLength: Gap.small)
                 VStack(alignment: .trailing, spacing: 2) {
                     Text(item.when).font(.noteStrong).foregroundStyle(passed ? Theme.rustText : Theme.ink).monospacedDigit().fixedSize()
                     // The leaf shows the day and month; the year is said only when it is not this one.
                     if !Calendar.current.isDate(item.date, equalTo: Date(), toGranularity: .year) {
-                        Text(item.date, format: .dateTime.year()).font(.note).foregroundStyle(.secondary)
+                        Text(item.date, format: .dateTime.year()).font(.note).foregroundStyle(Theme.soft)
                     }
                 }
             }

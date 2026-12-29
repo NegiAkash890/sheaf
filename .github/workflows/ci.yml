@@ -1,9 +1,11 @@
 name: CI
 
+# Work in progress is built and tested on a Mac at hand (scripts/test.sh). GitHub does it for main, for pull requests, and when asked.
 on:
   push:
-    branches: [main, "ci-*"]
+    branches: [main]
   pull_request:
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}

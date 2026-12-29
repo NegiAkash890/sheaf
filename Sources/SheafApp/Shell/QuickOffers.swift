@@ -261,13 +261,13 @@ struct OfferRow: View {
         Button(action: action) {
             HStack(spacing: Gap.item) {
                 Group {
-                    if offer.cluster != nil { SmallBook(cloth: cloth, size: 24) } else if let p = offer.path { FileIcon(path: p, size: 26) } else { SheafIcons.sized(offer.icon, 18).foregroundStyle(Theme.accent) }
+                    if offer.cluster != nil { SmallBook(cloth: cloth, size: 24) } else if let p = offer.path { FileIcon(path: p, size: 26) } else { SheafIcons.sized(offer.icon, 18).foregroundStyle(Theme.link) }
                 }
                 .frame(width: 26)
                 Text(offer.title).font(.lineStrong).foregroundStyle(Theme.ink).lineLimit(1).truncationMode(.middle)
                 Spacer(minLength: Gap.small)
-                if !offer.note.isEmpty { Text(offer.note).font(.note).foregroundStyle(.secondary).monospacedDigit().lineLimit(1) }
-                if !key.isEmpty { Text(key).font(.system(size: 11)).foregroundStyle(.secondary) }
+                if !offer.note.isEmpty { Text(offer.note).font(.note).foregroundStyle(Theme.soft).monospacedDigit().lineLimit(1) }
+                if !key.isEmpty { Text(key).font(.system(size: 11)).foregroundStyle(Theme.soft) }
             }
             .padding(.horizontal, Gap.small + 2).frame(height: 40)
             .background(on ? Theme.sage : (hover ? Theme.sage.opacity(0.5) : .clear))

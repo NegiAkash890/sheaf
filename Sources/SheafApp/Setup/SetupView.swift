@@ -14,16 +14,16 @@ struct ModelRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(model.title).fontWeight(.medium)
-                    Text("\(model.size) · \(model.licence)").font(.caption).foregroundStyle(.secondary)
+                    Text("\(model.size) · \(model.licence)").font(.caption).foregroundStyle(Theme.soft)
                 }
-                Text(model.note).font(.callout).foregroundStyle(.secondary)
+                Text(model.note).font(.callout).foregroundStyle(Theme.soft)
             }
             Spacer()
             if let p = state.pulls[model.name] {
                 if let p { ProgressView(value: p).progressViewStyle(.sheafBar).frame(width: 90); Text("\(Int(p * 100))%").font(.caption).monospacedDigit().frame(width: 34, alignment: .trailing) }
                 else { ProgressView().controlSize(.small) }
             } else if installed {
-                Label("Installed", systemImage: "checkmark.circle.fill").foregroundStyle(Theme.accent).font(.callout)
+                Label("Installed", systemImage: "checkmark.circle.fill").foregroundStyle(Theme.link).font(.callout)
             } else {
                 Button("Download") { state.download([model.name], useChat: useWhenDone ? model.name : nil) }.buttonStyle(.sheafSecondary).controlSize(.small)
             }
@@ -48,19 +48,19 @@ struct TierPicker: View {
                 } label: {
                     HStack(spacing: 10) {
                         SIcon(selected(t) ? "largecircle.fill.circle" : "circle")
-                            .foregroundStyle(selected(t) ? Theme.accent : .secondary).font(.title3)
+                            .foregroundStyle(selected(t) ? Theme.link : Theme.soft).font(.title3)
                         VStack(alignment: .leading, spacing: 2) {
                             HStack(spacing: 6) {
                                 Text(t.label).fontWeight(.medium)
-                                Text(t.size).font(.caption).foregroundStyle(.secondary)
+                                Text(t.size).font(.caption).foregroundStyle(Theme.soft)
                             }
-                            Text(t.note).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                            Text(t.note).font(.callout).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
                         }
                         Spacer()
                         if let entry = state.pulls[t.model] {
                             if let f = entry { ProgressView(value: f).progressViewStyle(.sheafBar).frame(width: 80) } else { ProgressView().controlSize(.small) }
                         } else if immediate, OllamaClient.has(t.model, in: state.installedModels) {
-                            SIcon("checkmark.circle.fill").foregroundStyle(Theme.accent)
+                            SIcon("checkmark.circle.fill").foregroundStyle(Theme.link)
                         }
                     }
                     .padding(10)
@@ -83,14 +83,14 @@ struct AppleModelRow: View {
         if now != .needsNewerMacOS && now != .notOnThisMac {
             Button { state.setChatModel(AppleModel.name) } label: {
                 HStack(spacing: 10) {
-                    SIcon(chosen ? "largecircle.fill.circle" : "circle").foregroundStyle(chosen ? Theme.accent : .secondary).font(.title3)
+                    SIcon(chosen ? "largecircle.fill.circle" : "circle").foregroundStyle(chosen ? Theme.link : Theme.soft).font(.title3)
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 6) {
                             Text(AppleModel.title).fontWeight(.medium)
-                            Text("No download").font(.caption).foregroundStyle(.secondary)
+                            Text("No download").font(.caption).foregroundStyle(Theme.soft)
                         }
                         Text(now == .ready ? "The model that comes with macOS. Quick, and nothing extra in memory from Sheaf." : now.advice)
-                            .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                            .font(.callout).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer()
                 }
@@ -118,16 +118,16 @@ struct SetupView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Set up Sheaf").font(.title2).bold()
                 Text("Models run on this Mac. One download, then Sheaf works offline.")
-                    .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
             }
 
             GroupBox {
                 HStack(spacing: 10) {
-                    SIcon(state.ollamaRunning ? "checkmark.circle.fill" : "1.circle").foregroundStyle(state.ollamaRunning ? Theme.accent : Color.secondary).font(.title3)
+                    SIcon(state.ollamaRunning ? "checkmark.circle.fill" : "1.circle").foregroundStyle(state.ollamaRunning ? Theme.link : Theme.soft).font(.title3)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Ollama, the local model runner").fontWeight(.medium)
                         Text(state.ollamaRunning ? "Running on this Mac." : "Free and open source. Choose Install Ollama, or install it yourself and choose Check Again.")
-                            .font(.callout).foregroundStyle(.secondary)
+                            .font(.callout).foregroundStyle(Theme.soft)
                     }
                     Spacer()
                     if !state.ollamaRunning {
@@ -144,27 +144,27 @@ struct SetupView: View {
                     switch state.ollamaInstall {
                     case .working(let message, let fraction):
                         if let f = fraction { ProgressView(value: f).progressViewStyle(.sheafBar) } else { ProgressView().controlSize(.small) }
-                        Text(message).font(.caption).foregroundStyle(.secondary)
+                        Text(message).font(.caption).foregroundStyle(Theme.soft)
                     case .failed(let error):
                         Text(error).font(.callout).foregroundStyle(Theme.rustText)
                     case .idle:
                         EmptyView()
                     }
-                    if let n = state.setupNote { Text(n).font(.callout).foregroundStyle(.secondary) }
+                    if let n = state.setupNote { Text(n).font(.callout).foregroundStyle(Theme.soft) }
                     Text("Install Ollama downloads about 185 MB once from github.com/ollama/ollama and keeps it inside Sheaf. This is the only time Sheaf uses the internet. Prefer Terminal? Run  brew install ollama.")
-                        .font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                        .font(.caption).foregroundStyle(Theme.soft).textSelection(.enabled)
                 }
             }
             GroupBox {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(spacing: 10) {
                         SIcon(embedReady && chatReady ? "checkmark.circle.fill" : "2.circle")
-                            .foregroundStyle(embedReady && chatReady ? Theme.accent : Color.secondary).font(.title3)
+                            .foregroundStyle(embedReady && chatReady ? Theme.link : Theme.soft).font(.title3)
                         Text("Models").fontWeight(.medium)
                     }
                     ModelRow(model: state.embedModel == OllamaClient.pictureModel ? OllamaClient.pictureChoice : OllamaClient.embedChoice)
                     Divider()
-                    Text("Writing model").font(.callout).foregroundStyle(.secondary)
+                    Text("Writing model").font(.callout).foregroundStyle(Theme.soft)
                     Picker("", selection: $choice) {
                         ForEach(OllamaClient.chatChoices) { m in
                             let ready = OllamaClient.has(m.name, in: state.installedModels)
@@ -173,7 +173,7 @@ struct SetupView: View {
                     }
                     .pickerStyle(.radioGroup).labelsHidden().disabled(downloading)
                     if let m = OllamaClient.chatChoices.first(where: { $0.name == choice }) {
-                        Text("\(m.note) Licence: \(m.licence).").font(.callout).foregroundStyle(.secondary)
+                        Text("\(m.note) Licence: \(m.licence).").font(.callout).foregroundStyle(Theme.soft)
                         if let p = state.pulls[m.name] {
                             HStack { if let p { ProgressView(value: p).progressViewStyle(.sheafBar); Text("\(Int(p * 100))%").font(.caption).monospacedDigit() } else { ProgressView().controlSize(.small); Text("Starting").font(.caption) } }
                         }
@@ -186,7 +186,7 @@ struct SetupView: View {
             .opacity(state.ollamaRunning ? 1 : 0.5)
 
             HStack {
-                Text("Downloads are done by Ollama. Your files never leave this Mac.").font(.caption).foregroundStyle(.secondary)
+                Text("Downloads are done by Ollama. Your files never leave this Mac.").font(.caption).foregroundStyle(Theme.soft)
                 Spacer()
                 Button("Not Now") { state.setupDismissed = true }
                 if embedReady && chatReady {

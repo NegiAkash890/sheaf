@@ -30,13 +30,13 @@ struct SearchView: View {
                 let understood = beyond ? [] : kinds
                 if beyond {
                     Text("No \(kinds.map { $0.label }.joined(separator: " or ")) match, so these are from every kind of file.")
-                        .font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+                        .font(.caption).foregroundStyle(Theme.soft).frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, Gap.page).padding(.top, Gap.item)
                 }
                 if (!understood.isEmpty || mention != nil) && state.scope == nil {
                     // What Sheaf took as a filter rather than as words to find; ✕ takes it back out.
                     HStack(spacing: 6) {
-                        Text("Showing").font(.caption).foregroundStyle(.secondary)
+                        Text("Showing").font(.caption).foregroundStyle(Theme.soft)
                         if let mention {
                             HStack(spacing: 4) {
                                 SmallBook(cloth: state.cloth(mention.id), size: 14)
@@ -79,7 +79,7 @@ struct SearchView: View {
                     Label(state.settingUp ? "Matching exact words for now. Search by meaning starts when the AI finishes downloading."
                           : state.searchReady ? "Matching exact words while your files are being read. Search again afterwards to search by meaning too."
                           : "Matching exact words only. Set up the local AI in Settings to also search by meaning.", systemImage: "textformat.abc")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(Theme.soft)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, Gap.page).padding(.top, Gap.item)
                 }
@@ -129,7 +129,7 @@ struct SearchView: View {
                                             .help(w.help)
                                     }
                                     Text(h.why + " · in " + ((h.file.path as NSString).deletingLastPathComponent as NSString).lastPathComponent)
-                                        .font(.note).foregroundStyle(.secondary).lineLimit(1)
+                                        .font(.note).foregroundStyle(Theme.soft).lineLimit(1)
                                 }
                             }
                         }
@@ -147,7 +147,7 @@ struct SearchView: View {
                             if state.hiddenHitCount > 20 {
                                 Button("Show all \(state.hiddenHitCount)") { state.moreShown += state.hiddenHitCount }
                             }
-                            Text("less close matches").font(.caption).foregroundStyle(.secondary)
+                            Text("less close matches").font(.caption).foregroundStyle(Theme.soft)
                             Spacer()
                         }
                         .buttonStyle(.sheafLink).padding(.vertical, 6)

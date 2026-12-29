@@ -49,7 +49,7 @@ struct OverviewView: View {
                             HStack(alignment: .top, spacing: Gap.section) { kinds; recent }
                             if timelineIsUseful { timeline }
                             Label("Everything here was worked out on this Mac. No file content has left it.", systemImage: "lock.shield")
-                                .font(.note).foregroundStyle(.secondary)
+                                .font(.note).foregroundStyle(Theme.soft)
                         }
                         .padding(.horizontal, Gap.page).padding(.vertical, Gap.page)
                         .frame(maxWidth: 1240, alignment: .leading)
@@ -168,7 +168,7 @@ struct OverviewView: View {
         VStack(alignment: .leading, spacing: Gap.item) {
             BlockTitle(title: "Map of your files", link: "Open Graph") { state.graphPath = []; state.section = .graph }
             if bubbles.isEmpty {
-                Text("Appears once files are read.").font(.line).foregroundStyle(.secondary)
+                Text("Appears once files are read.").font(.line).foregroundStyle(Theme.soft)
                     .frame(maxWidth: .infinity, minHeight: 300, alignment: .topLeading)
             } else {
                 Canvas { ctx, size in
@@ -234,18 +234,18 @@ struct OverviewView: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text("\(files.count)").font(.system(size: 30, weight: .semibold)).monospacedDigit()
                 Text(busy.first.map { "files, all last changed in " + $0.start.formatted(.dateTime.month(.wide).year()) + "." } ?? "No dates yet.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.soft)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
           } else {
             Chart(months) { m in
                 BarMark(x: .value("Month", m.start, unit: .month), y: .value("Files", m.count))
-                    .foregroundStyle(Theme.accent)
+                    .foregroundStyle(Theme.link)
                     .cornerRadius(1)
             }
             .chartXAxis { AxisMarks(values: .stride(by: .month, count: 2)) { _ in AxisValueLabel(format: .dateTime.month(.abbreviated)) } }
             .frame(height: 170)
-            Text("By the date each file was last changed.").font(.caption).foregroundStyle(.secondary)
+            Text("By the date each file was last changed.").font(.caption).foregroundStyle(Theme.soft)
           }
         }
     }
@@ -266,7 +266,7 @@ struct OverviewView: View {
                         Text(f.name).font(.lineStrong).lineLimit(1).truncationMode(.middle)
                         Spacer(minLength: Gap.small)
                         Text(Date(timeIntervalSince1970: max(f.ctime, f.mtime)), format: .relative(presentation: .named))
-                            .font(.note).foregroundStyle(.secondary).lineLimit(1).fixedSize()
+                            .font(.note).foregroundStyle(Theme.soft).lineLimit(1).fixedSize()
                     }
                     .frame(height: 38).contentShape(Rectangle())
                 }
@@ -308,7 +308,7 @@ private struct Figure: View {
                     .lineLimit(1).minimumScaleFactor(0.7)
                     .contentTransition(.numericText()).animation(Motion.quick, value: value)
                 Text(title).font(.lineStrong).foregroundStyle(Theme.ink).underline(hover)
-                Text(detail).font(.note).foregroundStyle(.secondary).lineLimit(1)
+                Text(detail).font(.note).foregroundStyle(Theme.soft).lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
@@ -349,7 +349,7 @@ struct ValueTiles: View {
                 Figure(title: "Searchable now", value: "\(m.searchable)", detail: "of \(m.total) files") { state.section = .library }
             }
             Text("\(m.undoableChanges == 0 ? "Nothing moved yet" : "\(m.undoableChanges) \(m.undoableChanges == 1 ? "change" : "changes"), all undoable") · \(m.newThisWeek) new \(m.newThisWeek == 1 ? "file" : "files") this week · 0 bytes sent off this Mac")
-                .font(.note).foregroundStyle(.secondary)
+                .font(.note).foregroundStyle(Theme.soft)
         }
     }
 }
@@ -408,7 +408,7 @@ struct NounsCard: View {
         VStack(alignment: .leading, spacing: 0) {
             BlockTitle(title: "Search by people, places, things and ideas").padding(.bottom, Gap.small)
             line(first: Text(""), Text("In your files"), Text("You found")) { Text("Most mentioned") }
-                .font(.note).foregroundStyle(.secondary).frame(height: 24)
+                .font(.note).foregroundStyle(Theme.soft).frame(height: 24)
             names("People", "person", "person", usage.stats.searched["person"] ?? 0)
             names("Places", "mappin.and.ellipse", "place", usage.stats.searched["place"] ?? 0)
             names("Things", "shippingbox", "organisation", usage.stats.searched["thing"] ?? 0)
@@ -446,7 +446,7 @@ struct NounsCard: View {
             ForEach(top, id: \.entity.id) { t in
                 SealName(name: t.entity.name, type: t.entity.type, count: t.files) { state.show(entity: t.entity) }
             }
-            if top.isEmpty { Text("None yet").foregroundStyle(.secondary) }
+            if top.isEmpty { Text("None yet").foregroundStyle(Theme.soft) }
         }
         .frame(height: 46)
     }

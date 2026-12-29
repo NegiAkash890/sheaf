@@ -43,11 +43,11 @@ struct RootView: View {
                 }
                 if let n = state.undoNote {
                     HStack(spacing: 10) {
-                        SIcon("arrow.uturn.backward.circle.fill").foregroundStyle(Theme.accent)
+                        SIcon("arrow.uturn.backward.circle.fill").foregroundStyle(Theme.link)
                         Text(n.text).font(.callout).lineLimit(1).truncationMode(.middle)
                         Spacer()
                         Button(n.action) { state.runUndo() }.buttonStyle(.sheafSecondary).controlSize(.small)
-                        Button { state.undoNote = nil } label: { SIcon("xmark") }.buttonStyle(.plain).foregroundStyle(.secondary)
+                        Button { state.undoNote = nil } label: { SIcon("xmark") }.buttonStyle(.plain).foregroundStyle(Theme.soft)
                             .help("Dismiss. It stays in History, where it can still be undone.")
                     }
                     .padding(.horizontal, 14).padding(.vertical, 7)
@@ -56,11 +56,11 @@ struct RootView: View {
                 }
                 if state.shortcutTip {
                     HStack(spacing: 10) {
-                        SIcon("checkmark.circle.fill").foregroundStyle(Theme.accent)
+                        SIcon("checkmark.circle.fill").foregroundStyle(Theme.link)
                         Text("Found it. Next time, press \(state.quickShortcutLabel) in any app to search from there.").font(.callout)
                         Spacer()
                         Button("Try It") { state.shortcutTip = false; QuickPanel.shared.toggle(state: state) }.buttonStyle(.sheafSecondary).controlSize(.small)
-                        Button { state.shortcutTip = false } label: { SIcon("xmark") }.buttonStyle(.plain).foregroundStyle(.secondary)
+                        Button { state.shortcutTip = false } label: { SIcon("xmark") }.buttonStyle(.plain).foregroundStyle(Theme.soft)
                             .help("Dismiss").accessibilityLabel("Dismiss")
                     }
                     .padding(.horizontal, 14).padding(.vertical, 7)
@@ -117,7 +117,7 @@ struct RootView: View {
                         ShortcutHint(guide: .tips)
                     }
                     .fixedSize()
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(Theme.soft)
                 }
                 .padding(.horizontal, Gap.page).padding(.vertical, 7)
             }
@@ -228,7 +228,7 @@ struct RootView: View {
         VStack(alignment: .leading, spacing: 0) {
             sidebarHeading("Your shelf")
             if books.isEmpty {
-                Text("Collections you make or rename stand here.").font(.note).foregroundStyle(.secondary)
+                Text("Collections you make or rename stand here.").font(.note).foregroundStyle(Theme.soft)
                     .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 12).padding(.trailing, 12)
             } else {
                 ForEach(books) { c in
@@ -477,9 +477,9 @@ struct ProgressPanel: View {
                     Text(ping.text).font(.lineStrong).foregroundStyle(Theme.ink)
                 } else {
                     Text(current.map { ProgressPanel.steps[$0].title } ?? "Working").font(.lineStrong).foregroundStyle(Theme.ink)
-                    if let p = state.progress { Text("\(Int((p * 100).rounded()))%").font(.line).monospacedDigit().foregroundStyle(.secondary) }
+                    if let p = state.progress { Text("\(Int((p * 100).rounded()))%").font(.line).monospacedDigit().foregroundStyle(Theme.soft) }
                 }
-                SheafIcons.sized("chevron.up", 14).foregroundStyle(.secondary).padding(.trailing, 14)
+                SheafIcons.sized("chevron.up", 14).foregroundStyle(Theme.soft).padding(.trailing, 14)
             }
             .modifier(FloatingCard())
         }
@@ -496,7 +496,7 @@ struct ProgressPanel: View {
                     Spacer(minLength: 0)
                     if !done, state.progress != nil { Button("Stop") { state.cancel() }.buttonStyle(.sheafSecondary).controlSize(.small) }
                     Button { withAnimation(.easeOut(duration: 0.2)) { minimised = true } } label: { SheafIcons.sized("minus", 15).frame(width: 24, height: 24).contentShape(Rectangle()) }
-                        .buttonStyle(.plain).foregroundStyle(.secondary).help("Fold this away").accessibilityLabel("Fold this away")
+                        .buttonStyle(.plain).foregroundStyle(Theme.soft).help("Fold this away").accessibilityLabel("Fold this away")
                 }
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(Array(ProgressPanel.steps.enumerated()), id: \.offset) { i, s in stepLine(i, s.title) }
@@ -504,19 +504,19 @@ struct ProgressPanel: View {
                 Spacer(minLength: 0)
                 if done {
                     let n = state.clusters.count
-                    Text("\(n) \(n == 1 ? "collection" : "collections") from \(state.files.filter { !$0.missing }.count) files").font(.note).foregroundStyle(.secondary).monospacedDigit()
+                    Text("\(n) \(n == 1 ? "collection" : "collections") from \(state.files.filter { !$0.missing }.count) files").font(.note).foregroundStyle(Theme.soft).monospacedDigit()
                 } else {
                     if let d = detail, d.range(of: "^\\d+ of \\d+$", options: .regularExpression) == nil {
-                        Text(d).font(.note).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                        Text(d).font(.note).foregroundStyle(Theme.soft).lineLimit(1).truncationMode(.middle)
                     }
                     HStack {
                         Text(count ?? state.progress.map { "\(Int(($0 * 100).rounded()))%" } ?? "").monospacedDigit()
                         Spacer(minLength: Gap.small)
                         if let s = state.secondsLeft { Text(timeLeft(s)) }
                     }
-                    .font(.note).foregroundStyle(.secondary)
+                    .font(.note).foregroundStyle(Theme.soft)
                     if state.resumedRun {
-                        Text("Picking up where it stopped. Nothing is read twice.").font(.note).foregroundStyle(Theme.accent).fixedSize(horizontal: false, vertical: true)
+                        Text("Picking up where it stopped. Nothing is read twice.").font(.note).foregroundStyle(Theme.link).fixedSize(horizontal: false, vertical: true)
                     }
                     // A long first read (or a model download) is a good moment to see what Sheaf does.
                     if ((state.secondsLeft ?? 0) > 60 || state.settingUp) && !state.isSample && SampleLibrary.available {
@@ -536,13 +536,13 @@ struct ProgressPanel: View {
         let past = done || (current ?? -1) > i, now = !done && current == i
         return HStack(spacing: Gap.small) {
             Group {
-                if past { SheafIcons.sized("checkmark", 14).foregroundStyle(Theme.accent) }
+                if past { SheafIcons.sized("checkmark", 14).foregroundStyle(Theme.link) }
                 else if now { Circle().fill(Theme.accent).frame(width: 9, height: 9) }
                 else { Circle().strokeBorder(Theme.accent.opacity(0.45), lineWidth: 1.5).frame(width: 9, height: 9) }
             }
             .frame(width: 16, height: 18)
             Text(i == 1 && state.settingUp ? "Downloading the AI · \(Int(((state.setupFraction ?? 0) * 100).rounded()))%" : title)
-                .font(now ? .lineStrong : .line).foregroundStyle(now ? Theme.ink : Color.secondary).lineLimit(1)
+                .font(now ? .lineStrong : .line).foregroundStyle(now ? Theme.ink : Theme.soft).lineLimit(1)
             Spacer(minLength: Gap.hair)
             if let u = unlock(i), past || (now && i == 4) {
                 Button(u.title) { u.go() }.buttonStyle(.sheafLink).font(.noteStrong).fixedSize()
@@ -634,7 +634,7 @@ struct SidebarRow: View {
                     Spacer(minLength: 0)
                     if badge > 0 {
                         Text("\(badge)").font(.caption.weight(.medium)).monospacedDigit()
-                            .foregroundStyle(selected ? Theme.markText : Color.secondary)
+                            .foregroundStyle(selected ? Theme.markText : Theme.soft)
                     }
                 }
             }
@@ -667,7 +667,7 @@ struct SidebarRow: View {
 struct StatusLine: View {
     @ObservedObject private var activity = Activity.shared
     var body: some View {
-        Text(activity.status).font(.callout).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+        Text(activity.status).font(.callout).foregroundStyle(Theme.soft).lineLimit(1).truncationMode(.middle)
     }
 }
 

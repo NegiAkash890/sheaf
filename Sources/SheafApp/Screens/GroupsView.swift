@@ -19,6 +19,10 @@ struct GroupsView: View {
         nonmutating set { state.openBook = newValue }
     }
     @State private var lifeAreas = false
+    @State private var chapterName: ChapterName?
+    /// Chapters that are folded away, and the one files are held over.
+    @State private var closed: Set<String> = []
+    @State private var chapterTarget: String?
     @State private var groupFilter = ""
     @State private var cache = GroupsCache()
     /// A group dropped on another: what to do is asked in a sheet.
@@ -319,8 +323,10 @@ struct GroupsView: View {
             VStack(alignment: .leading, spacing: Gap.inside) {
                 if !few { Button { state.stepUp { $0.openBook = nil } } label: { Label("All collections", systemImage: "chevron.left") }.buttonStyle(.sheafLink).font(.lineStrong) }
                 heading(id, c, ids: ids, allPicked: allPicked)
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 330), spacing: Gap.page, alignment: .top)], alignment: .leading, spacing: 0) {
-                    ForEach(shown) { f in row(f, group: c?.id, loose: c?.weakIDs.contains(f.id) ?? false) }
+                if let c, let lines = state.contents[c.id], lines.count > 1 || (lines.first?.asks == true && state.doubts[c.id] == nil) {
+                    chapters(c, lines, shown: shown)
+                } else {
+                    grid(shown, c)
                 }
                 if let c {
                     let more = state.suggestions.filter { $0.clusterID == c.id }
@@ -341,7 +347,140 @@ struct GroupsView: View {
             .frame(maxWidth: .infinity, alignment: .topLeading)
         }
         .id(id)
+        .task(id: "\(id)|\(state.clustersRevision)|\(state.chaptersRevision)") { if id != Self.looseID { await state.loadContents(id) } }
+        .sheet(item: $chapterName) { n in chapterDialog(n) }
         .dropDestination(for: String.self) { items, _ in drop(items, on: c?.id) }
+    }
+
+    func grid(_ files: [FileRecord], _ c: Cluster?, chapter: [String]? = nil) -> some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 330), spacing: Gap.page, alignment: .top)], alignment: .leading, spacing: 0) {
+            ForEach(files) { f in row(f, group: c?.id, loose: c?.weakIDs.contains(f.id) ?? false, chapter: chapter) }
+        }
+    }
+
+    // MARK: Chapters
+
+    /// The book divided into chapters, and those into smaller ones. One question at a time: the next part worth dividing.
+    @ViewBuilder func chapters(_ c: Cluster, _ lines: [ChapterLine], shown: [FileRecord]) -> some View {
+        let byID = Dictionary(shown.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let ask = state.doubts[c.id] == nil ? lines.first { $0.asks } : nil
+        let hidden: [[String]] = lines.filter { !$0.path.isEmpty && !$0.leftOver && closed.contains("\(c.id)|" + $0.id) }.map(\.path)
+        ForEach(lines) { line in
+            if !Self.isInside(line, hidden) {
+                VStack(alignment: .leading, spacing: Gap.small) {
+                    if line.depth > 0 { chapterTitle(c, line) }
+                    if line.id == ask?.id { divideSlip(c, line) }
+                    if !hidden.contains(line.path) || line.leftOver { grid(line.files.compactMap { byID[$0] }, c, chapter: line.path) }
+                }
+                .padding(.leading, CGFloat(max(0, line.depth - 1)) * Gap.panel)
+            }
+        }
+    }
+
+    /// Whether a line is in a chapter that is folded away.
+    static func isInside(_ line: ChapterLine, _ folded: [[String]]) -> Bool {
+        folded.contains { shut in
+            guard line.path.starts(with: shut) else { return false }
+            return line.path.count > shut.count || line.leftOver
+        }
+    }
+
+    func chapterActions(_ c: Cluster, _ line: ChapterLine) -> [StampAction] {
+        guard !line.leftOver else { return [] }
+        var out = [StampAction("Rename", "pencil") { chapterName = ChapterName(collection: c, path: line.path, rename: true) },
+                   StampAction("New Chapter Inside", "folder.badge.plus") { chapterName = ChapterName(collection: c, path: line.path, rename: false) }]
+        if state.isOwnChapter(line.path, of: c) { out.append(StampAction("Remove Chapter", "xmark.circle") { state.removeChapter(line.path, of: c) }) }
+        return out
+    }
+
+    func chapterTitle(_ c: Cluster, _ line: ChapterLine) -> some View {
+        let key = "\(c.id)|" + line.id, shut = closed.contains(key)
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: Gap.small) {
+                Text(line.title).font(line.depth == 1 ? .blockTitle : .system(size: 16, weight: .semibold)).foregroundStyle(line.leftOver ? Theme.soft : Theme.ink)
+                    .onTapGesture(count: 2) { if !line.leftOver { chapterName = ChapterName(collection: c, path: line.path, rename: true) } }
+                    .help(line.leftOver ? "These files do not say where they go. Drag them to a chapter." : "Double-click to rename")
+                    .accessibilityAddTraits(.isHeader)
+                Text("\(line.total)").font(.line).monospacedDigit().foregroundStyle(Theme.soft)
+                Spacer(minLength: Gap.small)
+                if !line.leftOver {
+                    if line.by != nil || !line.choices.isEmpty { divideMenu(c, line) }
+                    Button { withAnimation(Motion.standard) { if shut { closed.remove(key) } else { closed.insert(key) } } } label: {
+                        SheafIcons.sized("chevron.down", 14).rotationEffect(.degrees(shut ? -90 : 0)).frame(width: 24, height: 24).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain).foregroundStyle(Theme.soft).help(shut ? "Open" : "Fold away").accessibilityLabel(shut ? "Open \(line.title)" : "Fold \(line.title) away")
+                }
+            }
+            Rule(strong: line.depth == 1)
+        }
+        .padding(.top, line.depth == 1 ? Gap.inside : Gap.hair)
+        .background(chapterTarget == key ? Theme.sage : .clear)
+        .contentShape(Rectangle())
+        .dropDestination(for: String.self) { items, _ in line.leftOver ? drop(items, on: c.id) : drop(items, in: line.path, of: c) } isTargeted: { on in
+            chapterTarget = on && !line.leftOver ? key : (chapterTarget == key ? nil : chapterTarget)
+        }
+        .rightClickCard { done in
+            StampSheet(actions: chapterActions(c, line), done: done).background(Theme.page)
+        }
+    }
+
+    func divideMenu(_ c: Cluster, _ line: ChapterLine) -> some View {
+        Menu {
+            ForEach(line.choices) { choice in Button(choice.facet.title) { state.divide(c, line.path, by: choice.facet) } }
+            if line.by != nil { Button("Put back together") { state.divide(c, line.path, by: nil) } }
+        } label: { Text(line.by?.title ?? "Divide").font(.lineStrong).foregroundStyle(Theme.link) }
+            .plainMenu().help(line.by == nil ? "Divide this into smaller chapters" : "How this part is divided")
+    }
+
+    /// The question: how to divide this part, with what each answer would give.
+    func divideSlip(_ c: Cluster, _ line: ChapterLine) -> some View {
+        VStack(alignment: .leading, spacing: Gap.item) {
+            Text(line.path.isEmpty ? "How should this book be divided?" : "And inside \(line.title)?").font(.lineStrong)
+            HStack(alignment: .top, spacing: Gap.small) {
+                ForEach(line.choices.prefix(3)) { choice in
+                    Button { state.divide(c, line.path, by: choice.facet) } label: {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(choice.facet.title).font(.lineStrong).foregroundStyle(Theme.ink)
+                            Text(choice.parts.prefix(3).map { "\($0.name) \($0.count)" }.joined(separator: ", ") + (choice.parts.count > 3 ? " and \(choice.parts.count - 3) more" : ""))
+                                .font(.note).foregroundStyle(Theme.soft).lineLimit(2).multilineTextAlignment(.leading)
+                        }
+                        .padding(Gap.item).frame(maxWidth: 240, alignment: .topLeading).frame(minHeight: 72, alignment: .topLeading)
+                        .background(Theme.card).clipShape(RoundedRectangle(cornerRadius: 4)).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            HStack(spacing: Gap.inside) {
+                Button("Make my own chapters") { chapterName = ChapterName(collection: c, path: line.path, rename: false) }
+                Button("Leave it whole") { state.leaveWhole(c, line.path) }
+            }
+            .buttonStyle(.plain).font(.lineStrong).underline()
+        }
+        .foregroundStyle(Theme.markText)
+        .padding(Gap.inside).frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.mark).environment(\.colorScheme, .light)
+    }
+
+    struct ChapterName: Identifiable { let collection: Cluster, path: [String], rename: Bool; var id: String { "\(rename)|" + ChapterBook.key(path) } }
+
+    func chapterDialog(_ n: ChapterName) -> some View {
+        let ids = Array(picked).filter(Set(n.collection.memberIDs).contains)
+        return NameDialog(n.rename ? "Rename chapter" : "New chapter",
+                          message: n.rename || ids.isEmpty ? "" : "The \(ids.count) selected \(ids.count == 1 ? "file goes" : "files go") into it.",
+                          prompt: "Chapter name", start: n.rename ? state.chapterTitle(n.path, of: n.collection) : "", confirm: n.rename ? "Rename" : "Create",
+                          art: { _ in Book(label: n.collection.label, count: n.collection.memberIDs.count, cloth: state.cloth(n.collection.id), width: 116) }) { name in
+            if n.rename { state.renameChapter(n.path, to: name, of: n.collection) }
+            else { state.addChapter(name, in: n.path, of: n.collection, with: ids); picked = [] }
+        }
+    }
+
+    func drop(_ items: [String], in path: [String], of c: Cluster) -> Bool {
+        guard !items.contains(where: { $0.hasPrefix("group:") }) else { return drop(items, on: c.id) }
+        let ids = items.flatMap { $0.split(separator: ",") }.compactMap { Int64($0) }
+        guard !ids.isEmpty else { return false }
+        state.put(ids, in: path, of: c)
+        picked = []
+        return true
     }
 
     func moveList(_ m: MoveRequest) -> some View {
@@ -395,7 +534,7 @@ struct GroupsView: View {
             if let c, let d = state.doubts[c.id] {
                 DoubtSlip(collection: c, doubt: d, next: state.doubtful.first { $0.id != c.id }) { renaming = c } go: { opened = $0 }
             }
-            if !line.isEmpty { Text(line).font(.line).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).help(c?.rationale ?? "") }
+            if !line.isEmpty { Text(line).font(.line).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true).help(c?.rationale ?? "") }
         }
     }
 
@@ -420,8 +559,8 @@ struct GroupsView: View {
                 .popover(isPresented: Binding(get: { combineFrom == id }, set: { if !$0 { combineFrom = nil } }), arrowEdge: .bottom) { combineList(id) }
                 .help("Combine with another collection, or move files between them")
             if let c {
-                Button("Show in Graph") { state.showInGraph(group: c.id) }.buttonStyle(.sheafSecondary)
-                    .help("See which other collections this one is tied to, and why")
+                Button("New Chapter") { chapterName = ChapterName(collection: c, path: [], rename: false) }.buttonStyle(.sheafSecondary).disabled(c.label.isEmpty)
+                    .help("Divide this collection. Selected files go into the new chapter, and you can drag others to it.")
                 Button("Make a folder") { state.gather(c.id) }.buttonStyle(.sheafPrimary).disabled(c.label.isEmpty)
                     .help("Gather these files into one folder. You review the moves before anything happens.")
             }
@@ -439,7 +578,7 @@ struct GroupsView: View {
 
     func suggestionRow(_ s: GroupSuggestion) -> some View {
         HStack(spacing: 6) {
-            SIcon("sparkle").foregroundStyle(.secondary).frame(width: 16)
+            SIcon("sparkle").foregroundStyle(Theme.soft).frame(width: 16)
             if let f = state.allFiles[s.fileID] {
                 FileIcon(path: f.path, size: 16)
                 Button(f.name) { state.selectedFileID = f.id }.buttonStyle(.plain).lineLimit(1).previewOnHover(f.id)
@@ -452,38 +591,32 @@ struct GroupsView: View {
     }
 
     var selectionBar: some View {
-        HStack(spacing: 14) {
-            Text("\(picked.count) selected").font(.callout.weight(.semibold))
-            Menu {
-                ForEach(state.clusters) { c in
-                    Button(c.label.isEmpty ? "Unnamed collection" : c.label) { state.move(Array(picked), toGroup: c.id); picked = [] }
-                }
-            } label: { Label("Move to", systemImage: "arrow.right.circle") }
-                .menuStyle(.borderlessButton).fixedSize()
+        HStack(spacing: Gap.hair) {
+            Text(picked.count == 1 ? "1 file" : "\(picked.count) files").font(.lineStrong).foregroundStyle(Theme.ink).monospacedDigit().padding(.trailing, Gap.item)
+            // The list of collections has their books and a filter, and opens for one file or for fifty.
+            Button { moving = MoveRequest(ids: Array(picked), from: opened) } label: { Label("Move", systemImage: "arrow.right.circle") }
                 .help("Move the selected files into another collection")
             Button { naming = true } label: { Label("New Collection", systemImage: "plus.square.on.square") }
                 .help("Make a new collection from the selected files")
-            Button { state.move(Array(picked), toGroup: nil); picked = [] } label: { Label("Ungroup", systemImage: "minus.circle") }
+            Button { state.move(Array(picked), toGroup: nil); picked = [] } label: { Label("Take Out", systemImage: "minus.circle") }
                 .help("Take the selected files out of their collections")
             Button { let ids = Array(picked); picked = []; state.askToTrash(ids) } label: { Label("Trash", systemImage: "trash") }
                 .help("Move the selected files to the Trash. You can put them back.")
             Spacer()
-            Button { picked = [] } label: { SIcon("xmark.circle.fill").foregroundStyle(.secondary) }
-                .help("Clear the selection")
+            Button { picked = [] } label: { SIcon("xmark") }.help("Clear the selection").accessibilityLabel("Clear the selection")
         }
-        .buttonStyle(.borderless)
+        .buttonStyle(.sheafStrip)
         .labelStyle(.titleAndIcon)
-        .font(.callout)
-        .padding(.horizontal, Gap.page).padding(.vertical, 10)
+        .padding(.horizontal, Gap.page - 10).padding(.vertical, 7)
         .background(Theme.sage)
     }
 
-    func row(_ f: FileRecord, group: Int64?, loose: Bool = false) -> some View {
+    func row(_ f: FileRecord, group: Int64?, loose: Bool = false, chapter: [String]? = nil) -> some View {
         VStack(spacing: 0) {
             HStack(spacing: Gap.item) {
                 Button { tick(f) } label: {
                     SheafIcons.sized(picked.contains(f.id) ? "checkmark.circle.fill" : "circle", 19)
-                        .foregroundStyle(picked.contains(f.id) ? Theme.accent : Color.secondary.opacity(0.6))
+                        .foregroundStyle(picked.contains(f.id) ? Theme.link : Theme.soft)
                         .frame(width: 24, height: 30).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).accessibilityLabel(picked.contains(f.id) ? "Deselect file" : "Select file")
@@ -496,7 +629,7 @@ struct GroupsView: View {
                             Text("Loose fit").font(.note).foregroundStyle(Theme.markText)
                                 .padding(.horizontal, 7).padding(.vertical, 3).background(Theme.mark)
                                 .help("Linked to only a few files here. Drag it to a better collection, or leave it.")
-                        } else if let t = f.docType { Text(t).font(.note).foregroundStyle(.secondary).lineLimit(1) }
+                        } else if let t = f.docType { Text(t).font(.note).foregroundStyle(Theme.soft).lineLimit(1) }
                     }
                     .contentShape(Rectangle())
                 }
@@ -510,7 +643,10 @@ struct GroupsView: View {
         .opacity(highlight.matches(f) ? 1 : 0.15)
         .previewOnHover(f.id)
         .draggable(payload(f))
-        .dropDestination(for: String.self) { items, _ in drop(items, on: group) }
+        .dropDestination(for: String.self) { items, _ in
+            if let chapter, let c = openCluster { return drop(items, in: chapter, of: c) }
+            return drop(items, on: group)
+        }
         .rightClickCard { done in
             let ids = picked.contains(f.id) ? Array(picked) : [f.id]
             FileCard(ids: ids, more: fileActions(ids, group), done: done)
@@ -602,7 +738,7 @@ struct MergeSheet: View {
             }
 
             Text("Files stay where they are on disk. Undo reverses it.")
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.caption).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
             HStack {
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction).buttonStyle(.sheafSecondary)
@@ -662,11 +798,11 @@ struct MergeSheet: View {
             let n = link?.links ?? 0
             HStack(alignment: .top, spacing: 6) {
                 SIcon(n >= 3 ? "checkmark.circle.fill" : (n > 0 ? "circle.lefthalf.filled" : "exclamationmark.triangle.fill"))
-                    .foregroundStyle(n >= 3 ? Theme.accent : (n > 0 ? Color.secondary : Theme.rustText))
+                    .foregroundStyle(n >= 3 ? Theme.link : (n > 0 ? Theme.soft : Theme.rustText))
                 Text(n >= 3 ? "Closely related: \(n) pairs of files are similar in meaning."
                      : n > 0 ? "Loosely related: \(n == 1 ? "1 pair" : "\(n) pairs") of files are similar."
                      : "Sheaf sees nothing in common between these collections. Combining them makes a mixed collection; moving some files may fit better.")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(.callout).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -676,12 +812,12 @@ struct MergeSheet: View {
     @ViewBuilder var allPane: some View {
         if targetIsLoose {
             Text("All \(sourceFiles.count) files leave “\(label(from))”, which goes away. Sheaf won't put them back in a collection on its own.")
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.callout).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
         } else {
             VStack(alignment: .leading, spacing: 8) {
                 Text(sourceIsLoose ? "All \(sourceFiles.count) loose files join “\(label(to))”."
                      : "One collection of \(Set(sourceFiles + targetFiles).count) files. Name it:")
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(.callout).foregroundStyle(Theme.soft)
                 if !sourceIsLoose {
                 Picker("", selection: $nameChoice) {
                     Text("Keep “\(label(to))”").tag(NameChoice.target)
@@ -709,7 +845,7 @@ struct MergeSheet: View {
         let leftEnds = (sourceFiles + targetFiles).filter { !onRight.contains($0) }
         let rightEnds = (sourceFiles + targetFiles).filter { onRight.contains($0) }
         return VStack(alignment: .leading, spacing: 8) {
-            Text("Click a file to send it to the other side.").font(.callout).foregroundStyle(.secondary)
+            Text("Click a file to send it to the other side.").font(.callout).foregroundStyle(Theme.soft)
             HStack(alignment: .top, spacing: 10) {
                 column(from, files: leftEnds, toRight: true)
                 column(to, files: rightEnds, toRight: false)
@@ -733,7 +869,7 @@ struct MergeSheet: View {
                 SmallBook(color: tint(id), size: 16)
                 Text(label(id)).font(.caption.weight(.semibold)).lineLimit(1)
                 Spacer()
-                Text("\(files.count)").font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                Text("\(files.count)").font(.caption).foregroundStyle(Theme.soft).monospacedDigit()
             }
             List(files, id: \.self) { fid in
                 let f = state.allFiles[fid]
@@ -742,12 +878,12 @@ struct MergeSheet: View {
                     if toRight { onRight.insert(fid) } else { onRight.remove(fid) }
                 } label: {
                     HStack(spacing: 6) {
-                        if !toRight { SIcon("arrow.left").font(.caption2).foregroundStyle(.secondary) }
+                        if !toRight { SIcon("arrow.left").font(.caption2).foregroundStyle(Theme.soft) }
                         if let f { FileIcon(path: f.path, size: 16) }
                         Text(f?.name ?? "").lineLimit(1).truncationMode(.middle)
                             .fontWeight(moved ? .semibold : .regular)
                         Spacer(minLength: 0)
-                        if toRight { SIcon("arrow.right").font(.caption2).foregroundStyle(.secondary) }
+                        if toRight { SIcon("arrow.right").font(.caption2).foregroundStyle(Theme.soft) }
                     }
                     .contentShape(Rectangle())
                 }
@@ -766,7 +902,7 @@ struct MergeSheet: View {
         return VStack(alignment: .leading, spacing: 8) {
             SheafField(prompt: "Name of the new collection", text: $newName, icon: nil)
             if taken(newName, besides: []) { warning("A collection called “\(newName.trimmingCharacters(in: .whitespaces))” already exists.") }
-            Text("Tick the files for the new group. The rest stay where they are.").font(.callout).foregroundStyle(.secondary)
+            Text("Tick the files for the new group. The rest stay where they are.").font(.callout).foregroundStyle(Theme.soft)
             List(all, id: \.self) { fid in
                 let f = state.allFiles[fid]
                 Toggle(isOn: Binding(get: { picked.contains(fid) }, set: { if $0 { picked.insert(fid) } else { picked.remove(fid) } })) {

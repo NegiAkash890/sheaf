@@ -353,7 +353,7 @@ struct GraphView: View {
             let path = state.graphPath
             let start = max(0, path.count - 3)
             if start > 0 {
-                Text("›").foregroundStyle(.tertiary)
+                Text("›").foregroundStyle(Theme.soft)
                 // The steps that do not fit, in a menu, so any of them is one click away.
                 Menu("…") {
                     ForEach(Array(path.enumerated()).prefix(start), id: \.offset) { i, p in
@@ -364,7 +364,7 @@ struct GraphView: View {
                 .help("Earlier steps")
             }
             ForEach(Array(path.enumerated()).dropFirst(start), id: \.offset) { i, p in
-                Text("›").foregroundStyle(.tertiary)
+                Text("›").foregroundStyle(Theme.soft)
                 if i == path.count - 1, case .group(let id) = p, let c = state.clusters.first(where: { $0.id == id }) {
                     EditableName(collection: c, font: .lineStrong).foregroundStyle(Theme.ink)
                         .rightClickCard { done in BookCard(collection: c, actions: state.bookActions(c, here: .graph), done: done) }
@@ -377,7 +377,7 @@ struct GraphView: View {
             findField
             Button { showLegend.toggle() } label: { SIcon("questionmark.circle") }
                 .accessibilityLabel("Help").help("How to read the graph")
-                .buttonStyle(.plain).foregroundStyle(.secondary).help("How to read the Graph")
+                .buttonStyle(.plain).foregroundStyle(Theme.soft).help("How to read the Graph")
                 .popover(isPresented: $showLegend, arrowEdge: .bottom) { legend }
         }
         .font(.line)
@@ -388,7 +388,7 @@ struct GraphView: View {
         Button { jump(toDepth: depth) } label: {
             Text(text.count > 28 ? String(text.prefix(26)) + "…" : text)
                 .fontWeight(current ? .semibold : .regular)
-                .foregroundStyle(current ? Theme.ink : Theme.accent).lineLimit(1)
+                .foregroundStyle(current ? Theme.ink : Theme.link).lineLimit(1)
         }
         .buttonStyle(.plain)
         .allowsHitTesting(!current)
@@ -438,7 +438,7 @@ struct GraphView: View {
                                     else { PageIcon(ext: (m.label as NSString).pathExtension, size: 18) }
                                     VStack(alignment: .leading, spacing: 0) {
                                         Text(m.label).lineLimit(1)
-                                        Text(m.detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                        Text(m.detail).font(.caption).foregroundStyle(Theme.soft).lineLimit(1)
                                     }
                                     Spacer(minLength: 0)
                                 }
@@ -517,8 +517,8 @@ struct GraphView: View {
         HStack {
             Text(t).font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: Gap.small)
-            if let n { Text("\(n)").font(.line).monospacedDigit().foregroundStyle(.secondary) }
-            if let help { SIcon("info.circle").foregroundStyle(.secondary).help(help) }
+            if let n { Text("\(n)").font(.line).monospacedDigit().foregroundStyle(Theme.soft) }
+            if let help { SIcon("info.circle").foregroundStyle(Theme.soft).help(help) }
         }
         .padding(.horizontal, Gap.panel).padding(.top, Gap.inside).padding(.bottom, Gap.hair)
     }
@@ -529,7 +529,7 @@ struct GraphView: View {
                 LazyVStack(alignment: .leading, spacing: 4) {
                     if g.misplaced.isEmpty && g.unconnected.isEmpty {
                         Text("Nothing stands out.")
-                            .font(.callout).foregroundStyle(.secondary).padding(Gap.panel)
+                            .font(.callout).foregroundStyle(Theme.soft).padding(Gap.panel)
                     }
                     if !g.misplaced.isEmpty {
                         sectionTitle("Possibly in the wrong collection", g.misplaced.count,
@@ -552,7 +552,7 @@ struct GraphView: View {
                                 Spacer(minLength: 4)
                                 revealButton(id)
                                 Button { state.askToTrash([id]) } label: { SIcon("trash") }
-                                    .buttonStyle(.plain).foregroundStyle(.secondary).help("Move to the Trash. You can put it back.")
+                                    .buttonStyle(.plain).foregroundStyle(Theme.soft).help("Move to the Trash. You can put it back.")
                             }
                             .padding(.horizontal, Gap.panel).padding(.vertical, 3)
                         }
@@ -589,6 +589,7 @@ struct GraphView: View {
         .foregroundStyle(Theme.markText)
         .padding(.horizontal, Gap.item).padding(.vertical, Gap.small)
         .background(Theme.mark)
+        .environment(\.colorScheme, .light)
     }
 
     func groupPanel(_ gid: Int64, _ g: GraphInsights) -> some View {
@@ -610,7 +611,7 @@ struct GraphView: View {
                                         Spacer(minLength: 0)
                                     }
                                     ForEach(g.whyLinked(gid, other), id: \.self) { w in
-                                        Text(w).font(.note).foregroundStyle(.secondary).lineLimit(2).padding(.leading, 24)
+                                        Text(w).font(.note).foregroundStyle(Theme.soft).lineLimit(2).padding(.leading, 24)
                                     }
                                 }
                                 .font(.callout).contentShape(Rectangle())
@@ -624,7 +625,7 @@ struct GraphView: View {
                             if wrong.contains(id) { Text("?").font(.noteStrong).foregroundStyle(Theme.markText).frame(width: 16, height: 16).background(Theme.mark).help("May belong in another collection") }
                             fileButton(id)
                             Spacer()
-                            Text("\((g.adjacency[id] ?? []).count) links").font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                            Text("\((g.adjacency[id] ?? []).count) links").font(.caption).monospacedDigit().foregroundStyle(Theme.soft)
                                 .help("Related to \((g.adjacency[id] ?? []).count) other files")
                                 .help("Connections")
                         }
@@ -644,7 +645,7 @@ struct GraphView: View {
                 if let grp = g.groupOf[id] {
                     BookName(label: groupName[grp] ?? "", cloth: state.cloth(grp)) { go(.group(grp)) }
                 } else {
-                    Text("Not in a collection").foregroundStyle(.secondary)
+                    Text("Not in a collection").foregroundStyle(Theme.soft)
                 }
                 Spacer()
                 Button("Preview") { state.selectedFileID = id; state.hoveredFileID = id; state.togglePreview() }.buttonStyle(.sheafLink)
@@ -657,7 +658,7 @@ struct GraphView: View {
                 LazyVStack(alignment: .leading, spacing: 4) {
                     if ns.isEmpty {
                         Text("Nothing else here shares meaning or names with this file.")
-                            .font(.callout).foregroundStyle(.secondary).padding(Gap.panel)
+                            .font(.callout).foregroundStyle(Theme.soft).padding(Gap.panel)
                     } else {
                         sectionTitle("Related files", ns.count, help: "Strongest first. The reasons come from the file contents: similar meaning, or the same names mentioned.")
                         ForEach(Array(ns.enumerated()), id: \.element.id) { i, n in
@@ -668,7 +669,7 @@ struct GraphView: View {
                                     if let grp = g.groupOf[n.fileID] { SmallBook(cloth: state.cloth(grp)).help(groupName[grp] ?? "") }
                                 }
                                 ForEach(n.reasons, id: \.self) { r in
-                                    Text(r).font(.note).foregroundStyle(.secondary).padding(.leading, 27)
+                                    Text(r).font(.note).foregroundStyle(Theme.soft).padding(.leading, 27)
                                 }
                             }
                             .padding(.horizontal, Gap.panel).padding(.vertical, 4)
@@ -733,7 +734,7 @@ struct GraphView: View {
         Button {
             if let f = state.allFiles[id] { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: f.path)]) }
         } label: { SIcon("magnifyingglass") }
-            .buttonStyle(.plain).foregroundStyle(.secondary).help("Show in Finder")
+            .buttonStyle(.plain).foregroundStyle(Theme.soft).help("Show in Finder")
     }
 
     // MARK: Moving files between groups
@@ -1221,14 +1222,14 @@ struct GraphView: View {
             let short = name.count > 26 ? String(name.prefix(24)) + "…" : name
             // Mostly above or below the centre: the name sits above or below the dot, clear of its line.
             let anchor: UnitPoint = abs(dy) > abs(dx) * 2 ? (dy < 0 ? .bottom : .top) : (dx >= 0 ? .leading : .trailing)
-            ctx.draw(Text(short).font(.system(size: n.dimmed ? 9.5 : 11, weight: n.dimmed ? .regular : .medium)).foregroundStyle(n.dimmed ? .secondary : .primary),
+            ctx.draw(Text(short).font(.system(size: n.dimmed ? 9.5 : 11, weight: n.dimmed ? .regular : .medium)).foregroundStyle(n.dimmed ? Theme.soft : .primary),
                      at: at, anchor: anchor)
         }
     }
 
     /// Text centred under a point, wrapped to at most two lines within `width`.
     func label(_ ctx: inout GraphicsContext, _ text: String, at: CGPoint, width: CGFloat, size: CGFloat, weight: Font.Weight, secondary: Bool) {
-        let t = Text(text).font(.system(size: size, weight: weight)).foregroundStyle(secondary ? .secondary : .primary)
+        let t = Text(text).font(.system(size: size, weight: weight)).foregroundStyle(secondary ? Theme.soft : .primary)
         let resolved = ctx.resolve(t)
         let sz = resolved.measure(in: CGSize(width: width, height: size * 2.6))
         ctx.draw(resolved, in: CGRect(x: at.x - sz.width / 2, y: at.y, width: sz.width, height: min(sz.height, size * 2.6)))
@@ -1237,7 +1238,7 @@ struct GraphView: View {
     func tooltip(_ ctx: inout GraphicsContext, _ lines: [String], at p: CGPoint, bounds size: CGSize) {
         guard !lines.isEmpty else { return }
         let texts = lines.enumerated().map { i, l in
-            ctx.resolve(Text(l).font(.system(size: 11, weight: i == 0 ? .semibold : .regular)).foregroundStyle(i == 0 ? .primary : .secondary))
+            ctx.resolve(Text(l).font(.system(size: 11, weight: i == 0 ? .semibold : .regular)).foregroundStyle(i == 0 ? .primary : Theme.soft))
         }
         let sizes = texts.map { $0.measure(in: CGSize(width: 300, height: 60)) }
         let w = (sizes.map(\.width).max() ?? 0) + 16

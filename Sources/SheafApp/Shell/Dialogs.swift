@@ -64,7 +64,7 @@ struct SheafDialog<Art: View, Extra: View>: View {
                 Text(title).font(.system(size: 22, weight: .semibold)).tracking(-0.3).foregroundStyle(Theme.ink)
                     .lineLimit(3).truncationMode(.middle).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
                 if !message.isEmpty {
-                    Text(message).font(.line).foregroundStyle(.secondary).lineSpacing(2).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+                    Text(message).font(.line).foregroundStyle(Theme.soft).lineSpacing(2).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
                 }
                 extra
                 Spacer(minLength: Gap.inside)
@@ -217,7 +217,7 @@ struct PickRow<Icon: View>: View {
                     icon
                     Text(name).font(.lineStrong).foregroundStyle(Theme.ink).lineLimit(1).truncationMode(.middle)
                     Spacer(minLength: Gap.small)
-                    if !note.isEmpty { Text(note).font(.note).foregroundStyle(.secondary).monospacedDigit() }
+                    if !note.isEmpty { Text(note).font(.note).foregroundStyle(Theme.soft).monospacedDigit() }
                 }
                 .padding(.horizontal, Gap.small).frame(height: 42)
                 .background(hover ? Theme.sage.opacity(0.7) : .clear)

@@ -31,9 +31,9 @@ struct WhileYouWait: View {
     var body: some View {
         let list = cards, card = list[at % list.count]
         VStack(alignment: .leading, spacing: Gap.inside) {
-            Text(coming).font(.line).foregroundStyle(.secondary)
+            Text(coming).font(.line).foregroundStyle(Theme.soft)
             VStack(alignment: .leading, spacing: Gap.small) {
-                Text(card.title).font(.noteStrong).foregroundStyle(Theme.accent)
+                Text(card.title).font(.noteStrong).foregroundStyle(Theme.link)
                 Text(card.text).font(.system(size: 24, weight: .semibold)).tracking(-0.4).lineSpacing(3).foregroundStyle(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
             }

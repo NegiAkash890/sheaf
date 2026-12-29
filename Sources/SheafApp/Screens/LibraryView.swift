@@ -172,9 +172,9 @@ struct LibraryView: View {
                                 }
                                 Text(n.name).fontWeight(.medium).lineLimit(1).truncationMode(.middle)
                                 if n.isFolder {
-                                    Text("\(n.fileCount)").font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                                    Text("\(n.fileCount)").font(.caption).foregroundStyle(Theme.soft).monospacedDigit()
                                 } else if !showsFolders, let f = n.file, let rel = relativeFolder(f) {
-                                    Text(rel).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
+                                    Text(rel).font(.caption).foregroundStyle(Theme.soft).lineLimit(1).truncationMode(.head)
                                 }
                                 Spacer(minLength: 0)
                                 if let f = n.file { StatusBadge(file: f) }
@@ -185,22 +185,22 @@ struct LibraryView: View {
                         TableColumn("Collection") { n in
                             if let f = n.file, let i = state.clusters.firstIndex(where: { $0.memberIDs.contains(f.id) }) {
                                 GroupPill(label: state.clusters[i].label, color: state.groupColor(state.clusters[i].id))
-                            } else if n.file != nil { Text("None").foregroundStyle(.secondary) }
+                            } else if n.file != nil { Text("None").foregroundStyle(Theme.soft) }
                         }.width(min: 70, ideal: 130)
                         TableColumn("Kind", value: \.kindForSorting) { n in
                             if let f = n.file {
                                 Text(f.kindLabel).lineLimit(1)
                             } else {
-                                Text("Folder").foregroundStyle(.secondary)
+                                Text("Folder").foregroundStyle(Theme.soft)
                             }
                         }.width(min: 64, ideal: 100)
                         TableColumn("Size", value: \.size) { n in
                             Text(ByteCountFormatter.string(fromByteCount: n.size, countStyle: .file)).monospacedDigit()
-                                .foregroundStyle(n.isFolder ? .secondary : .primary)
+                                .foregroundStyle(n.isFolder ? Theme.soft : .primary)
                         }.width(min: 56, ideal: 70, max: 90)
                         TableColumn("Modified", value: \.mtime) { n in
                             Text(Date(timeIntervalSince1970: n.mtime), format: .dateTime.day().month().year())
-                                .foregroundStyle(n.isFolder ? .secondary : .primary)
+                                .foregroundStyle(n.isFolder ? Theme.soft : .primary)
                         }.width(min: 70, ideal: 96, max: 110)
                     }
                     // Double-click opens a file, or opens a folder in place; right-click offers the rest.
@@ -256,7 +256,7 @@ struct LibraryView: View {
                     Button { state.showGroup(g.id) } label: { SmallBook(cloth: state.cloth(g.id), size: 18).contentShape(Rectangle()) }
                         .buttonStyle(.plain).help("Open this collection").accessibilityLabel("Open \(g.label)")
                     EditableName(collection: g, font: .lineStrong).foregroundStyle(Theme.ink)
-                    Text("\(shownFiles.count)").monospacedDigit().foregroundStyle(.secondary)
+                    Text("\(shownFiles.count)").monospacedDigit().foregroundStyle(Theme.soft)
                 }
                 .rightClickCard { done in BookCard(collection: g, actions: state.bookActions(g, here: .library), done: done) }
                 Button("Show All Files") { state.stepUp { $0.libraryGroup = nil } }.buttonStyle(.sheafLink)
@@ -264,7 +264,7 @@ struct LibraryView: View {
                 Button { state.stepUp { $0.openFolder = nil } } label: { SIcon("chevron.left") }
                     .buttonStyle(.borderless).help("Back to the top level")
                 ForEach(Array(trail.enumerated()), id: \.offset) { i, step in
-                    if i > 0 { SIcon("chevron.right").font(.caption2).foregroundStyle(.tertiary) }
+                    if i > 0 { SIcon("chevron.right").font(.caption2).foregroundStyle(Theme.soft) }
                     if i == trail.count - 1 {
                         Text(step.name).font(.lineStrong).foregroundStyle(Theme.ink)
                     } else {
@@ -303,7 +303,7 @@ struct LibraryView: View {
                 FolderIcon(path: n.path, size: 46)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(n.name).font(.lineStrong).foregroundStyle(Theme.ink).lineLimit(1).truncationMode(.middle)
-                    Text("\(n.fileCount) \(n.fileCount == 1 ? "file" : "files")").font(.note).foregroundStyle(.secondary).monospacedDigit()
+                    Text("\(n.fileCount) \(n.fileCount == 1 ? "file" : "files")").font(.note).foregroundStyle(Theme.soft).monospacedDigit()
                 }
                 Spacer(minLength: 0)
             }
@@ -325,7 +325,7 @@ struct LibraryView: View {
                 FileIcon(path: n.path, size: 34)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(n.name).font(.lineStrong).lineLimit(1).truncationMode(.middle)
-                    Text(ByteCountFormatter.string(fromByteCount: n.size, countStyle: .file)).font(.note).foregroundStyle(.secondary).lineLimit(1)
+                    Text(ByteCountFormatter.string(fromByteCount: n.size, countStyle: .file)).font(.note).foregroundStyle(Theme.soft).lineLimit(1)
                 }
                 Spacer(minLength: 0)
             }
@@ -366,62 +366,54 @@ struct StatusBadge: View {
         case .indexed:
             EmptyView()
         case .pending:
-            SIcon("clock").font(.caption).foregroundStyle(.tertiary).help("Not read yet. Click Check for Changes.")
+            SIcon("clock").font(.caption).foregroundStyle(Theme.soft).help("Not read yet. Click Check for Changes.")
         case .failed:
             SIcon("exclamationmark.triangle.fill").font(.caption).foregroundStyle(Theme.rustText).help("Could not be read. " + (file.error ?? ""))
         }
     }
 }
 
+/// One file, beside the list: what it is, what you can do with it, and where it belongs. The rest is under More.
 struct FileDetailView: View {
     @EnvironmentObject var state: AppState
     let file: FileRecord
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(alignment: .top, spacing: 12) {
+            VStack(alignment: .leading, spacing: Gap.inside) {
+                HStack(alignment: .top, spacing: Gap.item) {
                     FileIcon(path: file.path, size: 44)
-                    Text(file.name).font(.blockTitle).foregroundStyle(Theme.ink).textSelection(.enabled)
-                    Spacer(minLength: 4)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(file.name).font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(3).textSelection(.enabled)
+                        Text(facts).font(.note).foregroundStyle(Theme.soft).monospacedDigit()
+                    }
+                    Spacer(minLength: Gap.hair)
                     // Closes this file only: the next one you click shows its details again.
-                    Button { state.selectedFileID = nil } label: { SIcon("xmark").contentShape(Rectangle()) }
-                        .buttonStyle(.plain).foregroundStyle(.secondary)
+                    Button { state.selectedFileID = nil } label: { SIcon("xmark").frame(width: 24, height: 24).contentShape(Rectangle()) }
+                        .buttonStyle(.plain).foregroundStyle(Theme.soft)
                         .help("Close").accessibilityLabel("Close details")
                 }
-                Text(file.path).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
-                HStack(spacing: 8) {
-                    Button("Open") { NSWorkspace.shared.open(URL(fileURLWithPath: file.path)) }
-                        .buttonStyle(.sheafPrimary).controlSize(.small)
-                    ControlGroup {
-                        Button { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: file.path)]) } label: {
-                            Label("Show in Finder", systemImage: "folder")
-                        }
-                        .help("Show in Finder")
-                        Button { state.showInGraph(file: file.id) } label: {
-                            Label("Show in Graph", systemImage: "point.3.connected.trianglepath.dotted")
-                        }
-                        .help("See what relates to this file, and why")
-                        if file.status == .indexed {
-                            Button { state.findSimilar(to: file.id) } label: { Label("Find Similar", systemImage: "square.stack.3d.up") }
-                                .help("Find files with similar content")
-                        }
-                        Button { state.askToTrash([file.id]) } label: { Label("Move to Trash", systemImage: "trash") }
-                            .help("Move to the Trash. You can put it back.")
+                HStack(spacing: Gap.hair) {
+                    Button("Open") { state.openFile(file.id) }.buttonStyle(.sheafPrimary).padding(.trailing, Gap.hair)
+                    // What the right-click card offers too, as pictures with their names on hover.
+                    ForEach(FileMenu.actions(state, [file.id]).filter { !["Open", "Show Collection"].contains($0.title) }) { a in
+                        Button(action: a.run) { SheafIcons.sized(a.icon, 18).frame(width: 32, height: 32).contentShape(Rectangle()) }
+                            .buttonStyle(.plain).foregroundStyle(a.rust ? Theme.rustText : Theme.ink).help(a.title).accessibilityLabel(a.title)
                     }
-                    .labelStyle(.iconOnly)
-                    .fixedSize()
                 }
-                Divider()
-                LabeledContent("Size", value: ByteCountFormatter.string(fromByteCount: file.size, countStyle: .file))
-                LabeledContent("Kind", value: file.uti.flatMap { UTType($0)?.localizedDescription } ?? (file.ext.isEmpty ? "Unknown" : file.ext.uppercased() + " file"))
-                if let e = file.error { Text(e).font(.callout).foregroundStyle(Theme.rustText) }
+                if let e = file.error { Text(e).font(.line).foregroundStyle(Theme.rustText) }
                 DetailExtras(file: file)
             }
             .padding(Gap.panel)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .background(Theme.page)
+    }
+
+    /// "Offer letter, 210 KB, 12 Mar 2024"
+    private var facts: String {
+        [file.kindLabel, ByteCountFormatter.string(fromByteCount: file.size, countStyle: .file),
+         Date(timeIntervalSince1970: file.mtime).formatted(.dateTime.day().month().year())].joined(separator: ", ")
     }
 }
 

@@ -56,7 +56,7 @@ struct LifeBrowser: View {
                 TextField("Find files or topics", text: $query).textFieldStyle(.roundedBorder).frame(width: 230)
                 Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
             }
-            Text(state.busy ? "Files are being read. This view updates when reading finishes" : "Browse by subject without changing your collections or moving files").foregroundStyle(.secondary)
+            Text(state.busy ? "Files are being read. This view updates when reading finishes" : "Browse by subject without changing your collections or moving files").foregroundStyle(Theme.soft)
             HStack {
                 Button { if !path.isEmpty { path.removeLast() } } label: { Image(systemName: "chevron.left") }
                     .disabled(path.isEmpty).help("Go back")
@@ -64,11 +64,11 @@ struct LifeBrowser: View {
                     HStack {
                         Button("All areas") { path = [] }
                         ForEach(path.indices, id: \.self) { i in
-                            Text("›").foregroundStyle(.secondary)
+                            Text("›").foregroundStyle(Theme.soft)
                             let prefix = Array(path.prefix(i + 1))
                             Button(label(prefix)) { path = prefix }
                         }
-                    }.buttonStyle(.plain).foregroundStyle(Theme.accent)
+                    }.buttonStyle(.plain).foregroundStyle(Theme.link)
                 }
                 if !path.isEmpty {
                     Button("Rename") { title = label(path); editing = true }
@@ -114,11 +114,11 @@ struct LifeBrowser: View {
                                 path.append(key)
                             } label: {
                                 HStack {
-                                    Image(systemName: "book.closed").foregroundStyle(Theme.accent)
+                                    Image(systemName: "book.closed").foregroundStyle(Theme.link)
                                     Text(label(path + [key])).font(.headline).foregroundStyle(Theme.ink)
                                     Spacer()
-                                    Text("\(folders[key]?.count ?? 0)").foregroundStyle(.secondary)
-                                    Image(systemName: "chevron.right").foregroundStyle(.secondary)
+                                    Text("\(folders[key]?.count ?? 0)").foregroundStyle(Theme.soft)
+                                    Image(systemName: "chevron.right").foregroundStyle(Theme.soft)
                                 }.padding(.vertical, 11).contentShape(Rectangle())
                             }.buttonStyle(.plain)
                             Divider()
@@ -131,17 +131,17 @@ struct LifeBrowser: View {
                             dismiss()
                         } label: {
                             HStack {
-                                Image(systemName: "doc").foregroundStyle(Theme.accent)
+                                Image(systemName: "doc").foregroundStyle(Theme.link)
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(file.name).lineLimit(1).truncationMode(.middle)
                                     if !query.isEmpty {
-                                        Text(file.path.indices.map { label(Array(file.path.prefix($0 + 1))) }.joined(separator: " › ")).font(.caption).foregroundStyle(.secondary)
+                                        Text(file.path.indices.map { label(Array(file.path.prefix($0 + 1))) }.joined(separator: " › ")).font(.caption).foregroundStyle(Theme.soft)
                                     } else if let group = file.collection {
-                                        Text(group).font(.caption).foregroundStyle(.secondary)
+                                        Text(group).font(.caption).foregroundStyle(Theme.soft)
                                     }
                                 }
                                 Spacer()
-                                Text("Details").foregroundStyle(Theme.accent)
+                                Text("Details").foregroundStyle(Theme.link)
                             }.padding(.vertical, 9).contentShape(Rectangle())
                         }.buttonStyle(.plain)
                         Divider()

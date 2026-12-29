@@ -98,7 +98,7 @@ struct ReportProblemSheet: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(crash != nil ? "Report the crash" : "Report a problem").font(.bigTitle).tracking(-0.3).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
                     Text("This opens an issue on GitHub for you to read and submit. Nothing is sent from Sheaf. Your files, file names and folder paths are not included.")
-                        .font(.line).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        .font(.line).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(Gap.panel)
                 LookPicture(name: "sprig").frame(width: 120)

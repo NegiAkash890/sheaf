@@ -147,7 +147,7 @@ struct PeopleView: View {
                             Text(name).font(.pageTitle).tracking(-0.8).foregroundStyle(Theme.ink).textSelection(.enabled).lineLimit(2).minimumScaleFactor(0.7)
                                 .accessibilityAddTraits(.isHeader)
                             HStack(spacing: 6) {
-                                Text("In \(files.count) \(files.count == 1 ? "file" : "files")" + (together.isEmpty ? "" : ", often with")).foregroundStyle(.secondary)
+                                Text("In \(files.count) \(files.count == 1 ? "file" : "files")" + (together.isEmpty ? "" : ", often with")).foregroundStyle(Theme.soft)
                                 ForEach(together.prefix(3), id: \.id) { t in
                                     Button(t.name) { kind = names.types[t.id] ?? kind; chosen = t.id }.buttonStyle(.sheafLink).fontWeight(.semibold)
                                 }
@@ -201,7 +201,7 @@ struct PeopleView: View {
                 if let m = lines[f.id] { Text(marked(m)) }
                 else { Text([f.docType, f.source.map { "from \($0)" }].compactMap { $0 }.joined(separator: " · ")) }
             }
-            .font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(2)
+            .font(.system(size: 13)).foregroundStyle(Theme.soft).lineLimit(2)
             Spacer(minLength: 0)
         }
         .padding(.vertical, 7).padding(.horizontal, Gap.small).frame(minHeight: 42)

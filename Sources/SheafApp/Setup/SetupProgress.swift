@@ -16,14 +16,14 @@ struct SetupPill: View {
                 ProgressView(value: f).progressViewStyle(.sheafRing).controlSize(.small)
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Getting \(w.title)").font(.callout)
-                    Text("\(Int((f * 100).rounded()))%. Names improve by themselves.").font(.caption2).foregroundStyle(.secondary)
+                    Text("\(Int((f * 100).rounded()))%. Names improve by themselves.").font(.caption2).foregroundStyle(Theme.soft)
                 }
             } else {
                 ProgressView(value: state.setupFraction ?? 0).progressViewStyle(.sheafRing).controlSize(.small)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(state.setupLabel).font(.callout)
                     Text("\(Int(((state.setupFraction ?? 0) * 100).rounded()))%")
-                        .font(.caption2).foregroundStyle(.secondary)
+                        .font(.caption2).foregroundStyle(Theme.soft)
                 }
             }
         }
@@ -63,7 +63,7 @@ struct KindBreakdown: View {
                         Spacer(minLength: Gap.hair)
                         Text("\(slice.count)").monospacedDigit().fontWeight(.semibold)
                         Text(ByteCountFormatter.string(fromByteCount: slice.bytes, countStyle: .file))
-                            .foregroundStyle(.secondary).monospacedDigit().lineLimit(1).frame(width: 68, alignment: .trailing)
+                            .foregroundStyle(Theme.soft).monospacedDigit().lineLimit(1).frame(width: 68, alignment: .trailing)
                     }
                     .font(.system(size: 13)).frame(width: 236)
                 }

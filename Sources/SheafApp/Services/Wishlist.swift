@@ -96,11 +96,11 @@ struct WishlistCard: View {
                     Rule()
                     Button { state.openWish(w) } label: {
                         HStack(spacing: Gap.item) {
-                            if let n = w.fileName { PageIcon(ext: (n as NSString).pathExtension, size: 24) } else { SheafIcons.sized("questionmark.circle", 19).foregroundStyle(.secondary).frame(width: 24) }
+                            if let n = w.fileName { PageIcon(ext: (n as NSString).pathExtension, size: 24) } else { SheafIcons.sized("questionmark.circle", 19).foregroundStyle(Theme.soft).frame(width: 24) }
                             Text(w.query).font(.lineStrong).foregroundStyle(Theme.ink)
-                            Text(w.fileName ?? "No clear match yet").foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                            Text(w.fileName ?? "No clear match yet").foregroundStyle(Theme.soft).lineLimit(1).truncationMode(.middle)
                             Spacer(minLength: 0)
-                            if w.count > 1 { Text("+\(w.count - 1) more").font(.note).foregroundStyle(.secondary) }
+                            if w.count > 1 { Text("+\(w.count - 1) more").font(.note).foregroundStyle(Theme.soft) }
                         }
                         .font(.line).frame(height: 40).contentShape(Rectangle())
                     }

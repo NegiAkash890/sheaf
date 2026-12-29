@@ -137,7 +137,7 @@ struct SheafRingStyle: ProgressViewStyle {
                 }
             }
             .padding(d * 0.08).frame(width: d, height: d)
-            configuration.label.font(.line).foregroundStyle(.secondary)
+            configuration.label.font(.line).foregroundStyle(Theme.soft)
         }
     }
 }

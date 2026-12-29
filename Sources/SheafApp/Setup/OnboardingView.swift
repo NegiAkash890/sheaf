@@ -90,7 +90,7 @@ struct OnboardingView: View {
                 if state.roots.isEmpty { Button("Not now") { finish() }.buttonStyle(.sheafLink) }
                 else { Button("Continue") { go(.found) }.buttonStyle(.sheafPrimary).keyboardShortcut(.defaultAction) }
             }
-            .font(.line).foregroundStyle(.secondary)
+            .font(.line).foregroundStyle(Theme.soft)
         }
         // Choosing a folder is the answer; there is no second button to press.
         .onChange(of: state.roots.count) { old, new in if new > old { go(.found) } }
@@ -143,7 +143,7 @@ struct OnboardingView: View {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(ready ? "Now let Sheaf gather them" : "Now let Sheaf read them").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
                         Text(aboutAI(size))
-                            .font(.line).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                            .font(.line).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 0)
                     Button(ready ? "Gather" : "Start, \(size)") {
@@ -172,7 +172,7 @@ struct OnboardingView: View {
                     Spacer(minLength: Gap.small)
                     Button("Not now") { finish() }.buttonStyle(.sheafLink)
                 }
-                .font(.line).foregroundStyle(.secondary)
+                .font(.line).foregroundStyle(Theme.soft)
             }
         }
         .task { if files.isEmpty && !state.busy && !state.roots.isEmpty { state.scan() } }
@@ -211,7 +211,7 @@ struct OnboardingView: View {
             }
             .animation(Motion.spring, value: shelf.count)
             .padding(.top, Gap.panel)
-            if let w = writtenBy { Text(w).font(.note).foregroundStyle(.secondary).padding(.top, Gap.item) }
+            if let w = writtenBy { Text(w).font(.note).foregroundStyle(Theme.soft).padding(.top, Gap.item) }
             FindNow().padding(.top, Gap.panel)
             Spacer(minLength: Gap.item)
             HStack(spacing: Gap.panel) {
@@ -263,7 +263,7 @@ struct OnboardingView: View {
                     Book(label: c.label, count: c.memberIDs.count, cloth: state.cloth(c.id), logo: state.coverStamp(c.label), width: 124)
                     VStack(alignment: .leading, spacing: 9) {
                         ForEach(Array(inside.prefix(3).enumerated()), id: \.offset) { _, n in Text(n).lineLimit(1).truncationMode(.middle) }
-                        if inside.count > 3 { Text("and \(inside.count - 3) more").foregroundStyle(.secondary) }
+                        if inside.count > 3 { Text("and \(inside.count - 3) more").foregroundStyle(Theme.soft) }
                     }
                     .font(.system(size: 15))
                 }
@@ -282,14 +282,14 @@ struct OnboardingView: View {
                     .padding(Gap.item).background(Theme.board).padding(.top, Gap.inside)
                 } else {
                     HStack(spacing: Gap.small) {
-                        Text("Names by \(Writer.allCases.first { OllamaClient.has($0.model, in: [state.chatModel]) }?.title ?? state.chatModel).").foregroundStyle(.secondary)
+                        Text("Names by \(Writer.allCases.first { OllamaClient.has($0.model, in: [state.chatModel]) }?.title ?? state.chatModel).").foregroundStyle(Theme.soft)
                         Button("Compare with another AI") { go(.names) }.buttonStyle(.sheafLink)
                     }
                     .font(.line).padding(.top, Gap.inside)
                 }
                 Spacer(minLength: Gap.item)
                 HStack(spacing: Gap.small) {
-                    Text("Nothing on your Mac has moved.").font(.line).foregroundStyle(.secondary)
+                    Text("Nothing on your Mac has moved.").font(.line).foregroundStyle(Theme.soft)
                     Spacer(minLength: Gap.small)
                     Button("Show Me Everything") { finish(); state.section = .overview }.buttonStyle(.sheafSecondary)
                     Button("Open This Book") { finish(); state.showGroup(c.id) }.buttonStyle(.sheafPrimary).keyboardShortcut(.defaultAction)
@@ -308,7 +308,7 @@ struct OnboardingView: View {
         VStack(alignment: .leading, spacing: Gap.small) {
             Text(title).font(.system(size: 30, weight: .semibold)).tracking(-0.7).foregroundStyle(Theme.ink)
                 .lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
-            Text(detail).font(.system(size: 15)).lineSpacing(2).foregroundStyle(.secondary).monospacedDigit().fixedSize(horizontal: false, vertical: true)
+            Text(detail).font(.system(size: 15)).lineSpacing(2).foregroundStyle(Theme.soft).monospacedDigit().fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -316,7 +316,7 @@ struct OnboardingView: View {
         VStack(alignment: .leading, spacing: 2) {
             Rule(strong: true).padding(.bottom, Gap.hair)
             Text(value).font(.system(size: 28, weight: .semibold)).tracking(-0.5).foregroundStyle(Theme.ink).monospacedDigit().contentTransition(.numericText())
-            Text(label).font(.note).foregroundStyle(.secondary)
+            Text(label).font(.note).foregroundStyle(Theme.soft)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .animation(Motion.quick, value: value)
@@ -331,7 +331,7 @@ private struct DrawerFace: View {
         VStack(spacing: 10) {
             FolderIcon(path: path, size: 78).offset(y: hover ? -4 : 0).animation(Motion.quick, value: hover)
             HStack(spacing: 5) {
-                if added { SheafIcons.sized("checkmark", 14).foregroundStyle(Theme.accent) }
+                if added { SheafIcons.sized("checkmark", 14).foregroundStyle(Theme.link) }
                 Text(name).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
             }
         }
