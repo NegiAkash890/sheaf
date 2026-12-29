@@ -27,7 +27,7 @@ import Testing
     // Seen in the shipped sample: a guesthouse read as a person, a school as a person, a heading word as a thing.
     #expect(EntityRules.correct(name: "Casa Azul", type: "person") == "place")
     #expect(EntityRules.strongFix(name: "Casa Azul", type: "person") == "place")
-    #expect(EntityRules.strongFix(name: "SARLA CHOPRA DAV CEN", type: "person") == "organisation")
+    #expect(EntityRules.strongFix(name: "HILL VIEW DAV CEN", type: "person") == "organisation")
     #expect(EntityRules.strongFix(name: "Departs", type: "organisation") == "none")
     #expect(EntityRules.strongFix(name: "LTD", type: "organisation") == "none")
     // Real names stay.

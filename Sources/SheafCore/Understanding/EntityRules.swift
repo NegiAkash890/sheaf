@@ -64,7 +64,7 @@ public enum EntityRules {
     }
 
     /// A name containing one of these is a school or institute, even when written like a person's name
-    /// ("SARLA CHOPRA DAV CEN" is a DAV school).
+    /// ("HILL VIEW DAV CEN" is a DAV school).
     static let institutionWords: Set<String> = [
         "dav", "dps", "kendriya", "vidyalaya", "vidyalay", "iit", "iim", "nit", "imi", "aiims", "convent", "centenary",
     ]
