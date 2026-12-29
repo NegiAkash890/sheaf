@@ -209,7 +209,7 @@ struct PeopleView: View {
         .onTapGesture(count: 2) { state.openFile(f.id) }
         .onTapGesture { state.selectedFileID = f.id }
         .previewOnHover(f.id)
-        .contextMenu { FileMenu(ids: [f.id]) }
+        .fileCard(f.id)
         .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton)
     }
 

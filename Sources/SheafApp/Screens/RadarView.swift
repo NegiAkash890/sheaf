@@ -123,7 +123,7 @@ struct RadarView: View {
         .onTapGesture(count: 2) { state.openFile(item.fileID) }
         .onTapGesture { picked = item.id; state.selectedFileID = item.fileID }
         .previewOnHover(item.fileID)
-        .contextMenu { FileMenu(ids: [item.fileID]) }
+        .fileCard(item.fileID)
         .help(item.snippet)
         .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton)
     }

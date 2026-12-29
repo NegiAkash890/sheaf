@@ -363,12 +363,13 @@ struct OrganiseView: View {
         .previewOnHover(op.fileID)
         .draggable(String(op.id))
         .dropDestination(for: String.self) { items, _ in drop(items, on: folder) }
-        // Two plain items per row. The folder list lives in one shared sheet: building a submenu of every
+        // The folder list lives in one shared sheet: building a submenu of every
         // folder for each of hundreds of rows made scrolling stutter.
-        .contextMenu {
-            Button("Rename") { renamingOp = op }
-            Button("Send to Folder") { sending = op.id }
-            Button("Show in Library") { state.selectedFileID = op.fileID; state.section = .library }
+        .rightClickCard { done in
+            StampSheet(actions: [StampAction("Rename", "pencil") { renamingOp = op },
+                                 StampAction("Send to Folder", "folder") { sending = op.id },
+                                 StampAction("Show in Library", "square.grid.2x2") { state.selectedFileID = op.fileID; state.section = .library }],
+                       done: done).background(Theme.page)
         }
     }
 }

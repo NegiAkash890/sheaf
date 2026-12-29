@@ -637,7 +637,12 @@ struct ClothTab: View {
                     .buttonStyle(.plain).help("Choose a logo").accessibilityLabel("Logo: \(state.stamp(c.label).title). Choose another")
                     .popover(isPresented: $picking, arrowEdge: .bottom) { LogoPicker(collection: c) { picking = false } }
             }
-            Text(name).font(.system(size: big ? 22 : 15, weight: .semibold)).tracking(big ? -0.3 : 0).lineLimit(1).truncationMode(.middle)
+            if let c = collection {
+                EditableName(collection: c, font: .system(size: big ? 22 : 15, weight: .semibold)).tracking(big ? -0.3 : 0)
+            } else {
+                Text(name).font(.system(size: big ? 22 : 15, weight: .semibold)).tracking(big ? -0.3 : 0).lineLimit(1).truncationMode(.middle)
+                    .contentShape(Rectangle()).onTapGesture(count: 2, perform: rename)
+            }
             Button(action: rename) { SheafIcons.sized("pencil", big ? 16 : 13).contentShape(Rectangle()) }
                 .buttonStyle(.plain).help(renameHelp).accessibilityLabel(renameHelp)
         }

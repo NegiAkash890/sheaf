@@ -253,7 +253,13 @@ struct LibraryView: View {
     var pathBar: some View {
         HStack(spacing: Gap.small) {
             if let g = group {
-                BookName(label: g.label, cloth: state.cloth(g.id), count: shownFiles.count) { state.showGroup(g.id) }
+                HStack(spacing: Gap.small) {
+                    Button { state.showGroup(g.id) } label: { SmallBook(cloth: state.cloth(g.id), size: 18).contentShape(Rectangle()) }
+                        .buttonStyle(.plain).help("Open this collection").accessibilityLabel("Open \(g.label)")
+                    EditableName(collection: g, font: .lineStrong).foregroundStyle(Theme.ink)
+                    Text("\(shownFiles.count)").monospacedDigit().foregroundStyle(.secondary)
+                }
+                .rightClickCard { done in BookCard(collection: g, actions: state.bookActions(g, here: .library), done: done) }
                 Button("Show All Files") { state.libraryGroup = nil }.buttonStyle(.sheafLink)
             } else {
                 Button { openFolder = nil } label: { SIcon("chevron.left") }
@@ -307,9 +313,10 @@ struct LibraryView: View {
         }
         .buttonStyle(.plain).focusEffectDisabled()
         .help(n.name)
-        .contextMenu {
-            Button("Open") { openFolder = n.path }
-            Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: n.path)]) }
+        .rightClickCard { done in
+            StampSheet(actions: [StampAction("Open", "arrow.right.circle") { openFolder = n.path },
+                                 StampAction("Show in Finder", "folder") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: n.path)]) }],
+                       done: done).background(Theme.page)
         }
     }
 
@@ -330,7 +337,7 @@ struct LibraryView: View {
         .contentShape(Rectangle())
         .onTapGesture(count: 2) { NSWorkspace.shared.open(URL(fileURLWithPath: n.path)) }
         .onTapGesture { state.selectedFileID = n.id }
-        .contextMenu { FileMenu(ids: [n.id]) }
+        .fileCard(n.id)
         .help(n.name)
         .modifier(HoverPreview(id: n.file?.id))
         .accessibilityElement(children: .combine).accessibilityAddTraits(state.selectedFileID == n.id ? [.isButton, .isSelected] : .isButton)
@@ -438,25 +445,35 @@ extension FileRecord {
     }
 }
 
-/// The right-click menu for one or more files, the same on every screen.
+/// What can be done with one or more files, the same on every screen: a card of stamps, or this menu in a table.
 struct FileMenu: View {
     @EnvironmentObject var state: AppState
     let ids: [Int64]
-    var files: [FileRecord] { ids.compactMap { state.allFiles[$0] } }
     var body: some View {
-        Button(files.count > 1 ? "Open \(files.count) Files" : "Open") {
-            for f in files { NSWorkspace.shared.open(URL(fileURLWithPath: f.path)) }
+        ForEach(Self.actions(state, ids)) { a in
+            if a.rust { Divider() }
+            Button(action: a.run) { Label { Text(a.title) } icon: { SheafIcons.sized(a.icon, 15) } }.disabled(a.off)
         }
-        Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting(files.map { URL(fileURLWithPath: $0.path) }) }
-        Button("Quick Look") { if let f = files.first { state.selectedFileID = f.id; state.hoveredFileID = f.id; state.togglePreview() } }
+        .labelStyle(.titleAndIcon)
+    }
+
+    @MainActor static func actions(_ state: AppState, _ ids: [Int64], more: [StampAction] = []) -> [StampAction] {
+        let files = ids.compactMap { state.allFiles[$0] }
+        var out = [
+            StampAction("Open", "arrow.up.forward.square") { for f in files { NSWorkspace.shared.open(URL(fileURLWithPath: f.path)) } },
+            StampAction("Quick Look", "doc.text.magnifyingglass") { if let f = files.first { state.selectedFileID = f.id; state.hoveredFileID = f.id; state.togglePreview() } },
+            StampAction("Show in Finder", "folder") { NSWorkspace.shared.activateFileViewerSelecting(files.map { URL(fileURLWithPath: $0.path) }) },
+        ]
         if files.count == 1, let f = files.first {
-            Divider()
-            Button("Show in Graph") { state.showInGraph(file: f.id) }
-            if f.status == .indexed { Button("Find Similar") { state.findSimilar(to: f.id) } }
-            if let g = state.cluster(of: f.id) { Button("Show Collection “\(g.label)”") { state.showGroup(g.id) } }
+            out.append(StampAction("Show in Graph", "point.3.connected.trianglepath.dotted") { state.showInGraph(file: f.id) })
+            if f.status == .indexed { out.append(StampAction("Find Similar", "text.magnifyingglass") { state.findSimilar(to: f.id) }) }
+            if more.isEmpty, let g = state.cluster(of: f.id), !g.label.isEmpty {
+                out.append(StampAction("Show Collection", state.stamp(g.label).icon) { state.showGroup(g.id) })
+            }
         }
-        Divider()
-        Button(files.count > 1 ? "Move \(files.count) Files to Trash" : "Move to Trash") { state.askToTrash(ids) }
+        out += more
+        out.append(StampAction("Move to Trash", "trash", off: files.isEmpty, rust: true) { state.askToTrash(ids) })
+        return out
     }
 }
 

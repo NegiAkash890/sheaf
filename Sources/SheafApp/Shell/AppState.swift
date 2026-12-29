@@ -584,6 +584,16 @@ final class AppState: ObservableObject {
         groupChange("Made the collection “\(name)”") { try store.createGroup(label: name, fileIDs: ids) }
     }
 
+    /// What the card of a collection offers, leaving out the screen it is on.
+    func bookActions(_ c: Cluster, here: Section) -> [StampAction] {
+        var out: [StampAction] = []
+        if here != .groups { out.append(StampAction("Open Collection", "square.stack.3d.up") { self.showGroup(c.id) }) }
+        if here != .library { out.append(StampAction("Show in Library", "square.grid.2x2") { self.showInLibrary(group: c.id) }) }
+        if here != .graph { out.append(StampAction("Show in Graph", "point.3.connected.trianglepath.dotted") { self.showInGraph(group: c.id) }) }
+        out.append(StampAction("Make a Folder", "folder.badge.plus", off: c.label.isEmpty) { self.gather(c.id) })
+        return out
+    }
+
     func renameGroup(_ id: Int64, to name: String) {
         groupChange("Renamed \(groupName(id)) to “\(name)”") { try store.renameCluster(id, to: name) }
     }

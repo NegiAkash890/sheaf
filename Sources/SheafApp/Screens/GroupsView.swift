@@ -211,7 +211,7 @@ struct GroupsView: View {
         .dropDestination(for: String.self) { items, _ in drop(items, on: c.id) } isTargeted: { dropTarget = $0 ? c.id : (dropTarget == c.id ? nil : dropTarget) }
         .draggable("group:\(c.id)") { Book(label: c.label, count: c.memberIDs.count, cloth: state.cloth(c.id), width: 74) }
         .popover(isPresented: Binding(get: { stamping == c.id }, set: { if !$0 { stamping = nil } }), arrowEdge: .bottom) { LogoPicker(collection: c) { stamping = nil } }
-        .contextMenu { bookMenu(c) }
+        .rightClickCard { done in bookCard(c, done: done) }
         .help(c.description.isEmpty ? "Drag onto another collection to merge them" : c.description)
         .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
     }
@@ -226,12 +226,17 @@ struct GroupsView: View {
             .help("Files Sheaf found no company for. Drop files here to take them out of a collection.")
     }
 
-    @ViewBuilder func bookMenu(_ c: Cluster) -> some View {
-        Button("Rename") { renaming = c }
-        Button("Change Logo") { stamping = c.id }.disabled(c.label.isEmpty)
-        Button("Show in Library") { state.showInLibrary(group: c.id) }
-        Button("Show in Graph") { state.showInGraph(group: c.id) }
-        Button("Make a Folder") { state.gather(c.id) }.disabled(c.label.isEmpty)
+    func bookCard(_ c: Cluster, done: @escaping () -> Void) -> BookCard {
+        BookCard(collection: c, actions: [StampAction("Change Logo", "tag", off: c.label.isEmpty) { stamping = c.id }] + state.bookActions(c, here: .groups), done: done)
+    }
+
+    /// What only Collections offers for files. One stamp opens the list of collections, instead of a submenu of all of them.
+    func fileActions(_ ids: [Int64], _ group: Int64?) -> [StampAction] {
+        var out = [StampAction("Move to Collection", "arrow.right.circle") { moving = MoveRequest(ids: ids, from: group) },
+                   StampAction("New Collection", "plus.square.on.square") { picked = Set(ids); naming = true }]
+        if group != nil { out.append(StampAction("Take Out", "minus.circle") { state.move(ids, toGroup: nil); picked = [] }) }
+        out.append(StampAction("Let Sheaf Decide", "wand.and.stars") { state.letSheafDecide(ids) })
+        return out
     }
 
     /// Every collection, standing on as many shelves as it takes.
@@ -392,6 +397,7 @@ struct GroupsView: View {
     @ViewBuilder func nameTab(_ c: Cluster?) -> some View {
         if let c {
             ClothTab(name: c.label.isEmpty ? "Naming" : c.label, cloth: state.cloth(c.id), collection: c, big: true, renameHelp: "Rename this collection") { renaming = c }
+                .rightClickCard { done in bookCard(c, done: done) }
                 .accessibilityElement(children: .contain).accessibilityAddTraits(.isHeader)
         } else {
             Text("Not in a collection").font(.bigTitle).tracking(-0.3).foregroundStyle(Theme.ink).padding(.bottom, Gap.small).accessibilityAddTraits(.isHeader)
@@ -500,14 +506,9 @@ struct GroupsView: View {
         .previewOnHover(f.id)
         .draggable(payload(f))
         .dropDestination(for: String.self) { items, _ in drop(items, on: group) }
-        .contextMenu {
+        .rightClickCard { done in
             let ids = picked.contains(f.id) ? Array(picked) : [f.id]
-            // One item that opens the list of collections, instead of a submenu of every collection on every row.
-            Button(ids.count == 1 ? "Move to Collection" : "Move \(ids.count) Files to Collection") { moving = MoveRequest(ids: ids, from: group) }
-            Button("New Collection from Selection") { picked = Set(ids); naming = true }
-            if group != nil { Button("Remove from Collection") { state.move(ids, toGroup: nil); picked = [] } }
-            Divider()
-            Button("Let Sheaf Decide Again") { state.letSheafDecide(ids) }
+            FileCard(ids: ids, more: fileActions(ids, group), done: done)
         }
     }
 }

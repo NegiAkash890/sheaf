@@ -142,6 +142,19 @@ enum Snapshotter {
             // The menu bar panel and its icon, rendered in a plain window so they can be checked.
             state.query = "flight ticket"; state.runSearch()
             try? await Task.sleep(nanoseconds: 2_500_000_000)
+            // The two right-click cards, each in a plain window.
+            if let c = state.clusters.first(where: { !$0.label.isEmpty }), let f = c.memberIDs.first {
+                for (name, card) in [("card-collection", AnyView(BookCard(collection: c, actions: state.bookActions(c, here: .overview), done: {}))),
+                                     ("card-file", AnyView(FileCard(ids: [f], done: {})))] {
+                    let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 336, height: 260), styleMask: [.borderless], backing: .buffered, defer: false)
+                    w.isReleasedWhenClosed = false
+                    w.contentView = NSHostingView(rootView: card.environmentObject(state))
+                    w.orderFrontRegardless()
+                    try? await Task.sleep(nanoseconds: 900_000_000)
+                    capture(window: w, to: dir.appendingPathComponent("\(name).png"))
+                    w.close()
+                }
+            }
             // Each step of the first-run flow, in its own plain window.
             let noModels = ProcessInfo.processInfo.environment["SHEAF_SHOT_NOMODELS"] != nil
             for step in OnboardingView.Step.allCases {

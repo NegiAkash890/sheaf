@@ -134,7 +134,7 @@ struct SearchView: View {
                             }
                         }
                         .padding(.vertical, 10)
-                        .contentShape(Rectangle()).previewOnHover(h.file.id)
+                        .contentShape(Rectangle()).previewOnHover(h.file.id).fileCard(h.file.id)
                         .listRowInsets(EdgeInsets(top: 0, leading: Gap.inside, bottom: 0, trailing: Gap.inside))
                         .listRowSeparatorTint(Theme.hairline)
                         .tag(h.file.id)

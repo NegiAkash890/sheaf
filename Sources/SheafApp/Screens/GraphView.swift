@@ -367,7 +367,12 @@ struct GraphView: View {
             }
             ForEach(Array(path.enumerated()).dropFirst(start), id: \.offset) { i, p in
                 Text("›").foregroundStyle(.tertiary)
-                crumb(title(p), depth: i + 1, current: i == path.count - 1)
+                if i == path.count - 1, case .group(let id) = p, let c = state.clusters.first(where: { $0.id == id }) {
+                    EditableName(collection: c, font: .lineStrong).foregroundStyle(Theme.ink)
+                        .rightClickCard { done in BookCard(collection: c, actions: state.bookActions(c, here: .graph), done: done) }
+                } else {
+                    crumb(title(p), depth: i + 1, current: i == path.count - 1)
+                }
             }
             Spacer(minLength: 12)
             zoomControls

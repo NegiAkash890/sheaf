@@ -13,6 +13,8 @@
 - Back goes back one step: to the book, the folder or the person you had open, not to the screen before it. It also finds a book again after files were sorted anew.
 - Delete a file while Sheaf is reading or naming, and it goes to the Trash right away. Before, nothing happened. A deleted file also leaves the search results and the space you can free.
 - Screens that are still empty tell you something about your folder while Sheaf works: the oldest file, the busiest day, how many are called "final".
+- Rename a collection where its name stands: double-click it in Collections, in Library or in the Graph.
+- Right-click a file or a collection for a card of pictures instead of a list. A collection's card has the colour of its book, and its name can be changed right on it.
 - People and Radar fill in while files are being read. If you had them open, they used to stay empty even after Sheaf was done.
 
 ## 0.1.8 (2026-12-29)
