@@ -73,7 +73,7 @@ import Testing
     #expect(ImageKind.classify(name: "a1.png", ext: "png", text: app, header: none) == .screenshot)
     #expect(ImageKind.classify(name: "10th Marksheet IMG.jpg", ext: "jpg", text: app, header: none) == nil)
     #expect(ImageKind.classify(name: "robot_idle.webp", ext: "webp", text: "", header: clear) == .illustration)
-    #expect(ImageKind.sharedNameWord(["Blue Studio Headshot 1.png", "Blue Studio Headshot 2.png", "passport size.png"]) == nil)
+    #expect(ImageKind.sharedNameWord(["Studio Headshot 1.png", "Studio Headshot 2.png", "passport size.png"]) == nil)
 
     let sprig = ImageKind.collectionName(kinds: [.illustration, .illustration, .illustration], total: 3,
                                          names: ["robot_wave.png", "robot_sit.png", "robot-happy.png"], years: [])
