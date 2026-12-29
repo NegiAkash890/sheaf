@@ -97,7 +97,7 @@ struct SampleGuide: View {
         Step(title: "Search by meaning", text: "No need to remember a file name. Ask in your own words: try “the flat rent agreement” or “photo of a bird”.",
              action: "Search “rent agreement”") { s in s.query = "rent agreement"; s.runSearch(); s.section = .search },
         Step(title: "People, places, things", text: "Sheaf finds names inside files. Click one and see every file that mentions it.",
-             action: "Open the Overview names") { $0.section = .overview },
+             action: "Open the Overview Names") { $0.section = .overview },
         Step(title: "Collections", text: "Files grouped by what they are about. Drag one collection onto another to merge them, or a file onto a collection to move it. Undo is always one click away.",
              action: "Open Collections") { $0.section = .groups },
         Step(title: "The map", text: "Every file and how it connects. Click a book to see what it is tied to, a file to see what relates to it. Back or Esc goes up.",
@@ -114,7 +114,7 @@ struct SampleGuide: View {
         // a list of steps with dots, and the fold button in the corner.
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("Tour").font(.headline)
+                Text("Tour").font(.lineStrong)
                 Spacer()
                 Button { withAnimation(.easeOut(duration: 0.2)) { folded.toggle() } } label: {
                     SIcon(folded ? "chevron.up" : "minus").font(.system(size: 14, weight: .semibold))
@@ -123,7 +123,7 @@ struct SampleGuide: View {
                 .buttonStyle(.plain).foregroundStyle(Theme.soft).help(folded ? "Show the tour" : "Fold the tour away")
             }
             if folded {
-                Text("\(i + 1) of \(Self.steps.count) · \(s.title)").font(.caption).foregroundStyle(Theme.soft)
+                Text("\(i + 1) of \(Self.steps.count) · \(s.title)").font(.note).foregroundStyle(Theme.soft)
             } else {
                 VStack(alignment: .leading, spacing: 5) {
                     ForEach(Array(Self.steps.enumerated()), id: \.offset) { j, st in
@@ -138,9 +138,9 @@ struct SampleGuide: View {
                         .buttonStyle(.plain)
                     }
                 }
-                Text(s.text).font(.caption).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
+                Text(s.text).font(.note).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 8) {
-                    if let a = s.action { Button(a) { s.go(state) }.buttonStyle(.sheafLink).font(.caption) }
+                    if let a = s.action { Button(a) { s.go(state) }.buttonStyle(.sheafLink).font(.note) }
                     Spacer()
                     if i > 0 { Button("Back") { step = i - 1; Self.steps[i - 1].go(state) }.controlSize(.small) }
                     if i < Self.steps.count - 1 {

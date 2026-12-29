@@ -141,7 +141,7 @@ struct GroupsView: View {
         VStack(spacing: 0) {
             InkHeader("Collections", detail: summary) {
                 HStack(spacing: 20) {
-                    Button("Life areas") { lifeAreas = true }.buttonStyle(.plain).foregroundStyle(Theme.cream)
+                    Button("Life Areas") { lifeAreas = true }.buttonStyle(.plain).foregroundStyle(Theme.cream)
                         .help("Browse by study, work, home and more")
                     SheafField(prompt: "Filter collections or files", text: $groupFilter, onInk: true).frame(width: 214)
                     Menu {
@@ -427,7 +427,7 @@ struct GroupsView: View {
     func divideMenu(_ c: Cluster, _ line: ChapterLine) -> some View {
         Menu {
             ForEach(line.choices) { choice in Button(choice.facet.title) { state.divide(c, line.path, by: choice.facet) } }
-            if line.by != nil { Button("Put back together") { state.divide(c, line.path, by: nil) } }
+            if line.by != nil { Button("Put Back Together") { state.divide(c, line.path, by: nil) } }
         } label: { Text(line.by?.title ?? "Divide").font(.lineStrong).foregroundStyle(Theme.link) }
             .plainMenu().help(line.by == nil ? "Divide this into smaller chapters" : "How this part is divided")
     }
@@ -451,8 +451,8 @@ struct GroupsView: View {
                 }
             }
             HStack(spacing: Gap.inside) {
-                Button("Make my own chapters") { chapterName = ChapterName(collection: c, path: line.path, rename: false) }
-                Button("Leave it whole") { state.leaveWhole(c, line.path) }
+                Button("Make My Own Chapters") { chapterName = ChapterName(collection: c, path: line.path, rename: false) }
+                Button("Leave It Whole") { state.leaveWhole(c, line.path) }
             }
             .buttonStyle(.plain).font(.lineStrong).underline()
         }
@@ -561,7 +561,7 @@ struct GroupsView: View {
             if let c {
                 Button("New Chapter") { chapterName = ChapterName(collection: c, path: [], rename: false) }.buttonStyle(.sheafSecondary).disabled(c.label.isEmpty)
                     .help("Divide this collection. Selected files go into the new chapter, and you can drag others to it.")
-                Button("Make a folder") { state.gather(c.id) }.buttonStyle(.sheafPrimary).disabled(c.label.isEmpty)
+                Button("Make a Folder") { state.gather(c.id) }.buttonStyle(.sheafPrimary).disabled(c.label.isEmpty)
                     .help("Gather these files into one folder. You review the moves before anything happens.")
             }
         }
@@ -585,7 +585,7 @@ struct GroupsView: View {
             }
             Spacer()
             Button("Add") { state.accept(s) }.buttonStyle(.sheafPrimary).controlSize(.small)
-            Button("Not this one") { state.dismiss(s) }.controlSize(.small).buttonStyle(.sheafLink)
+            Button("Not This One") { state.dismiss(s) }.controlSize(.small).buttonStyle(.sheafLink)
         }
         .padding(.vertical, 1)
     }
@@ -728,7 +728,7 @@ struct MergeSheet: View {
         VStack(alignment: .leading, spacing: 14) {
             shelf
             relatedness
-            SheafTabs(options: [(value: Mode.all, title: targetIsLoose ? "Ungroup all" : (sourceIsLoose ? "Add all" : "Combine all")),
+            SheafTabs(options: [(value: Mode.all, title: targetIsLoose ? "Take all out" : (sourceIsLoose ? "Add all" : "Merge all")),
                                 (value: Mode.some, title: "Move some files"), (value: Mode.new, title: "New collection from both")], selection: $mode)
 
             switch mode {
@@ -738,7 +738,7 @@ struct MergeSheet: View {
             }
 
             Text("Files stay where they are on disk. Undo reverses it.")
-                .font(.caption).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
+                .font(.note).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
             HStack {
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction).buttonStyle(.sheafSecondary)
@@ -802,7 +802,7 @@ struct MergeSheet: View {
                 Text(n >= 3 ? "Closely related: \(n) pairs of files are similar in meaning."
                      : n > 0 ? "Loosely related: \(n == 1 ? "1 pair" : "\(n) pairs") of files are similar."
                      : "Sheaf sees nothing in common between these collections. Combining them makes a mixed collection; moving some files may fit better.")
-                    .font(.callout).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
+                    .font(.note).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -812,12 +812,12 @@ struct MergeSheet: View {
     @ViewBuilder var allPane: some View {
         if targetIsLoose {
             Text("All \(sourceFiles.count) files leave “\(label(from))”, which goes away. Sheaf won't put them back in a collection on its own.")
-                .font(.callout).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
+                .font(.note).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
         } else {
             VStack(alignment: .leading, spacing: 8) {
                 Text(sourceIsLoose ? "All \(sourceFiles.count) loose files join “\(label(to))”."
                      : "One collection of \(Set(sourceFiles + targetFiles).count) files. Name it:")
-                    .font(.callout).foregroundStyle(Theme.soft)
+                    .font(.note).foregroundStyle(Theme.soft)
                 if !sourceIsLoose {
                 Picker("", selection: $nameChoice) {
                     Text("Keep “\(label(to))”").tag(NameChoice.target)
@@ -845,17 +845,17 @@ struct MergeSheet: View {
         let leftEnds = (sourceFiles + targetFiles).filter { !onRight.contains($0) }
         let rightEnds = (sourceFiles + targetFiles).filter { onRight.contains($0) }
         return VStack(alignment: .leading, spacing: 8) {
-            Text("Click a file to send it to the other side.").font(.callout).foregroundStyle(Theme.soft)
+            Text("Click a file to send it to the other side.").font(.note).foregroundStyle(Theme.soft)
             HStack(alignment: .top, spacing: 10) {
                 column(from, files: leftEnds, toRight: true)
                 column(to, files: rightEnds, toRight: false)
             }
             .frame(height: 260)
             HStack(spacing: 12) {
-                if !movedRight.isEmpty { Text("\(movedRight.count) → \(label(to))").font(.caption) }
-                if !movedLeft.isEmpty { Text("\(movedLeft.count) → \(label(from))").font(.caption) }
+                if !movedRight.isEmpty { Text("\(movedRight.count) → \(label(to))").font(.note) }
+                if !movedLeft.isEmpty { Text("\(movedLeft.count) → \(label(from))").font(.note) }
                 Spacer()
-                Button("Reset") { onRight = Set(targetFiles) }.buttonStyle(.sheafLink).font(.caption)
+                Button("Reset") { onRight = Set(targetFiles) }.buttonStyle(.sheafLink).font(.note)
                     .disabled(movedLeft.isEmpty && movedRight.isEmpty)
             }
             if !sourceIsLoose && leftEnds.isEmpty { warning("“\(label(from))” will have no files left and goes away.") }
@@ -867,9 +867,9 @@ struct MergeSheet: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 5) {
                 SmallBook(color: tint(id), size: 16)
-                Text(label(id)).font(.caption.weight(.semibold)).lineLimit(1)
+                Text(label(id)).font(.noteStrong).lineLimit(1)
                 Spacer()
-                Text("\(files.count)").font(.caption).foregroundStyle(Theme.soft).monospacedDigit()
+                Text("\(files.count)").font(.note).foregroundStyle(Theme.soft).monospacedDigit()
             }
             List(files, id: \.self) { fid in
                 let f = state.allFiles[fid]
@@ -878,12 +878,12 @@ struct MergeSheet: View {
                     if toRight { onRight.insert(fid) } else { onRight.remove(fid) }
                 } label: {
                     HStack(spacing: 6) {
-                        if !toRight { SIcon("arrow.left").font(.caption2).foregroundStyle(Theme.soft) }
+                        if !toRight { SIcon("arrow.left").font(.note).foregroundStyle(Theme.soft) }
                         if let f { FileIcon(path: f.path, size: 16) }
                         Text(f?.name ?? "").lineLimit(1).truncationMode(.middle)
                             .fontWeight(moved ? .semibold : .regular)
                         Spacer(minLength: 0)
-                        if toRight { SIcon("arrow.right").font(.caption2).foregroundStyle(Theme.soft) }
+                        if toRight { SIcon("arrow.right").font(.note).foregroundStyle(Theme.soft) }
                     }
                     .contentShape(Rectangle())
                 }
@@ -902,7 +902,7 @@ struct MergeSheet: View {
         return VStack(alignment: .leading, spacing: 8) {
             SheafField(prompt: "Name of the new collection", text: $newName, icon: nil)
             if taken(newName, besides: []) { warning("A collection called “\(newName.trimmingCharacters(in: .whitespaces))” already exists.") }
-            Text("Tick the files for the new group. The rest stay where they are.").font(.callout).foregroundStyle(Theme.soft)
+            Text("Tick the files for the new group. The rest stay where they are.").font(.note).foregroundStyle(Theme.soft)
             List(all, id: \.self) { fid in
                 let f = state.allFiles[fid]
                 Toggle(isOn: Binding(get: { picked.contains(fid) }, set: { if $0 { picked.insert(fid) } else { picked.remove(fid) } })) {
@@ -923,7 +923,7 @@ struct MergeSheet: View {
     }
 
     func warning(_ text: String) -> some View {
-        Label(text, systemImage: "exclamationmark.triangle.fill").font(.caption).foregroundStyle(Theme.rustText)
+        Label(text, systemImage: "exclamationmark.triangle.fill").font(.note).foregroundStyle(Theme.rustText)
             .fixedSize(horizontal: false, vertical: true)
     }
 
@@ -931,7 +931,7 @@ struct MergeSheet: View {
 
     var actionTitle: String {
         switch mode {
-        case .all: return targetIsLoose ? "Ungroup \(sourceFiles.count) Files" : (sourceIsLoose ? "Add \(sourceFiles.count) Files" : "Combine")
+        case .all: return targetIsLoose ? "Take \(sourceFiles.count) Files Out" : (sourceIsLoose ? "Add \(sourceFiles.count) Files" : "Merge")
         case .some:
             let n = sourceFiles.filter { onRight.contains($0) }.count + targetFiles.filter { !onRight.contains($0) }.count
             return n == 0 ? "Move Files" : (n == 1 ? "Move 1 File" : "Move \(n) Files")
@@ -958,7 +958,7 @@ struct MergeSheet: View {
         case .all:
             if targetIsLoose {
                 let ids = sourceFiles
-                state.regroup("Ungrouped “\(a)”") { try $0.removeFromGroups(fileIDs: ids) }
+                state.regroup("Took all files out of “\(a)”") { try $0.removeFromGroups(fileIDs: ids) }
             } else if sourceIsLoose {
                 let ids = sourceFiles
                 state.regroup("Added \(ids.count) loose files to “\(b)”") { try $0.move(fileIDs: ids, toCluster: to) }
@@ -1038,18 +1038,19 @@ private struct DoubtSlip: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(doubt == .together ? "Do these files belong together?" : "What would you call this?").font(.lineStrong)
                 Spacer(minLength: Gap.item)
-                if let next { Button("Next question") { go(next.id) }.buttonStyle(.plain).font(.lineStrong).underline() }
+                if let next { Button("Next Question") { go(next.id) }.buttonStyle(.plain).font(.lineStrong).underline() }
             }
-            HStack(spacing: Gap.small) {
+            // Names can be long: they go on to a second line rather than being cut.
+            FlowLayout(spacing: Gap.small) {
                 switch doubt {
                 case .together:
-                    Button("They do") { state.settleDoubt(collection) }.buttonStyle(.sheafSecondary)
-                    Button("Take them apart") { state.move(collection.memberIDs, toGroup: nil) }.buttonStyle(.sheafSecondary)
+                    Button("They Do") { state.settleDoubt(collection) }.buttonStyle(.sheafSecondary)
+                    Button("Take Them Apart") { state.move(collection.memberIDs, toGroup: nil) }.buttonStyle(.sheafSecondary)
                         .help("The files stay where they are. You can undo it.")
                 case .name(let ideas):
                     ForEach(ideas, id: \.self) { idea in Button(idea) { state.renameGroup(collection.id, to: idea) }.buttonStyle(.sheafSecondary) }
-                    Button("Write a name") { write() }.buttonStyle(.sheafSecondary)
-                    Button("Keep this one") { state.settleDoubt(collection) }.buttonStyle(.sheafSecondary)
+                    Button("Write a Name") { write() }.buttonStyle(.sheafSecondary)
+                    Button("Keep This One") { state.settleDoubt(collection) }.buttonStyle(.sheafSecondary)
                 }
             }
             .lineLimit(1)

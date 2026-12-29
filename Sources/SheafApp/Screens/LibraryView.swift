@@ -172,9 +172,9 @@ struct LibraryView: View {
                                 }
                                 Text(n.name).fontWeight(.medium).lineLimit(1).truncationMode(.middle)
                                 if n.isFolder {
-                                    Text("\(n.fileCount)").font(.caption).foregroundStyle(Theme.soft).monospacedDigit()
+                                    Text("\(n.fileCount)").font(.note).foregroundStyle(Theme.soft).monospacedDigit()
                                 } else if !showsFolders, let f = n.file, let rel = relativeFolder(f) {
-                                    Text(rel).font(.caption).foregroundStyle(Theme.soft).lineLimit(1).truncationMode(.head)
+                                    Text(rel).font(.note).foregroundStyle(Theme.soft).lineLimit(1).truncationMode(.head)
                                 }
                                 Spacer(minLength: 0)
                                 if let f = n.file { StatusBadge(file: f) }
@@ -264,7 +264,7 @@ struct LibraryView: View {
                 Button { state.stepUp { $0.openFolder = nil } } label: { SIcon("chevron.left") }
                     .buttonStyle(.borderless).help("Back to the top level")
                 ForEach(Array(trail.enumerated()), id: \.offset) { i, step in
-                    if i > 0 { SIcon("chevron.right").font(.caption2).foregroundStyle(Theme.soft) }
+                    if i > 0 { SIcon("chevron.right").font(.note).foregroundStyle(Theme.soft) }
                     if i == trail.count - 1 {
                         Text(step.name).font(.lineStrong).foregroundStyle(Theme.ink)
                     } else {
@@ -366,9 +366,9 @@ struct StatusBadge: View {
         case .indexed:
             EmptyView()
         case .pending:
-            SIcon("clock").font(.caption).foregroundStyle(Theme.soft).help("Not read yet. Click Check for Changes.")
+            SIcon("clock").font(.note).foregroundStyle(Theme.soft).help("Not read yet. Click Check for Changes.")
         case .failed:
-            SIcon("exclamationmark.triangle.fill").font(.caption).foregroundStyle(Theme.rustText).help("Could not be read. " + (file.error ?? ""))
+            SIcon("exclamationmark.triangle.fill").font(.note).foregroundStyle(Theme.rustText).help("Could not be read. " + (file.error ?? ""))
         }
     }
 }
@@ -384,8 +384,9 @@ struct FileDetailView: View {
                 HStack(alignment: .top, spacing: Gap.item) {
                     FileIcon(path: file.path, size: 44)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(file.name).font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(3).textSelection(.enabled)
-                        Text(facts).font(.note).foregroundStyle(Theme.soft).monospacedDigit()
+                        Text(foldable).font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(2).truncationMode(.middle)
+                            .help(file.name).accessibilityLabel(file.name)
+                        Text(facts).font(.note).foregroundStyle(Theme.soft).monospacedDigit().lineLimit(1)
                     }
                     Spacer(minLength: Gap.hair)
                     // Closes this file only: the next one you click shows its details again.
@@ -393,13 +394,10 @@ struct FileDetailView: View {
                         .buttonStyle(.plain).foregroundStyle(Theme.soft)
                         .help("Close").accessibilityLabel("Close details")
                 }
-                HStack(spacing: Gap.hair) {
-                    Button("Open") { state.openFile(file.id) }.buttonStyle(.sheafPrimary).padding(.trailing, Gap.hair)
-                    // What the right-click card offers too, as pictures with their names on hover.
-                    ForEach(FileMenu.actions(state, [file.id]).filter { !["Open", "Show Collection"].contains($0.title) }) { a in
-                        Button(action: a.run) { SheafIcons.sized(a.icon, 18).frame(width: 32, height: 32).contentShape(Rectangle()) }
-                            .buttonStyle(.plain).foregroundStyle(a.rust ? Theme.rustText : Theme.ink).help(a.title).accessibilityLabel(a.title)
-                    }
+                // In a narrow panel the pictures go below the button.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: Gap.item) { open; tools }
+                    VStack(alignment: .leading, spacing: Gap.small) { open; tools.padding(.leading, -7) }
                 }
                 if let e = file.error { Text(e).font(.line).foregroundStyle(Theme.rustText) }
                 DetailExtras(file: file)
@@ -410,11 +408,21 @@ struct FileDetailView: View {
         .background(Theme.page)
     }
 
-    /// "Offer letter, 210 KB, 12 Mar 2024"
-    private var facts: String {
-        [file.kindLabel, ByteCountFormatter.string(fromByteCount: file.size, countStyle: .file),
-         Date(timeIntervalSince1970: file.mtime).formatted(.dateTime.day().month().year())].joined(separator: ", ")
+    private var open: some View { Button("Open") { state.openFile(file.id) }.buttonStyle(.sheafPrimary) }
+    /// What the right-click card offers too, as pictures with their names on hover.
+    private var tools: some View {
+        HStack(spacing: 0) {
+            ForEach(FileMenu.actions(state, [file.id]).filter { !["Open", "Show Collection"].contains($0.title) }) { a in
+                Button(action: a.run) { SheafIcons.sized(a.icon, 18).frame(width: 32, height: 32).contentShape(Rectangle()) }
+                    .buttonStyle(.plain).foregroundStyle(a.rust ? Theme.rustText : Theme.ink).help(a.title).accessibilityLabel(a.title)
+            }
+        }
+        .fixedSize()
     }
+    /// "Offer letter, 210 KB"
+    private var facts: String { [file.kindLabel, ByteCountFormatter.string(fromByteCount: file.size, countStyle: .file)].joined(separator: ", ") }
+    /// The name, able to go to the next line after "_", "-" and "." and not in the middle of a word.
+    private var foldable: String { file.name.replacingOccurrences(of: "([_.-])", with: "$1\u{200B}", options: .regularExpression) }
 }
 
 extension FileRecord {

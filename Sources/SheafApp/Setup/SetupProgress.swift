@@ -9,21 +9,21 @@ struct SetupPill: View {
         HStack(spacing: 10) {
             if let message = state.setupError {
                 SIcon("exclamationmark.triangle.fill").foregroundStyle(Theme.rustText)
-                Text("AI setup stopped").font(.callout).help(message)
+                Text("AI setup stopped").font(.note).help(message)
                 Button("Try Again") { state.startSetup() }.buttonStyle(.sheafSecondary).controlSize(.small)
             } else if !state.settingUp, let w = state.fetching {
                 let f = state.pulls[w.model].flatMap { $0 } ?? 0
                 ProgressView(value: f).progressViewStyle(.sheafRing).controlSize(.small)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Getting \(w.title)").font(.callout)
-                    Text("\(Int((f * 100).rounded()))%. Names improve by themselves.").font(.caption2).foregroundStyle(Theme.soft)
+                    Text("Getting \(w.title)").font(.note)
+                    Text("\(Int((f * 100).rounded()))%. Names improve by themselves.").font(.note).foregroundStyle(Theme.soft)
                 }
             } else {
                 ProgressView(value: state.setupFraction ?? 0).progressViewStyle(.sheafRing).controlSize(.small)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(state.setupLabel).font(.callout)
+                    Text(state.setupLabel).font(.note)
                     Text("\(Int(((state.setupFraction ?? 0) * 100).rounded()))%")
-                        .font(.caption2).foregroundStyle(Theme.soft)
+                        .font(.note).foregroundStyle(Theme.soft)
                 }
             }
         }

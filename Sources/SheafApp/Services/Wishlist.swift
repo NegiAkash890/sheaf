@@ -159,7 +159,7 @@ struct ShortcutRecorder: View {
                 if state.quickShortcutLabel != "⌃⌥Space" && !recording { Button("Reset") { state.resetQuickShortcut() }.buttonStyle(.sheafLink) }
             }
             if let m = message ?? (state.shortcutTaken ? "Another app already uses \(state.quickShortcutLabel), so it does not work. Choose a different one." : nil) {
-                Text(m).font(.caption).foregroundStyle(Theme.rustText)
+                Text(m).font(.note).foregroundStyle(Theme.rustText)
             }
         }
         .onDisappear { stop() }

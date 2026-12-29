@@ -27,12 +27,12 @@ struct RootView: View {
                 if let tx = state.interrupted.first {
                     Banner(icon: "exclamationmark.triangle.fill", tint: Theme.rustText,
                            text: "Organising stopped partway. Some files were moved and some were not.",
-                           action: "Put everything back") { state.rollback(tx) }
+                           action: "Put Everything Back") { state.rollback(tx) }
                 }
                 if state.crashToReport != nil && !state.isSample {
                     HStack(spacing: 10) {
                         SIcon("exclamationmark.bubble.fill").foregroundStyle(Theme.rustText)
-                        Text("Sheaf quit unexpectedly last time. Reporting it helps fix it.").font(.callout)
+                        Text("Sheaf quit unexpectedly last time. Reporting it helps fix it.").font(.note)
                         Spacer()
                         Button("Report") { state.reportingProblem = true }.buttonStyle(.sheafSecondary).controlSize(.small)
                         Button("Dismiss") { ProblemReport.markSeen(state.crashToReport); state.crashToReport = nil }
@@ -44,7 +44,7 @@ struct RootView: View {
                 if let n = state.undoNote {
                     HStack(spacing: 10) {
                         SIcon("arrow.uturn.backward.circle.fill").foregroundStyle(Theme.link)
-                        Text(n.text).font(.callout).lineLimit(1).truncationMode(.middle)
+                        Text(n.text).font(.note).lineLimit(1).truncationMode(.middle)
                         Spacer()
                         Button(n.action) { state.runUndo() }.buttonStyle(.sheafSecondary).controlSize(.small)
                         Button { state.undoNote = nil } label: { SIcon("xmark") }.buttonStyle(.plain).foregroundStyle(Theme.soft)
@@ -57,7 +57,7 @@ struct RootView: View {
                 if state.shortcutTip {
                     HStack(spacing: 10) {
                         SIcon("checkmark.circle.fill").foregroundStyle(Theme.link)
-                        Text("Found it. Next time, press \(state.quickShortcutLabel) in any app to search from there.").font(.callout)
+                        Text("Found it. Next time, press \(state.quickShortcutLabel) in any app to search from there.").font(.note)
                         Spacer()
                         Button("Try It") { state.shortcutTip = false; QuickPanel.shared.toggle(state: state) }.buttonStyle(.sheafSecondary).controlSize(.small)
                         Button { state.shortcutTip = false } label: { SIcon("xmark") }.buttonStyle(.plain).foregroundStyle(Theme.soft)
@@ -117,7 +117,7 @@ struct RootView: View {
                         ShortcutHint(guide: .tips)
                     }
                     .fixedSize()
-                    .font(.caption).foregroundStyle(Theme.soft)
+                    .font(.note).foregroundStyle(Theme.soft)
                 }
                 .padding(.horizontal, Gap.page).padding(.vertical, 7)
             }
@@ -236,7 +236,7 @@ struct RootView: View {
                         SmallBook(cloth: state.cloth(c.id), size: 19).frame(width: 20)
                         Text(c.label).lineLimit(1).truncationMode(.tail)
                         Spacer(minLength: Gap.hair)
-                        Text("\(c.memberIDs.count)").font(.caption).monospacedDigit().opacity(0.7)
+                        Text("\(c.memberIDs.count)").font(.note).monospacedDigit().opacity(0.7)
                     }
                 }
             }
@@ -250,7 +250,7 @@ struct RootView: View {
             CollapseButton(compact: compactSidebar) { withAnimation(.easeInOut(duration: 0.2)) { compactSidebar.toggle() } }
             .keyboardShortcut("s", modifiers: [.command, .control])
         }
-        .font(.callout)
+        .font(.note)
         .padding(.horizontal, 10).padding(.vertical, 10)
     }
 
@@ -340,7 +340,7 @@ struct Banner: View {
     var body: some View {
         HStack(spacing: 10) {
             SIcon(icon).foregroundStyle(tint)
-            Text(text).font(.callout)
+            Text(text).font(.note)
             Spacer()
             if let action, let run { Button(action, action: run).buttonStyle(.sheafSecondary).controlSize(.small) }
         }
@@ -354,7 +354,7 @@ struct Chip: View {
     let text: String
     var tint: Color = .secondary
     var body: some View {
-        Text(text).font(.caption).lineLimit(1)
+        Text(text).font(.note).lineLimit(1)
             .padding(.horizontal, 7).padding(.vertical, 3)
             .background(tint.opacity(0.15), in: Capsule())
     }
@@ -633,7 +633,7 @@ struct SidebarRow: View {
                     Text(section.rawValue).font(.system(size: 14, weight: selected ? .semibold : .regular))
                     Spacer(minLength: 0)
                     if badge > 0 {
-                        Text("\(badge)").font(.caption.weight(.medium)).monospacedDigit()
+                        Text("\(badge)").font(.noteStrong).monospacedDigit()
                             .foregroundStyle(selected ? Theme.markText : Theme.soft)
                     }
                 }
@@ -667,7 +667,7 @@ struct SidebarRow: View {
 struct StatusLine: View {
     @ObservedObject private var activity = Activity.shared
     var body: some View {
-        Text(activity.status).font(.callout).foregroundStyle(Theme.soft).lineLimit(1).truncationMode(.middle)
+        Text(activity.status).font(.note).foregroundStyle(Theme.soft).lineLimit(1).truncationMode(.middle)
     }
 }
 

@@ -214,7 +214,7 @@ struct BetterNames: View {
             HStack {
                 if at > 0 { Button("Back") { at -= 1 }.buttonStyle(.sheafLink).font(.lineStrong) }
                 Spacer()
-                Button("No difference") { picks[c.id] = nil; next() }.buttonStyle(.sheafLink).font(.lineStrong)
+                Button("No Difference") { picks[c.id] = nil; next() }.buttonStyle(.sheafLink).font(.lineStrong)
             }
         }
     }

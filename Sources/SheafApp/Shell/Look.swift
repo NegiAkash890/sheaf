@@ -683,7 +683,7 @@ struct LogoPicker: View {
                         .accessibilityAddTraits(s == now ? [.isButton, .isSelected] : .isButton)
                     }
                 }
-                Button("Let Sheaf choose") { state.setStamp(nil, for: label); done() }
+                Button("Let Sheaf Choose") { state.setStamp(nil, for: label); done() }
                     .buttonStyle(.sheafLink).disabled(!state.hasChosenStamp(label))
                     .help("Go back to the logo that fits the name")
             }

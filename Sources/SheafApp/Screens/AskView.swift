@@ -51,10 +51,10 @@ struct AskView: View {
 
     func turn(_ t: Turn) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(t.question).font(.headline)
+            Text(t.question).font(.lineStrong)
             Text(t.answer).textSelection(.enabled).foregroundStyle(t.failed ? Color.red : Color.primary)
             if !t.sources.isEmpty {
-                Text("From").font(.caption).foregroundStyle(Theme.soft)
+                Text("From").font(.note).foregroundStyle(Theme.soft)
                 ForEach(t.sources) { h in
                     Button { state.selectedFileID = h.file.id } label: {
                         HStack(alignment: .top, spacing: 8) {
@@ -62,7 +62,7 @@ struct AskView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(h.file.name).lineLimit(1).truncationMode(.middle)
                                 Text(String(h.passage.replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression).prefix(140)))
-                                    .font(.caption).foregroundStyle(Theme.soft).lineLimit(2)
+                                    .font(.note).foregroundStyle(Theme.soft).lineLimit(2)
                             }
                             Spacer(minLength: 0)
                         }

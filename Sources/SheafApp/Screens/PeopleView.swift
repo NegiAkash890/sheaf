@@ -186,7 +186,7 @@ struct PeopleView: View {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(shown) { f in mention(f); Rule() }
                 if files.count > shown.count {
-                    Button("Show \(files.count - shown.count) more") { openGroups.insert(key) }.buttonStyle(.sheafLink).font(.lineStrong).padding(.top, Gap.item)
+                    Button("Show \(files.count - shown.count) More") { openGroups.insert(key) }.buttonStyle(.sheafLink).font(.lineStrong).padding(.top, Gap.item)
                 }
             }
         }

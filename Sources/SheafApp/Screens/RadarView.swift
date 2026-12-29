@@ -84,7 +84,7 @@ struct RadarView: View {
                 (Text("Found in \(name): ") + Text(marked(MentionLine(before: "", match: item.headline, after: ""))))
                     .font(.line).foregroundStyle(Theme.onInk).lineLimit(2)
                 HStack(spacing: Gap.small) {
-                    Button("Open the file") { state.openFile(item.fileID) }.buttonStyle(.sheafLight)
+                    Button("Open the File") { state.openFile(item.fileID) }.buttonStyle(.sheafLight)
                     Button("Show in Library") { state.selectedFileID = item.fileID; state.section = .library }.buttonStyle(.sheafInk)
                 }
                 .padding(.top, Gap.small)

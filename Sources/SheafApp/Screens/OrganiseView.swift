@@ -72,12 +72,12 @@ struct OrganiseView: View {
                     let n = layout.clashes.count, same = layout.clashes.values.filter(\.identical).count
                     Menu {
                         if same > 0 {
-                            Button("Leave the \(same) exact \(same == 1 ? "copy" : "copies") where \(same == 1 ? "it is" : "they are")") {
+                            Button("Leave the \(same) Exact \(same == 1 ? "Copy" : "Copies") Where \(same == 1 ? "It Is" : "They Are")") {
                                 state.setApproved(layout.clashes.values.filter(\.identical).compactMap { layout.byID[$0.opID] }, false)
                             }
                         }
-                        Button("Select all numbered files") { state.setApproved(layout.clashes.keys.compactMap { layout.byID[$0] }, true) }
-                        Button("Leave all numbered files where they are") { state.setApproved(layout.clashes.keys.compactMap { layout.byID[$0] }, false) }
+                        Button("Select All Numbered Files") { state.setApproved(layout.clashes.keys.compactMap { layout.byID[$0] }, true) }
+                        Button("Leave All Numbered Files Where They Are") { state.setApproved(layout.clashes.keys.compactMap { layout.byID[$0] }, false) }
                     } label: {
                         HStack(spacing: 6) {
                             Text("\(n) with the same name").font(.lineStrong)
@@ -303,7 +303,7 @@ struct OrganiseView: View {
         return VStack(alignment: .leading, spacing: 8) {
             Text(c.identical ? "Exact copy of \((other as NSString).lastPathComponent)" : "Same name as \((other as NSString).lastPathComponent)")
                 .font(.lineStrong).foregroundStyle(Theme.ink).lineLimit(2)
-            Button("Compare side by side") { clashInfo = nil; compare(op) }
+            Button("Compare Side by Side") { clashInfo = nil; compare(op) }
             Button(op.approved ? "Leave where it is" : "Move it after all") { state.setApproved(op, !op.approved); clashInfo = nil }
             Button("Rename") { clashInfo = nil; renamingOp = op }
         }

@@ -78,8 +78,8 @@ struct OnboardingView: View {
             .padding(.top, Gap.panel)
             if let d = state.deniedFolder { denied(d).padding(.top, Gap.item) }
             HStack(spacing: Gap.panel) {
-                Button("Another folder") { state.addFolder() }
-                if SampleLibrary.available { Button("Try a sample folder first") { openWindow(id: "sample") } }
+                Button("Another Folder") { state.addFolder() }
+                if SampleLibrary.available { Button("Try a Sample Folder First") { openWindow(id: "sample") } }
             }
             .buttonStyle(.sheafLink).font(.lineStrong).padding(.top, Gap.inside)
             Spacer(minLength: Gap.item)
@@ -87,7 +87,7 @@ struct OnboardingView: View {
                 SheafIcons.sized("lock.shield", 16)
                 Text("Your files never leave this Mac. No account.")
                 Spacer(minLength: Gap.small)
-                if state.roots.isEmpty { Button("Not now") { finish() }.buttonStyle(.sheafLink) }
+                if state.roots.isEmpty { Button("Not Now") { finish() }.buttonStyle(.sheafLink) }
                 else { Button("Continue") { go(.found) }.buttonStyle(.sheafPrimary).keyboardShortcut(.defaultAction) }
             }
             .font(.line).foregroundStyle(Theme.soft)
@@ -161,7 +161,7 @@ struct OnboardingView: View {
                 }
                 HStack(spacing: Gap.panel) {
                   if let q = state.quickWins, !q.isEmpty {
-                    Button("Free \(ByteCountFormatter.string(fromByteCount: q.reclaimableBytes, countStyle: .file)) now") { state.trashQuickWins() }
+                    Button("Free \(ByteCountFormatter.string(fromByteCount: q.reclaimableBytes, countStyle: .file)) Now") { state.trashQuickWins() }
                         .help("Move extra copies and old installers to the Trash. One copy of each stays, and you can put everything back.")
                   }
                 }
@@ -170,7 +170,7 @@ struct OnboardingView: View {
                 HStack {
                     if !ready { Text("Without it you can still search by word and clear out copies.") }
                     Spacer(minLength: Gap.small)
-                    Button("Not now") { finish() }.buttonStyle(.sheafLink)
+                    Button("Not Now") { finish() }.buttonStyle(.sheafLink)
                 }
                 .font(.line).foregroundStyle(Theme.soft)
             }
@@ -215,7 +215,7 @@ struct OnboardingView: View {
             FindNow().padding(.top, Gap.panel)
             Spacer(minLength: Gap.item)
             HStack(spacing: Gap.panel) {
-                if SampleLibrary.available { Button("Look round a sample meanwhile") { openWindow(id: "sample") }.buttonStyle(.sheafLink).font(.lineStrong) }
+                if SampleLibrary.available { Button("Look Round a Sample Meanwhile") { openWindow(id: "sample") }.buttonStyle(.sheafLink).font(.lineStrong) }
                 Spacer(minLength: Gap.small)
                 Button("Carry On in Sheaf") { finish() }.buttonStyle(.sheafSecondary).help("This keeps going in the background")
             }
@@ -283,7 +283,7 @@ struct OnboardingView: View {
                 } else {
                     HStack(spacing: Gap.small) {
                         Text("Names by \(Writer.allCases.first { OllamaClient.has($0.model, in: [state.chatModel]) }?.title ?? state.chatModel).").foregroundStyle(Theme.soft)
-                        Button("Compare with another AI") { go(.names) }.buttonStyle(.sheafLink)
+                        Button("Compare with Another AI") { go(.names) }.buttonStyle(.sheafLink)
                     }
                     .font(.line).padding(.top, Gap.inside)
                 }

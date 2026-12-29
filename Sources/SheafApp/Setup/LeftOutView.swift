@@ -51,7 +51,7 @@ struct LeftOutView: View {
 
     private var folderList: some View {
         VStack(alignment: .leading, spacing: Gap.item) {
-            Button("Add Folder…") { chooseFolders() }.buttonStyle(.sheafSecondary)
+            Button("Add Folder") { chooseFolders() }.buttonStyle(.sheafSecondary)
             if folders.isEmpty {
                 Text("No folders yet. Add one to leave out everything in it.").font(.line).foregroundStyle(Theme.soft)
             } else {

@@ -184,7 +184,7 @@ struct TagButton: View {
                     SmallBook(color: tint, size: 16)
                 } else if let icon, let kind = Self.seals[icon] {
                     Seal(name: text, type: kind, size: 22)
-                } else if let icon { SIcon(icon).font(.caption).foregroundStyle(Theme.soft) }
+                } else if let icon { SIcon(icon).font(.note).foregroundStyle(Theme.soft) }
                 Text(text).fontWeight(.medium).lineLimit(1).underline(hovering || selected)
                 if let count { Text("\(count)").monospacedDigit().foregroundStyle(Theme.soft) }
             }
@@ -263,7 +263,7 @@ struct SheafStripStyle: ButtonStyle {
         @Environment(\.isEnabled) private var enabled
         @State private var hover = false
         var body: some View {
-            configuration.label.font(.lineStrong).foregroundStyle(Theme.ink).opacity(enabled ? (configuration.isPressed ? 0.6 : 1) : 0.45)
+            configuration.label.font(.lineStrong).lineLimit(1).fixedSize().foregroundStyle(Theme.ink).opacity(enabled ? (configuration.isPressed ? 0.6 : 1) : 0.45)
                 .padding(.horizontal, 10).frame(height: 30)
                 .background(RoundedRectangle(cornerRadius: 4).fill(hover && enabled ? Theme.page.opacity(0.55) : Color.clear))
                 .contentShape(Rectangle()).onHover { hover = $0 }
@@ -278,7 +278,7 @@ struct SheafPrimaryStyle: ButtonStyle {
     @Environment(\.controlSize) private var size
     func makeBody(configuration: Configuration) -> some View {
         let small = size == .small || size == .mini
-        configuration.label.fontWeight(.medium).foregroundStyle(.white)
+        configuration.label.fontWeight(.medium).foregroundStyle(.white).lineLimit(1).fixedSize()      // a button never folds its words
             .font(small ? .callout : .body)
             .padding(.horizontal, small ? 11 : 16).padding(.vertical, small ? 4 : 7)
             .background(RoundedRectangle(cornerRadius: 5).fill(Theme.accent.opacity(enabled ? (configuration.isPressed ? 0.8 : 1) : 0.35)))
@@ -292,7 +292,7 @@ struct SheafSecondaryStyle: ButtonStyle {
     @Environment(\.controlSize) private var size
     func makeBody(configuration: Configuration) -> some View {
         let small = size == .small || size == .mini
-        configuration.label.foregroundStyle(Theme.ink.opacity(enabled ? 1 : 0.4))
+        configuration.label.foregroundStyle(Theme.ink.opacity(enabled ? 1 : 0.4)).lineLimit(1).truncationMode(.middle)
             .font(small ? .callout : .body)
             .padding(.horizontal, small ? 11 : 14).padding(.vertical, small ? 4 : 7)
             .background(RoundedRectangle(cornerRadius: 5).fill(Theme.card))

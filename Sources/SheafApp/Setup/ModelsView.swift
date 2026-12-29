@@ -35,7 +35,7 @@ struct ModelsView: View {
                     Text(customModel).fontWeight(.medium)
                     Text(customInstalled ? (customModel.contains("embed") ? "Installed. Choose it as the search model above." : "Installed and used for writing.")
                          : (state.pulls[customModel] != nil ? "Downloading" : "Not downloaded yet."))
-                        .font(.callout).foregroundStyle(Theme.soft)
+                        .font(.note).foregroundStyle(Theme.soft)
                 }
                 Spacer()
                 if let entry = state.pulls[customModel] {
@@ -179,7 +179,7 @@ struct ModelsView: View {
                         SettingSwitch("Leave code, databases and logs alone", isOn: Binding(get: { state.skipCodeFiles }, set: { state.skipCodeFiles = $0; state.recheckFolders() }))
                         SettingRow("Leave out folders and file types") {
                             Text(state.leftOutSummary).font(.note).foregroundStyle(Theme.soft).lineLimit(1)
-                            Button(state.leftOutSummary.isEmpty ? "Choose…" : "Edit…") { editingLeftOut = true }
+                            Button(state.leftOutSummary.isEmpty ? "Choose" : "Edit") { editingLeftOut = true }
                         }
                         photoSearch
                         if state.undescribedPhotos > 0 && !state.visionModels.isEmpty && !state.pictureModelInstalled {

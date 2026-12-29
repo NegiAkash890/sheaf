@@ -112,7 +112,7 @@ private struct LogRow: View {
                         }
                         .buttonStyle(.plain)
                         if availableEntries.isEmpty {
-                            Text("All put back or gone").font(.caption).foregroundStyle(Theme.soft)
+                            Text("All put back or gone").font(.note).foregroundStyle(Theme.soft)
                         } else {
                             Button(availableEntries.count == entries.count ? "Put All Back" : "Put \(availableEntries.count) Back") {
                                 state.putBack(tx: tx.id, entries: availableEntries)

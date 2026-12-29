@@ -110,12 +110,12 @@ struct ShortcutHint: View {
     @ViewBuilder var tryIt: some View {
         switch guide {
         case .preview:
-            Button("Preview the chosen file") { open = false; state.togglePreview() }.buttonStyle(.sheafPrimary).disabled(state.selectedFileID == nil)
-        case .search: Button("Start typing") { tryOut("") }.buttonStyle(.sheafPrimary)
-        case .panel: Button("Open it") { open = false; after { QuickPanel.shared.toggle(state: state) } }.buttonStyle(.sheafPrimary)
-        case .collection: Button("Try it") { tryOut("@") }.buttonStyle(.sheafPrimary)
-        case .jump: Button("Try it") { tryOut(">") }.buttonStyle(.sheafPrimary)
-        case .tips: Button("Show them") { tryOut("?") }.buttonStyle(.sheafPrimary)
+            Button("Preview the Chosen File") { open = false; state.togglePreview() }.buttonStyle(.sheafPrimary).disabled(state.selectedFileID == nil)
+        case .search: Button("Start Typing") { tryOut("") }.buttonStyle(.sheafPrimary)
+        case .panel: Button("Open It") { open = false; after { QuickPanel.shared.toggle(state: state) } }.buttonStyle(.sheafPrimary)
+        case .collection: Button("Try It") { tryOut("@") }.buttonStyle(.sheafPrimary)
+        case .jump: Button("Try It") { tryOut(">") }.buttonStyle(.sheafPrimary)
+        case .tips: Button("Show Them") { tryOut("?") }.buttonStyle(.sheafPrimary)
         }
     }
 

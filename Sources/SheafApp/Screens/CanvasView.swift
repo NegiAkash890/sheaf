@@ -152,7 +152,7 @@ struct CanvasView: View {
                     if visible.isEmpty && activeCheck == nil {
                         Text(liveChecks.isEmpty ? "Nothing to check in these files: no amounts, monthly records or copies found."
                                                 : "Pick a check on the right to see the lines behind it.")
-                            .font(.callout).foregroundStyle(Theme.soft)
+                            .font(.note).foregroundStyle(Theme.soft)
                             .padding(.horizontal, 16).padding(.vertical, 10)
                             .background(Theme.card)
                             .frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 24)
@@ -448,9 +448,9 @@ struct CanvasView: View {
                             .frame(height: 24)
                         }
                     }
-                    if liveChecks.isEmpty { Text("Nothing found to check.").font(.callout).foregroundStyle(Theme.soft) }
+                    if liveChecks.isEmpty { Text("Nothing found to check.").font(.note).foregroundStyle(Theme.soft) }
                     Text("Sheaf compares amounts, monthly records and copies across these files. It shows the lines behind every finding.")
-                        .font(.caption).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true).padding(.top, 4)
+                        .font(.note).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true).padding(.top, 4)
                 }
                 VStack(alignment: .leading, spacing: 4) {
                     label("More threads")
@@ -472,18 +472,18 @@ struct CanvasView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     label("Arrange")
                     SheafTabs(options: Arrange.allCases.map { (value: $0, title: $0.rawValue) }, selection: $arrange)
-                    Text("Drag a sheet to move it, or the cloth to look around.").font(.caption).foregroundStyle(Theme.soft)
+                    Text("Drag a sheet to move it, or the cloth to look around.").font(.note).foregroundStyle(Theme.soft)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if !hidden.isEmpty || !dismissed.isEmpty {
-                    Button("Show what you dismissed") {
+                    Button("Show What You Dismissed") {
                         hidden = []; dismissed = []
                         state.store.setSetting("canvasHidden", ""); state.store.setSetting("canvasDismissed", "")
                     }
                     .buttonStyle(.sheafLink)
                 }
                 Text("Files are read and checked on your Mac. Nothing is uploaded.")
-                    .font(.caption).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
+                    .font(.note).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
             }
             .padding(Gap.inside)
         }
@@ -518,7 +518,7 @@ struct CanvasView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("These \(fileIDs.count) files belong together").font(.lineStrong).foregroundStyle(Theme.ink)
                     Text("Plan a folder for them in Organise, where nothing moves until you approve it.")
-                        .font(.callout).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
+                        .font(.note).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
                     Button("Plan in Organise") { state.section = .organise }.buttonStyle(.sheafSecondary)
                 }
                 .padding(.top, Gap.item).overlay(alignment: .top) { Rule(strong: true) }
@@ -535,7 +535,7 @@ struct CanvasView: View {
             label("Things to check")
             if liveChecks.isEmpty {
                 Text("Nothing to check in this collection. Sheaf looks for amounts that should agree, monthly records with gaps, items without a receipt, and files saved twice.")
-                    .font(.callout).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
+                    .font(.note).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 4) {
@@ -547,7 +547,7 @@ struct CanvasView: View {
                             withAnimation(Motion.quick) { showAgreeing.toggle() }
                         } label: {
                             HStack(spacing: 6) {
-                                SIcon(showAgreeing ? "chevron.down" : "chevron.right").font(.caption)
+                                SIcon(showAgreeing ? "chevron.down" : "chevron.right").font(.note)
                                 Text("\(fine.count) \(fine.count == 1 ? "thing looks" : "things look") right")
                             }
                             .foregroundStyle(Theme.soft).padding(.top, problems.isEmpty ? 0 : 8)
@@ -568,7 +568,7 @@ struct CanvasView: View {
                     Text(c.title).font(.callout.weight(.medium)).multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                     Text(c.fileIDs.map(name).sorted().joined(separator: " · "))
-                        .font(.caption).opacity(0.75).lineLimit(1).truncationMode(.middle)
+                        .font(.note).opacity(0.75).lineLimit(1).truncationMode(.middle)
                 }
                 Spacer(minLength: 0)
             }
@@ -589,7 +589,7 @@ struct CanvasView: View {
                 Text(c.verdict.heading).font(.noteStrong).foregroundStyle(c.verdict.kind.color)
             }
             Text(c.title).font(.title3.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
-            Text(c.detail).font(.callout).fixedSize(horizontal: false, vertical: true)
+            Text(c.detail).font(.note).fixedSize(horizontal: false, vertical: true)
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(Array(c.evidence.enumerated()), id: \.offset) { _, p in passageBox(p, c.verdict.kind) }
@@ -597,7 +597,7 @@ struct CanvasView: View {
             }
             .frame(maxHeight: 300)
             if let first = c.links.first {
-                Button("Read side by side") { reader = first }.buttonStyle(.sheafPrimary).frame(maxWidth: .infinity)
+                Button("Read Side by Side") { reader = first }.buttonStyle(.sheafPrimary).frame(maxWidth: .infinity)
             }
             Button("Dismiss") { dismiss(c) }.buttonStyle(.sheafSecondary).frame(maxWidth: .infinity)
                 .help("Hide this finding. You can bring it back from the left.")
@@ -612,15 +612,15 @@ struct CanvasView: View {
             }
             Text(l.kind == .topic ? "Two passages, worded differently" :
                     l.fileCount > 2 ? "\(l.label) appears in \(l.fileCount) files on the canvas" : "\(l.label) appears in both files")
-                .font(.callout).foregroundStyle(Theme.soft)
+                .font(.note).foregroundStyle(Theme.soft)
             passageBox(l.a, l.kind)
             passageBox(l.b, l.kind)
             VStack(alignment: .leading, spacing: 6) {
                 label("Why they are joined")
-                Text(l.why).font(.callout).fixedSize(horizontal: false, vertical: true)
+                Text(l.why).font(.note).fixedSize(horizontal: false, vertical: true)
             }
-            Button("Read side by side") { reader = l }.buttonStyle(.sheafPrimary).frame(maxWidth: .infinity)
-            Button("Hide this thread") { hide(l) }.buttonStyle(.sheafSecondary).frame(maxWidth: .infinity)
+            Button("Read Side by Side") { reader = l }.buttonStyle(.sheafPrimary).frame(maxWidth: .infinity)
+            Button("Hide This Thread") { hide(l) }.buttonStyle(.sheafSecondary).frame(maxWidth: .infinity)
         }
     }
 
@@ -641,7 +641,7 @@ struct CanvasView: View {
     func passageBox(_ p: Passage, _ kind: LinkKind) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(p.page > 0 ? "\(name(p.fileID)) · page \(p.page)" : name(p.fileID))
-                .font(.caption).foregroundStyle(Theme.soft).lineLimit(1).truncationMode(.middle)
+                .font(.note).foregroundStyle(Theme.soft).lineLimit(1).truncationMode(.middle)
             Text(markedText(p.line, [(p.start, p.length, kind)], size: 13)).font(.system(size: 13))
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -785,12 +785,12 @@ struct CanvasReader: View {
             HStack(alignment: .top, spacing: 18) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Why they are joined").font(.noteStrong).foregroundStyle(Theme.soft)
-                    Text(link.why).font(.callout).fixedSize(horizontal: false, vertical: true)
+                    Text(link.why).font(.note).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer()
                 Button("Open \(name(leftID))") { state.openFile(leftID) }.buttonStyle(.sheafSecondary)
                 Button("Open \(name(rightID))") { state.openFile(rightID) }.buttonStyle(.sheafSecondary)
-                Button("Hide this thread") { hide(link); dismiss() }.buttonStyle(.sheafSecondary)
+                Button("Hide This Thread") { hide(link); dismiss() }.buttonStyle(.sheafSecondary)
             }
             .padding(Gap.inside).background(Theme.page)
         }
@@ -815,7 +815,7 @@ struct CanvasReader: View {
                         let key = "\(id)|\(l.page)|\(l.text)"
                         let marks = zip(links, mine).filter { $0.1.key == key }.map { ($0.1.start, $0.1.length, $0.0.kind) }
                         if i == 0 || lines[i - 1].page != l.page, l.page > 0 {
-                            Text("Page \(l.page)").font(.caption.weight(.semibold)).foregroundStyle(Theme.soft).padding(.top, i == 0 ? 0 : 12)
+                            Text("Page \(l.page)").font(.noteStrong).foregroundStyle(Theme.soft).padding(.top, i == 0 ? 0 : 12)
                         }
                         Text(markedText(l.text, marks, size: 14)).font(.system(size: 14))
                             .frame(maxWidth: .infinity, alignment: .leading)

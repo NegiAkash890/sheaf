@@ -11,7 +11,7 @@ struct DetailExtras: View {
 
     var body: some View {
         if file.status == .failed {
-            Button("Try again") { state.retry(file.id) }.buttonStyle(.sheafSecondary).controlSize(.small)
+            Button("Try Again") { state.retry(file.id) }.buttonStyle(.sheafSecondary).controlSize(.small)
         } else if file.status == .indexed {
             let people = state.entities(of: file.id), related = state.related(to: file.id)
             VStack(alignment: .leading, spacing: Gap.inside) {
@@ -63,7 +63,7 @@ struct DetailExtras: View {
                 TagButton(text: e.name, icon: nameIcon(e.type), selected: state.activeThing == "name-\(e.id)",
                           help: "Every file that mentions \(e.name)") { state.show(entity: e) }
             }
-            if hidden > 0 { Button("\(hidden) more") { withAnimation(Motion.standard) { more = true } }.buttonStyle(.sheafLink).font(.note).padding(.vertical, 4) }
+            if hidden > 0 { Button("\(hidden) More") { withAnimation(Motion.standard) { more = true } }.buttonStyle(.sheafLink).font(.note).padding(.vertical, 4) }
         }
     }
 
@@ -73,6 +73,7 @@ struct DetailExtras: View {
             if let why = state.membershipReason(file.id) { fact("Why it is here", why) }
             if !file.topics.isEmpty { fact("About", file.topics.joined(separator: ", ")) }
             if let src = file.source { fact("Downloaded from", src) }
+            fact("Changed", Date(timeIntervalSince1970: file.mtime).formatted(.dateTime.day().month().year()))
             fact("Where", FolderTrail.tidy(((file.path as NSString).deletingLastPathComponent as NSString).abbreviatingWithTildeInPath.replacingOccurrences(of: "~/", with: "")))
         }
     }

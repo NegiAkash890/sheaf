@@ -4,19 +4,19 @@ import Foundation
 public enum Facet: String, CaseIterable, Codable, Sendable {
     case level, programme, school, stage, term, company, kind, year, saved, type
 
-    /// "By term"
+    /// "By Term"
     public var title: String {
         switch self {
-        case .level: return "By level"
-        case .programme: return "By course"
-        case .school: return "By school or college"
-        case .stage: return "By class or year of study"
-        case .term: return "By semester or term"
-        case .company: return "By company"
-        case .kind: return "By kind of paper"
-        case .year: return "By year"
-        case .saved: return "By year saved"
-        case .type: return "By file type"
+        case .level: return "By Level"
+        case .programme: return "By Course"
+        case .school: return "By School or College"
+        case .stage: return "By Class or Year of Study"
+        case .term: return "By Semester or Term"
+        case .company: return "By Company"
+        case .kind: return "By Kind of Paper"
+        case .year: return "By Year"
+        case .saved: return "By Year Saved"
+        case .type: return "By File Type"
         }
     }
 

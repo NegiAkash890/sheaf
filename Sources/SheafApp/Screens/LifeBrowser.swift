@@ -51,18 +51,18 @@ struct LifeBrowser: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("Life areas").font(.title2.bold()).foregroundStyle(Theme.ink)
+                Text("Life areas").font(.bigTitle).tracking(-0.3).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
                 Spacer()
-                TextField("Find files or topics", text: $query).textFieldStyle(.roundedBorder).frame(width: 230)
-                Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
+                SheafField(prompt: "Find files or topics", text: $query).frame(width: 230)
+                Button("Done") { dismiss() }.keyboardShortcut(.cancelAction).buttonStyle(.sheafSecondary)
             }
-            Text(state.busy ? "Files are being read. This view updates when reading finishes" : "Browse by subject without changing your collections or moving files").foregroundStyle(Theme.soft)
+            Text(state.busy ? "Files are being read. This view updates when reading finishes" : "Browse by subject without changing your collections or moving files").font(.line).foregroundStyle(Theme.soft)
             HStack {
-                Button { if !path.isEmpty { path.removeLast() } } label: { Image(systemName: "chevron.left") }
-                    .disabled(path.isEmpty).help("Go back")
+                Button { if !path.isEmpty { path.removeLast() } } label: { SIcon("chevron.left").frame(width: 24, height: 24).contentShape(Rectangle()) }
+                    .buttonStyle(.plain).foregroundStyle(path.isEmpty ? Theme.hairline : Theme.link).disabled(path.isEmpty).help("Go back").accessibilityLabel("Go back")
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack {
-                        Button("All areas") { path = [] }
+                        Button("All Areas") { path = [] }
                         ForEach(path.indices, id: \.self) { i in
                             Text("›").foregroundStyle(Theme.soft)
                             let prefix = Array(path.prefix(i + 1))
@@ -72,10 +72,10 @@ struct LifeBrowser: View {
                 }
                 if !path.isEmpty {
                     Button("Rename") { title = label(path); editing = true }
-                        .help("Change the name in this view for current and future files")
+                        .buttonStyle(.sheafLink).font(.lineStrong).help("Change the name in this view for current and future files")
                 }
             }
-            Divider()
+            Rule(strong: true)
             if loading {
                 ProgressView("Looking through your files").frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if failed {
@@ -89,7 +89,7 @@ struct LifeBrowser: View {
         .alert("Name in Life areas", isPresented: $editing) {
             TextField("Name", text: $title)
             Button("Cancel", role: .cancel) {}
-            Button("Use original") { rename("") }
+            Button("Use Original") { rename("") }
             Button("Save") { rename(title) }
         } message: { Text("This also applies to new files on this path") }
     }
@@ -114,14 +114,14 @@ struct LifeBrowser: View {
                                 path.append(key)
                             } label: {
                                 HStack {
-                                    Image(systemName: "book.closed").foregroundStyle(Theme.link)
-                                    Text(label(path + [key])).font(.headline).foregroundStyle(Theme.ink)
+                                    SheafIcons.sized("square.stack.3d.up", 18).foregroundStyle(Theme.link)
+                                    Text(label(path + [key])).font(.lineStrong).foregroundStyle(Theme.ink)
                                     Spacer()
                                     Text("\(folders[key]?.count ?? 0)").foregroundStyle(Theme.soft)
-                                    Image(systemName: "chevron.right").foregroundStyle(Theme.soft)
+                                    SheafIcons.sized("chevron.right", 14).foregroundStyle(Theme.soft)
                                 }.padding(.vertical, 11).contentShape(Rectangle())
                             }.buttonStyle(.plain)
-                            Divider()
+                            Rule()
                         }
                     }
                     ForEach(files) { file in
@@ -131,20 +131,20 @@ struct LifeBrowser: View {
                             dismiss()
                         } label: {
                             HStack {
-                                Image(systemName: "doc").foregroundStyle(Theme.link)
+                                FileIcon(path: state.allFiles[file.id]?.path ?? file.name, size: 24)
                                 VStack(alignment: .leading, spacing: 3) {
-                                    Text(file.name).lineLimit(1).truncationMode(.middle)
+                                    Text(file.name).font(.line).lineLimit(1).truncationMode(.middle)
                                     if !query.isEmpty {
-                                        Text(file.path.indices.map { label(Array(file.path.prefix($0 + 1))) }.joined(separator: " › ")).font(.caption).foregroundStyle(Theme.soft)
+                                        Text(file.path.indices.map { label(Array(file.path.prefix($0 + 1))) }.joined(separator: " › ")).font(.note).foregroundStyle(Theme.soft)
                                     } else if let group = file.collection {
-                                        Text(group).font(.caption).foregroundStyle(Theme.soft)
+                                        Text(group).font(.note).foregroundStyle(Theme.soft)
                                     }
                                 }
                                 Spacer()
                                 Text("Details").foregroundStyle(Theme.link)
                             }.padding(.vertical, 9).contentShape(Rectangle())
                         }.buttonStyle(.plain)
-                        Divider()
+                        Rule()
                     }
                 }.padding(.trailing, 10)
             }.id(path)

@@ -235,13 +235,13 @@ struct GraphView: View {
             InkHeader(groupName[id] ?? "Collection", detail: "\(count) \(count == 1 ? "file" : "files")" + (ties > 0 ? ", tied to \(ties) other \(ties == 1 ? "collection" : "collections")" : ""), small: true) {
                 HStack(spacing: Gap.small) {
                     HighlightMenu()
-                    Button("Open collection") { state.showGroup(id) }.buttonStyle(.sheafLight)
+                    Button("Open Collection") { state.showGroup(id) }.buttonStyle(.sheafLight)
                 }
             }
         case .file(let id)?:
             let ns = g?.neighbours(of: id).count ?? 0
             InkHeader(fileName(id), detail: ns == 0 ? "Nothing else here shares meaning or names with this file" : "Related to \(ns) other \(ns == 1 ? "file" : "files")", small: true) {
-                Button("Open the file") { state.openFile(id) }.buttonStyle(.sheafLight)
+                Button("Open the File") { state.openFile(id) }.buttonStyle(.sheafLight)
             }
         case .name(let id)?:
             let n = names.files[id]?.count ?? 0
@@ -438,7 +438,7 @@ struct GraphView: View {
                                     else { PageIcon(ext: (m.label as NSString).pathExtension, size: 18) }
                                     VStack(alignment: .leading, spacing: 0) {
                                         Text(m.label).lineLimit(1)
-                                        Text(m.detail).font(.caption).foregroundStyle(Theme.soft).lineLimit(1)
+                                        Text(m.detail).font(.note).foregroundStyle(Theme.soft).lineLimit(1)
                                     }
                                     Spacer(minLength: 0)
                                 }
@@ -488,7 +488,7 @@ struct GraphView: View {
             hint("Click a book to see its ties, and again for its files. Esc goes back.", "cursorarrow.click")
             hint("Drag a file onto another collection to move it there.", "hand.draw")
             hint("Space previews the file under the pointer.", "keyboard")
-            Button("Show the tips again") { hintStep = 0; showLegend = false }.buttonStyle(.sheafLink).font(.lineStrong)
+            Button("Show the Tips Again") { hintStep = 0; showLegend = false }.buttonStyle(.sheafLink).font(.lineStrong)
         }
         .padding(Gap.panel)
         .frame(width: 400)
@@ -529,7 +529,7 @@ struct GraphView: View {
                 LazyVStack(alignment: .leading, spacing: 4) {
                     if g.misplaced.isEmpty && g.unconnected.isEmpty {
                         Text("Nothing stands out.")
-                            .font(.callout).foregroundStyle(Theme.soft).padding(Gap.panel)
+                            .font(.note).foregroundStyle(Theme.soft).padding(Gap.panel)
                     }
                     if !g.misplaced.isEmpty {
                         sectionTitle("Possibly in the wrong collection", g.misplaced.count,
@@ -539,7 +539,7 @@ struct GraphView: View {
                         }
                         .padding(.horizontal, Gap.panel)
                         if g.misplaced.count > 4 && !allMisplaced {
-                            Button("Go through all \(g.misplaced.count)") { allMisplaced = true }.buttonStyle(.sheafLink).font(.lineStrong)
+                            Button("Go Through All \(g.misplaced.count)") { allMisplaced = true }.buttonStyle(.sheafLink).font(.lineStrong)
                                 .padding(.horizontal, Gap.panel).padding(.top, Gap.hair)
                         }
                     }
@@ -562,7 +562,7 @@ struct GraphView: View {
                         sectionTitle("Names in your files", names.files.count, help: "People, places and organisations. Click one to see every file that mentions it.")
                         VStack(alignment: .leading, spacing: 6) {
                             ForEach(Array(topNames), id: \.key) { entry in nameChip(entry.key, count: entry.value.count) }
-                            Button("See all names") { state.section = .people }.buttonStyle(.sheafLink).font(.lineStrong).padding(.top, Gap.hair)
+                            Button("See All Names") { state.section = .people }.buttonStyle(.sheafLink).font(.lineStrong).padding(.top, Gap.hair)
                         }
                         .padding(.horizontal, Gap.panel).padding(.vertical, Gap.hair)
                     }
@@ -614,7 +614,7 @@ struct GraphView: View {
                                         Text(w).font(.note).foregroundStyle(Theme.soft).lineLimit(2).padding(.leading, 24)
                                     }
                                 }
-                                .font(.callout).contentShape(Rectangle())
+                                .font(.note).contentShape(Rectangle())
                             }
                             .buttonStyle(.plain).padding(.horizontal, Gap.panel).padding(.vertical, 4)
                         }
@@ -625,7 +625,7 @@ struct GraphView: View {
                             if wrong.contains(id) { Text("?").font(.noteStrong).foregroundStyle(Theme.markText).frame(width: 16, height: 16).background(Theme.mark).help("May belong in another collection") }
                             fileButton(id)
                             Spacer()
-                            Text("\((g.adjacency[id] ?? []).count) links").font(.caption).monospacedDigit().foregroundStyle(Theme.soft)
+                            Text("\((g.adjacency[id] ?? []).count) links").font(.note).monospacedDigit().foregroundStyle(Theme.soft)
                                 .help("Related to \((g.adjacency[id] ?? []).count) other files")
                                 .help("Connections")
                         }
@@ -658,7 +658,7 @@ struct GraphView: View {
                 LazyVStack(alignment: .leading, spacing: 4) {
                     if ns.isEmpty {
                         Text("Nothing else here shares meaning or names with this file.")
-                            .font(.callout).foregroundStyle(Theme.soft).padding(Gap.panel)
+                            .font(.note).foregroundStyle(Theme.soft).padding(Gap.panel)
                     } else {
                         sectionTitle("Related files", ns.count, help: "Strongest first. The reasons come from the file contents: similar meaning, or the same names mentioned.")
                         ForEach(Array(ns.enumerated()), id: \.element.id) { i, n in
@@ -722,7 +722,7 @@ struct GraphView: View {
                 if let f = state.allFiles[id] { FileIcon(path: f.path, size: 20) }
                 Text(fileName(id)).lineLimit(1).truncationMode(.middle)
             }
-            .font(.callout)
+            .font(.note)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -1302,8 +1302,8 @@ struct GraphView: View {
         }()
         if let text {
             HStack(alignment: .top, spacing: 10) {
-                Text(text).font(.callout).fixedSize(horizontal: false, vertical: true)
-                Button("Got it") { hintStep += 1 }.buttonStyle(.sheafSecondary).controlSize(.small)
+                Text(text).font(.note).fixedSize(horizontal: false, vertical: true)
+                Button("Got It") { hintStep += 1 }.buttonStyle(.sheafSecondary).controlSize(.small)
             }
             .padding(12)
             .frame(maxWidth: 360, alignment: .leading)
@@ -1316,7 +1316,7 @@ struct GraphView: View {
     @ViewBuilder var moveToast: some View {
         if let m = lastMove {
             HStack(spacing: 10) {
-                Text("Moved \(fileName(m.file)) to \(m.to.flatMap { groupName[$0] } ?? "no group")").font(.callout).lineLimit(1)
+                Text("Moved \(fileName(m.file)) to \(m.to.flatMap { groupName[$0] } ?? "no group")").font(.note).lineLimit(1)
                 Button("Undo") { undoMove() }.buttonStyle(.sheafSecondary).controlSize(.small)
             }
             .padding(.horizontal, 12).padding(.vertical, 8)
@@ -1329,7 +1329,7 @@ struct GraphView: View {
     var zoomControls: some View {
         HStack(spacing: 2) {
             Button { zoom = max(0.5, zoom / 1.25) } label: { SIcon("minus").frame(width: 22, height: 20) }.help("Zoom out")
-            Button { zoom = 1; pan = .zero } label: { Text("\(Int(zoom * 100))%").font(.caption).monospacedDigit().frame(width: 44, height: 20) }.help("Fit to window")
+            Button { zoom = 1; pan = .zero } label: { Text("\(Int(zoom * 100))%").font(.note).monospacedDigit().frame(width: 44, height: 20) }.help("Fit to window")
             Button { zoom = min(4, zoom * 1.25) } label: { SIcon("plus").frame(width: 22, height: 20) }.help("Zoom in")
         }
         .buttonStyle(.plain).foregroundStyle(Theme.ink).fixedSize()

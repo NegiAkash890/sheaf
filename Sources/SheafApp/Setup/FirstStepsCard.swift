@@ -59,7 +59,7 @@ struct FirstStepsCard: View {
                 }
                 Text("\(done) of \(all)").font(.note).monospacedDigit().foregroundStyle(Theme.soft).padding(.leading, 5)
                 if let cameOfIt {
-                    HStack(spacing: 5) { SIcon("checkmark").font(.caption.weight(.bold)); Text(cameOfIt).font(.noteStrong) }
+                    HStack(spacing: 5) { SIcon("checkmark").font(.noteStrong); Text(cameOfIt).font(.noteStrong) }
                         .foregroundStyle(Theme.link).padding(.leading, Gap.small)
                 }
                 Spacer(minLength: 0)
@@ -105,7 +105,7 @@ struct FirstFolder: View {
                         }
                     }
                 }
-                Button("Choose another collection") { state.section = .groups }.buttonStyle(.sheafLink).font(.lineStrong)
+                Button("Choose Another Collection") { state.section = .groups }.buttonStyle(.sheafLink).font(.lineStrong)
             }
             Spacer(minLength: 0)
         }

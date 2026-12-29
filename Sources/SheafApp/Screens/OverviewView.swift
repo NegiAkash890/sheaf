@@ -245,7 +245,7 @@ struct OverviewView: View {
             }
             .chartXAxis { AxisMarks(values: .stride(by: .month, count: 2)) { _ in AxisValueLabel(format: .dateTime.month(.abbreviated)) } }
             .frame(height: 170)
-            Text("By the date each file was last changed.").font(.caption).foregroundStyle(Theme.soft)
+            Text("By the date each file was last changed.").font(.note).foregroundStyle(Theme.soft)
           }
         }
     }

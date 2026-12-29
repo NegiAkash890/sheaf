@@ -30,19 +30,19 @@ struct SearchView: View {
                 let understood = beyond ? [] : kinds
                 if beyond {
                     Text("No \(kinds.map { $0.label }.joined(separator: " or ")) match, so these are from every kind of file.")
-                        .font(.caption).foregroundStyle(Theme.soft).frame(maxWidth: .infinity, alignment: .leading)
+                        .font(.note).foregroundStyle(Theme.soft).frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, Gap.page).padding(.top, Gap.item)
                 }
                 if (!understood.isEmpty || mention != nil) && state.scope == nil {
                     // What Sheaf took as a filter rather than as words to find; ✕ takes it back out.
                     HStack(spacing: 6) {
-                        Text("Showing").font(.caption).foregroundStyle(Theme.soft)
+                        Text("Showing").font(.note).foregroundStyle(Theme.soft)
                         if let mention {
                             HStack(spacing: 4) {
                                 SmallBook(cloth: state.cloth(mention.id), size: 14)
-                                Text("In \(mention.label)").font(.caption.weight(.medium))
+                                Text("In \(mention.label)").font(.noteStrong)
                                 if !mention.rest.isEmpty {
-                                    Button { state.query = mention.rest; state.runSearch() } label: { SIcon("xmark").font(.caption2.weight(.bold)) }
+                                    Button { state.query = mention.rest; state.runSearch() } label: { SIcon("xmark").font(.noteStrong) }
                                         .buttonStyle(.plain).help("Search every collection")
                                 }
                             }
@@ -51,12 +51,12 @@ struct SearchView: View {
                         }
                         ForEach(understood) { f in
                             HStack(spacing: 4) {
-                                Text(f.label).font(.caption.weight(.medium))
+                                Text(f.label).font(.noteStrong)
                                 Button {
                                     state.query = state.query.replacingOccurrences(of: f.words, with: " ", options: .caseInsensitive)
                                         .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression).trimmingCharacters(in: .whitespaces)
                                     state.runSearch()
-                                } label: { SIcon("xmark").font(.caption2.weight(.bold)) }
+                                } label: { SIcon("xmark").font(.noteStrong) }
                                 .buttonStyle(.plain).help("Remove this filter")
                             }
                             .padding(.horizontal, 8).padding(.vertical, 3)
@@ -79,7 +79,7 @@ struct SearchView: View {
                     Label(state.settingUp ? "Matching exact words for now. Search by meaning starts when the AI finishes downloading."
                           : state.searchReady ? "Matching exact words while your files are being read. Search again afterwards to search by meaning too."
                           : "Matching exact words only. Set up the local AI in Settings to also search by meaning.", systemImage: "textformat.abc")
-                        .font(.caption).foregroundStyle(Theme.soft)
+                        .font(.note).foregroundStyle(Theme.soft)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, Gap.page).padding(.top, Gap.item)
                 }
@@ -143,11 +143,11 @@ struct SearchView: View {
                         // The ranking cuts off where files stop looking relevant; this lets the person go further.
                         HStack {
                             Spacer()
-                            Button("Show \(min(20, state.hiddenHitCount)) more") { state.moreShown += 20 }
+                            Button("Show \(min(20, state.hiddenHitCount)) More") { state.moreShown += 20 }
                             if state.hiddenHitCount > 20 {
-                                Button("Show all \(state.hiddenHitCount)") { state.moreShown += state.hiddenHitCount }
+                                Button("Show All \(state.hiddenHitCount)") { state.moreShown += state.hiddenHitCount }
                             }
-                            Text("less close matches").font(.caption).foregroundStyle(Theme.soft)
+                            Text("less close matches").font(.note).foregroundStyle(Theme.soft)
                             Spacer()
                         }
                         .buttonStyle(.sheafLink).padding(.vertical, 6)

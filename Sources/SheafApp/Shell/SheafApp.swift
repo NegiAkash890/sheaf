@@ -34,6 +34,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 @main
+enum Start {
+    static func main() {
+        let a = CommandLine.arguments
+        if let i = a.firstIndex(of: "--look"), i + 1 < a.count { MainActor.assumeIsolated { LookBook.run(to: a[i + 1]) } }
+        SheafApp.main()
+    }
+}
+
 struct SheafApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
     @StateObject private var state = AppState()

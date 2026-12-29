@@ -55,7 +55,7 @@ struct HighlightMenu: View {
     @ObservedObject var h = HighlightState.shared
     var body: some View {
         Menu {
-            Button("All files") { h.kind = nil }
+            Button("All Files") { h.kind = nil }
             Divider()
             ForEach(QueryFilters.fileKinds, id: \.label) { k in
                 Button { h.kind = k.label } label: { if h.kind == k.label { Label(k.label, systemImage: "checkmark") } else { Text(k.label) } }
