@@ -48,6 +48,10 @@ enum LookBook {
             await shot("collections", 900, 700, wait: 2) { GroupsView() }
             state.openBook = book.id
             await shot("collection-open", 900, 760, wait: 2.5) { GroupsView() }
+            if let two = books.first(where: { b in Set(b.memberIDs.compactMap { state.allFiles[$0]?.ext }).count >= 3 }) { state.openBook = two.id; state.divide(two, [], by: .type); state.selectedFileID = nil
+                await shot("collection-divided", 1000, 900, wait: 2.5) { GroupsView() }
+                state.divide(two, [], by: nil) }
+            state.openBook = book.id
             state.divide(book, [], by: .type)
             state.selectedFileID = file.id
             await shot("collection-chapters", 900, 900, wait: 2.5) { GroupsView() }

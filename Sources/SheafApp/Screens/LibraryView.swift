@@ -384,7 +384,7 @@ struct FileDetailView: View {
                 HStack(alignment: .top, spacing: Gap.item) {
                     FileIcon(path: file.path, size: 44)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(foldable).font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(2).truncationMode(.middle)
+                        Text(foldable).font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(3).truncationMode(.middle)
                             .help(file.name).accessibilityLabel(file.name)
                         Text(facts).font(.note).foregroundStyle(Theme.soft).monospacedDigit().lineLimit(1)
                     }

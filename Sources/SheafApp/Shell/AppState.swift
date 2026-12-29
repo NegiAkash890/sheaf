@@ -1121,7 +1121,7 @@ final class AppState: ObservableObject {
     }
     func membershipReason(_ id: Int64) -> String? {
         guard let c = cluster(of: id) else { return nil }
-        if (try? store.pins()[id]) != nil { return "You placed this file in this group. Sheaf will keep it here." }
+        if (try? store.pins()[id]) != nil { return "You put it here, so Sheaf leaves it here." }
         if let label = cluster(of: id)?.label, let why = store.taughtReason(fileID: id, label: label) { return why }
         return try? ClusterEngine.explainMembership(fileID: id, cluster: c, store: store)
     }

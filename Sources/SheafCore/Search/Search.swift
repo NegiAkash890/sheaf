@@ -497,7 +497,7 @@ public final class SemanticSearch: @unchecked Sendable {
         }
         return try ids.compactMap { id in
             guard let f = try store.file(id) else { return nil }
-            let why = thing.kind == .name ? "Mentions \(thing.name)" : "In the group “\(thing.name)”"
+            let why = thing.kind == .name ? "Mentions \(thing.name)" : "In the collection “\(thing.name)”"
             return SearchHit(file: f, score: 1, passage: try f.summary ?? store.excerpt(fileID: id, maxChars: 160), why: why)
         }
     }

@@ -225,7 +225,7 @@ struct OrganiseView: View {
                 Text("\(existing ? "Existing folder" : "New folder"), \(ops.count) \(ops.count == 1 ? "file" : "files")")
                     .font(.line).foregroundStyle(Theme.soft).lineLimit(1).fixedSize().padding(.bottom, 9)
                 Spacer(minLength: Gap.small)
-                Button(all ? "Leave these" : "Move these") { state.setApproved(ops, !all) }
+                Button(all ? "Leave These" : "Move These") { state.setApproved(ops, !all) }
                     .buttonStyle(.sheafLink).font(.lineStrong).fixedSize().padding(.bottom, 9)
                     .help("Approve or deselect every file in this folder")
             }
@@ -357,7 +357,7 @@ struct OrganiseView: View {
         .background(selectedOp == op.id ? Theme.sage.opacity(0.6) : .clear)
         if selectedOp == op.id { RowActions(id: op.fileID, leading: Gap.small) }
         }
-        .overlay(alignment: .bottom) { Rule() }
+        .overlay(alignment: .bottom) { Rule().padding(.horizontal, Gap.small) }       // in line with the tab above and the buttons below
         .padding(.horizontal, Gap.page - Gap.small)
         .contentShape(Rectangle())
         .onTapGesture(count: 2) { select(op); state.togglePreview() }

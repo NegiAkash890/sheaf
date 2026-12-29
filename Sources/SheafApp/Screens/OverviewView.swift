@@ -378,6 +378,7 @@ struct Hero: View {
                 .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
             Text("Finder finds file names. Sheaf finds what’s inside, without leaving this Mac.")
                 .font(.line).foregroundStyle(Theme.onInk).fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: 420, alignment: .leading)          // never into the wheat beside it
             HStack(spacing: 10) {
                 SheafIcons.sized("magnifyingglass", 17).foregroundStyle(Theme.leafGreen)
                 TextField("", text: $words, prompt: Text("A person, place, thing or idea").foregroundStyle(Theme.labelNote))

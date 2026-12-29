@@ -51,7 +51,7 @@ struct LifeBrowser: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("Life areas").font(.bigTitle).tracking(-0.3).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
+                Text("Life Areas").font(.bigTitle).tracking(-0.3).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
                 Spacer()
                 SheafField(prompt: "Find files or topics", text: $query).frame(width: 230)
                 Button("Done") { dismiss() }.keyboardShortcut(.cancelAction).buttonStyle(.sheafSecondary)

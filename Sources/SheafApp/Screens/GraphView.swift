@@ -1156,7 +1156,7 @@ struct GraphView: View {
         if let f = draggingFile {
             ctx.sheet(CGRect(x: dragPoint.x - 14, y: dragPoint.y - 14, width: 28, height: 28), ext: (fileName(f) as NSString).pathExtension)
             if let target = dropTarget(dragPoint, size) {
-                tooltip(&ctx, ["Move to \(groupName[target] ?? "this group")"], at: dragPoint, bounds: size)
+                tooltip(&ctx, ["Move to \(groupName[target] ?? "this collection")"], at: dragPoint, bounds: size)
             } else {
                 tooltip(&ctx, [fileName(f), "Drop it on another collection to move it there"], at: dragPoint, bounds: size)
             }
@@ -1272,7 +1272,7 @@ struct GraphView: View {
                 if w > 0 { lines.append("\(w) may belong elsewhere") }
                 tooltip(&ctx, lines, at: p, bounds: size)
             case .portal:
-                var lines = ["Go to \(groupName[n.id] ?? "this group")"]
+                var lines = ["Go to \(groupName[n.id] ?? "this collection")"]
                 if case .files(let here)? = place { lines += g.whyLinked(here, n.id) }
                 tooltip(&ctx, lines, at: p, bounds: size)
             case .name:
@@ -1316,7 +1316,7 @@ struct GraphView: View {
     @ViewBuilder var moveToast: some View {
         if let m = lastMove {
             HStack(spacing: 10) {
-                Text("Moved \(fileName(m.file)) to \(m.to.flatMap { groupName[$0] } ?? "no group")").font(.note).lineLimit(1)
+                Text("Moved \(fileName(m.file)) to \(m.to.flatMap { groupName[$0] } ?? "no collection")").font(.note).lineLimit(1)
                 Button("Undo") { undoMove() }.buttonStyle(.sheafSecondary).controlSize(.small)
             }
             .padding(.horizontal, 12).padding(.vertical, 8)
