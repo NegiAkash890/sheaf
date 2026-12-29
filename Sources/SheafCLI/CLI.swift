@@ -249,7 +249,7 @@ struct CLI {
             let step = max(1, Double(able.count) / Double(max(1, want)))
             for i in 0..<min(want, able.count) {
                 let f = able[min(able.count - 1, Int(Double(i) * step))], t0 = Date()
-                var row: [String: Any] = ["id": f.id, "file": f.name, "kind": DocKind.guess(name: f.name, text: (try? store.excerpt(fileID: f.id, maxChars: 1500)) ?? "") ?? ""]
+                var row: [String: Any] = ["id": f.id, "file": f.name, "text": String(((try? store.excerpt(fileID: f.id, maxChars: 260)) ?? ""))]
                 do { if let n = try await indexer.proposeName(f) { row["name"] = n.name; row["by"] = n.source } } catch { row["error"] = "\(error)" }
                 row["seconds"] = Date().timeIntervalSince(t0)
                 print(String(decoding: try JSONSerialization.data(withJSONObject: row, options: [.sortedKeys]), as: UTF8.self))
