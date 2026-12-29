@@ -174,7 +174,7 @@ public struct ChapterLine: Identifiable, Equatable, Sendable {
 public enum Chapters {
     /// A question interrupts, so it is only asked where the answer matters: many files, and papers that name their own level, course
     /// or term. Anything else can be divided too, from the menu beside its name.
-    static let worthAsking = 15
+    public static let worthAsking = 15
     static let asked: Set<Facet> = [.level, .programme, .school, .stage, .term]
 
     /// Ways to divide these files that say something: at least two parts, most files in one of them, and parts of more than one file.
