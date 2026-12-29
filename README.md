@@ -12,7 +12,7 @@
 
 Sheaf reads what is inside your files and gathers what belongs together. Each collection is a book on a shelf, named for what is in it.
 
-<p align="center"><a href="screenshots/overview.png"><img src="screenshots/overview.png" width="100%" alt="Sheaf’s home screen: 64 messy files, 6 tidy collections, shown as cloth-bound books"></a></p>
+<p align="center"><a href="screenshots/overview.png"><img src="screenshots/overview.png" width="100%" alt="Sheaf’s home screen: 55 of 64 files in 6 collections, shown as cloth-bound books"></a></p>
 
 ## Three steps to the first book
 
@@ -44,7 +44,7 @@ Want to look around first? Open **Help → Interactive Demo** and search for **t
   </tr>
   <tr>
     <td valign="top">Describe what you remember and read the matching passage in the results.</td>
-    <td valign="top">See the lease, receipts and moving notes together in the Bengaluru Rental book.</td>
+    <td valign="top">See the lease, receipts and moving notes together in one book. Divide a large one into chapters, by term, year or kind.</td>
   </tr>
   <tr>
     <th width="50%" align="left">People</th>
@@ -68,7 +68,7 @@ Want to look around first? Open **Help → Interactive Demo** and search for **t
   </tr>
   <tr>
     <td valign="top">Spot renewal and expiry dates, then check the original document.</td>
-    <td valign="top">Review each file’s destination and leave out anything that doesn’t belong.</td>
+    <td valign="top">Review each file’s destination. A loose fit stays where it is until you tick it.</td>
   </tr>
   <tr>
     <th width="50%" align="left">Canvas</th>
@@ -86,7 +86,7 @@ Want to look around first? Open **Help → Interactive Demo** and search for **t
 
 ## Organise with confidence
 
-**Nothing moves or gets renamed until you approve.** In Organise, turn on **Suggest clearer file names** to preview names based on the contents of each file. When two names clash, compare the files side by side.
+**Nothing moves or gets renamed until you approve.** When Sheaf isn’t sure about a collection, it asks you first. In Organise, turn on **Suggest clearer file names** to preview names based on the contents of each file. When two names clash, compare the files side by side.
 
 Choose **Move Files** to create the folders in Finder. Use **Undo** straight away or open **History** later to put back one file or a whole batch.
 

@@ -1,31 +1,20 @@
 # Changelog
 
-## 0.1.9 (coming next)
+## 0.1.9 (2026-12-30)
 
-- Your first books after a 0.5 GB download, not 2.6 GB, on every Mac. Their first names come from words in your files.
-- Then choose who writes better names. On macOS 26 with Apple Intelligence on, your Mac does it with nothing more to download. Granite does it on any Mac, and it is there if you prefer an open model.
-- Not sure which? Two AIs name a few of your own files, and you pick the names you like without seeing who wrote them.
-- Already using Sheaf? Settings offers the switch once. Nothing changes unless you say so.
-- Clear file names are left alone. Sheaf suggests a new name for DSC_0001.jpg, not for a file you named yourself.
-- One Form 16, one tax return and one investment proof now make a collection called Tax Papers.
-- Better collection names: no more words misread from a scan, lists of words, or capitals. A name that says too little is asked for again.
-- Name the collections again whenever you like, in Settings.
-- Back and Forward follow every step: the book, the folder, the person, the Canvas and the folder you chose at the top. They also find a book again after files were sorted anew.
-- Click a file and you see what to do next: its details open beside the list, or Open, Quick Look and Details appear under it. Closing the details closes that file only. They used to stay away for good.
-- Put files back, one or a whole collection, and each goes to the collection it was in. Nothing else is read or moved. Before, deleting or putting back could start a run over the whole folder.
-- Delete a file while Sheaf is reading or naming, and it goes to the Trash right away. Before, nothing happened. A deleted file also leaves the search results and the space you can free.
-- Screens that are still empty tell you something about your folder while Sheaf works: the oldest file, the busiest day, how many are called "final".
-- Chapters: divide a collection by level, course, term, year, kind and more, and each part again, as deep as you like. Sheaf asks only about large collections of study papers, one question at a time, and shows what each answer gives. Drag files between chapters, make your own, rename them. New files find their chapter, and Make a Folder makes the folders inside too.
-- Files that fit only loosely stay where they are unless you tick them. So do whole collections Sheaf is not sure about. Before, every file in a plan was ticked.
-- Rename a chapter, or put a divided collection back together, and Make a Folder finds the right folder again. Merging two collections keeps the chapters of both, and one Undo takes back all of a change.
-- Undo, Put Back and Move wait their turn when Sheaf is moving something else. They used to do nothing.
-- File details say the essentials: what it is, a short summary, its collection, who is in it and what goes with it. The rest is under More.
-- One name for each action on every screen, written the same way, and buttons that never fold their words.
-- Easier to read: green words, grey words and the bar for selected files stand out from their background, in light and in dark.
-- Sheaf asks when it is not sure. A yellow slip on a book says Name? as soon as the book is made, with names from its own files to pick from. If the files may not belong together, that is asked first.
-- Rename a collection where its name stands: double-click it in Collections, in Library or in the Graph.
-- Right-click a file or a collection for a card of pictures instead of a list. A collection's card has the colour of its book, and its name can be changed right on it.
-- People and Radar fill in while files are being read. If you had them open, they used to stay empty even after Sheaf was done.
+- Your first books after a 0.5 GB download, not 2.6 GB. Their first names come from words in your files.
+- Better names when you want them: from Apple Intelligence on macOS 26 with nothing more to download, or from Granite on any Mac. Not sure which? Two AIs name a few of your own files, and you pick the names you like without seeing who wrote them. Already using Sheaf? Nothing changes unless you say so.
+- Files that fit only loosely stay where they are unless you tick them. So do collections Sheaf is not sure about. Before, every file in a plan was ticked.
+- Sheaf asks when it is not sure. A yellow slip on a book says Name? or Together?, with names from its own files to pick from.
+- Chapters: divide a collection by course, term, year, kind and more, and each part again. Drag files between chapters or make your own. New files find their chapter, and Make a Folder makes the folders inside too.
+- Put files back and each goes to the collection it was in. Nothing else is read or moved.
+- Delete a file while Sheaf is reading and it goes to the Trash right away. Undo and Put Back wait their turn when something else is moving. They used to do nothing.
+- Back and Forward follow every step: the book, the folder, the person and the Canvas.
+- Click a file and its details open beside the list, now with only the essentials. The rest is under More.
+- Rename a collection where its name stands with a double-click. Right-click a file or a collection for a card of actions.
+- Clear file names are left alone, and good suggestions are no longer thrown away as unsupported.
+- Easier to read: stronger colours in light and dark, buttons that never fold or get cut off, and one name for each action on every screen.
+- Screens that are still empty tell you something about your folder while Sheaf works. People and Radar fill in as files are read.
 
 ## 0.1.8 (2026-12-29)
 
