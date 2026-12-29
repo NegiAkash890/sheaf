@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, book-design, "ci-*"]
+    branches: [main, "ci-*"]
   pull_request:
 
 concurrency:
