@@ -236,6 +236,11 @@ final class AppState: ObservableObject {
     @Published var visionModel: String?
     @Published var visionModels: [String] = []
     @Published var undescribedPhotos = 0
+    /// Photos the picture model has not looked at yet, and how far it has got while it is looking.
+    @Published var photosWaiting = 0
+    @Published var photoProgress: (done: Int, total: Int)?
+    private var photoTask: Task<Void, Never>?
+    private var stopPhotos = Flag()
     /// True once the model server has been asked what is installed.
     @Published var aiChecked = false
     @Published var setupDismissed = false
@@ -250,7 +255,19 @@ final class AppState: ObservableObject {
     @Published var moreShown = 0
     /// Strong matches first, then as many weaker ones as have been asked for.
     var visibleHits: [SearchHit] { hits.filter { !$0.weak } + hits.filter { $0.weak }.prefix(moreShown) }
-    var hiddenHitCount: Int { max(0, hits.filter { $0.weak }.count - moreShown) }
+    /// Less close matches not shown yet, on the tab that is open.
+    var hiddenHitCount: Int { max(0, hits.filter { $0.weak && (foundBy == nil || $0.foundBy.contains(foundBy!)) }.count - moreShown) }
+    /// The Search screen can show only what was found one way: by text, by meaning, or by what a photo shows.
+    @Published var foundBy: FoundBy?
+    /// The ways the results on show were found, with how many files each. Fewer than two leave nothing to choose.
+    var foundWays: [(way: FoundBy, count: Int)] {
+        FoundBy.allCases.map { w in (w, listed(w).count) }.filter { $0.1 > 0 }
+    }
+    var listedHits: [SearchHit] { foundBy.map(listed) ?? visibleHits }
+    private func listed(_ way: FoundBy) -> [SearchHit] {
+        let mine = hits.filter { $0.foundBy.contains(way) }
+        return mine.filter { !$0.weak } + mine.filter { $0.weak }.prefix(moreShown)
+    }
     @Published var searching = false
     @Published var searched = false
     /// The words the current results were found for, so a stale list is never opened by mistake.
@@ -293,6 +310,7 @@ final class AppState: ObservableObject {
         let path = sample ? SampleLibrary.prepare() : (ProcessInfo.processInfo.environment["SHEAF_DB"] ?? Store.defaultPath())
         store = AppState.openStore(path)
         renameEnabled = store.setting("renameEnabled") == "1"
+        firstSteps = isSample ? FirstSteps(done: Set(FirstStep.allCases), established: true) : store.firstSteps()
         interrupted = (sample || shotSample) ? [] : ((try? FileOperator(store: store).recoverInterrupted()) ?? [])
         if !isSample {
             watcher = FolderWatcher { [weak self] in self?.foldersChanged() }
@@ -317,7 +335,23 @@ final class AppState: ObservableObject {
                 }
             }
         }
-        Task { await refreshAI(); if !isSample { resumeNaming() } }
+        Task {
+            await refreshAI()
+            guard !isSample, !dropProgramFiles() else { return }
+            resumeNaming(); readPhotos()
+        }
+    }
+
+    /// Once after an update: databases, logs and build files read by an earlier version leave the library, and the
+    /// collections they were in are made again. True when that has been started.
+    private func dropProgramFiles() -> Bool {
+        guard store.setting("programFilesDropped") == nil, skipCodeFiles else { return false }
+        let any = files.contains { DocKind.machineExtensions.contains($0.ext) }
+        // Nobody asked for this run, so without the AI it waits for the next time Sheaf opens.
+        guard !any || searchReady else { return false }
+        store.setSetting("programFilesDropped", "1")
+        if any { recheckFolders() }
+        return any
     }
 
     /// Opens the library. When it cannot be opened, says so and offers what can be done, instead of closing without a word.
@@ -438,6 +472,7 @@ final class AppState: ObservableObject {
         do {
             try change()
             discardStalePlan(); graphRevision += 1; reload()
+            finish(.fix)
             if let snap {
                 offerUndo(text) { [weak self] in
                     guard let self else { return }
@@ -788,6 +823,7 @@ final class AppState: ObservableObject {
         if let h = highlightedGroup, !clusters.contains(where: { $0.id == h }) { highlightedGroup = nil }
         if let g = libraryGroup, !clusters.contains(where: { $0.id == g }) { libraryGroup = nil }
         transactions = tx
+        if !roots.isEmpty { finish(.folder) }
         watcher?.watch(watchFolders ? roots.map { $0.path } : [])
         if planID != nil { planOps = ops ?? []; planFolders = folders ?? [] } else { planFolders = [] }
         suggestions = sugg.filter { s in selectedRoot == nil || allFiles[s.fileID]?.rootID == selectedRoot }
@@ -879,6 +915,34 @@ final class AppState: ObservableObject {
                 if allowed { self.addFolder(path: path) } else { self.deniedFolder = path }
             }
         }
+    }
+
+    // MARK: First steps
+
+    /// The small things a new person does first (see FirstSteps). Ticked by doing them.
+    @Published private(set) var firstSteps = FirstSteps()
+    /// The step ticked last while the app has been open, so the guide can say what came of it.
+    @Published private(set) var lastStep: FirstStep?
+    /// Shown once, right after the first file was found by searching: the keys that do the same from any app.
+    @Published var shortcutTip = false
+
+    /// Closing the guide says "I will find my own way", so nothing is held back after that.
+    var guideClosed: Bool { UserDefaults.standard.bool(forKey: "hideNextSteps") }
+    var offersOrganise: Bool { firstSteps.offersOrganise || guideClosed || planOps.contains { $0.status == "proposed" } }
+    var offersWholeFolder: Bool { firstSteps.offersWholeFolder || guideClosed }
+
+    func closeGuide() { UserDefaults.standard.set(true, forKey: "hideNextSteps"); objectWillChange.send() }
+
+    func finish(_ step: FirstStep) {
+        guard !isSample, !firstSteps.done.contains(step), store.finish(step) else { return }
+        firstSteps = store.firstSteps(); lastStep = step
+    }
+
+    /// A file was found by searching and opened. Pass true when it was from the quick panel, where the shortcut is known already.
+    func found(fromPanel: Bool = false) {
+        guard !isSample, !firstSteps.done.contains(.find) else { return }
+        finish(.find)
+        if !fromPanel && quickPanelShortcut && !shortcutTaken { shortcutTip = true }
     }
 
     /// Opens a file in its own app. Used by double-click wherever a file is listed.
@@ -1008,6 +1072,55 @@ final class AppState: ObservableObject {
         get { store.setting("skipCodeFiles") != "0" }
         set { store.setSetting("skipCodeFiles", newValue ? "1" : "0"); objectWillChange.send() }
     }
+    /// Saves what is left out, then looks at the folders again, once whatever is running has finished. Nothing on disk is touched.
+    func leaveOut(folders: [String], types: [String]) {
+        guard Set(folders) != Set(store.leftOutFolders) || Set(types) != Set(store.leftOutTypes) else { return }
+        store.leftOutFolders = folders
+        store.leftOutTypes = types
+        objectWillChange.send()
+        Task {
+            while busy { try? await Task.sleep(for: .seconds(1)) }
+            recheckFolders()
+        }
+    }
+
+    /// Looks at the folders again after what is left out has changed. Files that go are simply taken away: the collections are
+    /// not made again. Files that come back return to where they were. Only new files, or ones with no place, are sorted.
+    func recheckFolders() {
+        guard !busy else { return }
+        let store = self.store, before = (try? store.clusters()) ?? [], seen = Set(((try? store.files()) ?? []).map(\.id))
+        scan { [weak self] in
+            guard let self else { return }
+            let back = ((try? store.files()) ?? []).filter { !seen.contains($0.id) }
+            var placed = (try? store.placedFiles()) ?? []
+            let known = store.looseWhenLeftOut, gone = seen.subtracting(((try? store.files()) ?? []).map(\.id))
+            store.looseWhenLeftOut = known.union(gone.subtracting(placed))
+            placed.formUnion(known)
+            // One away for so long that what it said was forgotten has to be read again.
+            let sort = back.contains { !placed.contains($0.id) || $0.status == .pending }
+            self.busy = true
+            Task {
+                await Task.detached {
+                    // Their links were dropped when they went.
+                    let known = back.filter { $0.status == .indexed }.map(\.id)
+                    if !known.isEmpty { try? RelationshipEngine(store: store).update(fileIDs: known) }
+                    if !sort { _ = try? ClusterEngine(store: store, ai: OllamaClient()).nameAfterLeaving(since: before) }
+                }.value
+                self.busy = false
+                if sort { self.runIndex(); return }
+                self.graphRevision += 1
+                self.reload()
+                self.resumeNaming()
+                self.readPhotos()
+            }
+        }
+    }
+    /// "5 folders, 2 file types", or empty when nothing is.
+    var leftOutSummary: String {
+        let f = store.leftOutFolders.count, t = store.leftOutTypes.count
+        return [f == 0 ? nil : "\(f) \(f == 1 ? "folder" : "folders")", t == 0 ? nil : "\(t) \(t == 1 ? "file type" : "file types")"].compactMap { $0 }.joined(separator: ", ")
+    }
+
     var skippedFolderCount: Int { store.skippedFolders().count }
 
     func removeRoot(_ id: Int64) {
@@ -1066,6 +1179,7 @@ final class AppState: ObservableObject {
         visionModel = client.visionModel
         visionModels = client.visionModels
         undescribedPhotos = visionModel == nil ? 0 : ((try? store.undescribedImages().count) ?? 0)
+        photosWaiting = client.pictureModel.map { m in (try? store.photosWithoutVector(tag: OllamaClient.pictureTag(m)).count) ?? 0 } ?? 0
         // A different embedding model than the one that made the stored vectors: read everything again.
         if reconcile, !isSample, await AIConfig.reconcileVectors(store: store, client: client) > 0 { reload() }
         aiChecked = true
@@ -1073,7 +1187,67 @@ final class AppState: ObservableObject {
 
     var describePhotos: Bool {
         get { store.setting("describeImages") != "0" }
-        set { store.setSetting("describeImages", newValue ? "1" : "0"); objectWillChange.send(); Task { await refreshAI() } }
+        set {
+            store.setSetting("describeImages", newValue ? "1" : "0"); objectWillChange.send()
+            if !newValue { stopPhotos.value = true }
+            Task { await refreshAI(); readPhotos() }
+        }
+    }
+
+    // MARK: Photos found by what they show
+
+    var pictureModelInstalled: Bool { OllamaClient.has(OllamaClient.pictureModel, in: installedModels) }
+    /// Offered only next to the search model it shares its vectors with.
+    var canSearchPhotos: Bool { OllamaClient.vectorsTag(embedModel) == OllamaClient.vectorsTag(OllamaClient.pictureModel) }
+    /// Fetch the search model that also sees photos. Yes when the folder has pictures, unless it was unticked during setup.
+    var wantsPhotoSearch: Bool {
+        get { store.setting("wantsPhotoSearch").map { $0 == "1" } ?? files.contains { !$0.missing && TextExtractor.isImage(path: $0.path, uti: $0.uti) } }
+        set { store.setSetting("wantsPhotoSearch", newValue ? "1" : "0"); objectWillChange.send() }
+    }
+    func getPhotoSearch() {
+        store.setSetting("describeImages", "1")
+        download([OllamaClient.pictureModel])
+    }
+    /// The search model without sight, once the one with sight does its work.
+    var oldSearchModelIsSpare: Bool { ai.pictureModel != nil && OllamaClient.has(OllamaClient.defaultEmbedModel, in: installedModels) }
+    func removeOldSearchModel() {
+        guard oldSearchModelIsSpare else { return }
+        Task {
+            do { try await ai.delete(OllamaClient.defaultEmbedModel) } catch { pullError = "\(error)" }
+            await refreshAI()
+        }
+    }
+
+    /// Looks at photos in the background when nothing else is running. Reading files comes first: it stops this
+    /// after the photo in hand, and it carries on when the reading is done.
+    func readPhotos() {
+        guard photoTask == nil, !busy, !isSample, ollamaRunning, ai.pictureModel != nil else { return }
+        guard photosWaiting > 0 else { sortPhotos(); return }
+        let store = self.store, ai = self.ai, stop = Flag()
+        stopPhotos = stop
+        photoTask = Task { @MainActor in
+            await Task.detached(priority: .utility) {
+                await Indexer(store: store, ai: ai).readPictures(progress: { done, total in
+                    Task { @MainActor in if self.photoTask != nil { self.photoProgress = (done, total) } }
+                }, isCancelled: { stop.value })
+            }.value
+            photoTask = nil; photoProgress = nil
+            await refreshAI(reconcile: false)
+            if stop.value { readPhotos() } else { sortPhotos() }
+        }
+    }
+
+    /// Puts photos into collections by what they show, once they have all been looked at. Document collections stay as they are.
+    /// Waits while the user is looking over a plan, because the plan was made from the collections as they are now.
+    func sortPhotos() {
+        guard photoTask == nil, !busy, !changingFiles, !isSample, !planOps.contains(where: { $0.status == "proposed" }) else { return }
+        let engine = ClusterEngine(store: store, ai: ai)
+        guard engine.photosNeedSorting else { return }
+        photoTask = Task { @MainActor in
+            let moved = await Task.detached(priority: .utility) { (try? await engine.groupPhotos()) ?? 0 }.value
+            photoTask = nil
+            if moved > 0 { graphRevision += 1; reload() }
+        }
     }
     func setVisionModel(_ m: String) { store.setSetting("visionModel", m); Task { await refreshAI() } }
 
@@ -1098,6 +1272,7 @@ final class AppState: ObservableObject {
             await pullInParallel(wanted)
             if let c = useChat, OllamaClient.has(c, in: installedModels) { setChatModel(c) }
             await refreshAI()
+            readPhotos()
         }
     }
 
@@ -1126,7 +1301,9 @@ final class AppState: ObservableObject {
 
     func setEmbedModel(_ m: String) {
         guard m != embedModel else { return }
+        let same = OllamaClient.vectorsTag(m) == OllamaClient.vectorsTag(embedModel)
         store.setSetting("embedModel", m); ai.embedModel = m; embedModel = m
+        if same { Task { await refreshAI() }; return }
         // Vectors from different models are not comparable: everything must be re-read.
         _ = try? store.markAllPending()
         store.setSetting("vectorsModel", OllamaClient.vectorsTag(m))
@@ -1164,7 +1341,7 @@ final class AppState: ObservableObject {
     // MARK: First-run setup in the background
 
     static func sizeMB(of model: String) -> Double {
-        let all = OllamaClient.embedChoices + OllamaClient.chatChoices
+        let all = OllamaClient.embedChoices + [OllamaClient.pictureChoice] + OllamaClient.chatChoices
         guard let size = all.first(where: { $0.name == model })?.size else { return 800 }
         let number = Double(size.filter { "0123456789.".contains($0) }) ?? 800
         return size.uppercased().contains("GB") ? number * 1000 : number
@@ -1214,7 +1391,9 @@ final class AppState: ObservableObject {
         setupError = nil; pullError = nil; setupNote = nil
         Task {
             await refreshAI()
-            let embed = embedModel.isEmpty ? OllamaClient.defaultEmbedModel : embedModel
+            // With photo search chosen, one model is fetched for text and photos instead of the plain one.
+            let plain = embedModel.isEmpty ? OllamaClient.defaultEmbedModel : embedModel
+            let embed = wantsPhotoSearch && canSearchPhotos && !OllamaClient.has(plain, in: installedModels) ? OllamaClient.pictureModel : plain
             // A writing model already on this Mac is kept; otherwise the size chosen in setup is fetched.
             let chat = (!chatModel.isEmpty && OllamaClient.has(chatModel, in: installedModels)) ? chatModel : wantedTier.model
             let needOllama = !ollamaRunning && findOllamaBinary() == nil
@@ -1254,7 +1433,7 @@ final class AppState: ObservableObject {
     /// folders, the writing model names whatever collections are waiting. Neither waits for the other.
     func modelArrived(_ m: String) {
         guard !isSample, OllamaClient.has(m, in: installedModels), ollamaRunning else { return }
-        if m == embedModel || OllamaClient.has(embedModel, in: [m]) {
+        if m == embedModel || OllamaClient.has(embedModel, in: [m]) || (m == OllamaClient.pictureModel && !OllamaClient.has(embedModel, in: installedModels)) {
             if !busy, !roots.isEmpty, files.contains(where: { $0.status == .pending && !$0.missing }) { understand() }
         } else if !busy {
             resumeNaming()
@@ -1329,7 +1508,7 @@ final class AppState: ObservableObject {
 
     private func runIndex() {
         guard !busy else { return }
-        stopReading.value = true
+        stopReading.value = true; stopPhotos.value = true
         // A run that started and never finished leaves this set; saved work is kept, so say so.
         resumedRun = UserDefaults.standard.bool(forKey: "sheafRunActive") && files.contains { $0.status == .indexed }
         UserDefaults.standard.set(true, forKey: "sheafRunActive")
@@ -1386,6 +1565,8 @@ final class AppState: ObservableObject {
             finishedReading()
             // Collections made before the writing model arrived get their names now.
             if OllamaClient.has(chatModel, in: installedModels) && clustersNeedingNames(store) > 0, !cancelFlag { resumeNaming() } else { checkNames() }
+            await refreshAI(reconcile: false)
+            if !cancelFlag { readPhotos() }
             if let e = err ?? (summary.failed > 0 ? summary.firstError : nil) {
                 alert = summary.failed > 0 ? "\(summary.failed) file(s) could not be understood. \(e)" : e
             }
@@ -1403,6 +1584,7 @@ final class AppState: ObservableObject {
         // Stop was for the run it was pressed in, not for every one after it.
         _cancel.value = false
         busy = true; progress = 0; status = "Naming collections"
+        stopPhotos.value = true
         Task {
             _ = try? await engine.nameUnnamed(progress: { done, total in
                 Task { @MainActor in
@@ -1416,6 +1598,7 @@ final class AppState: ObservableObject {
             graphRevision += 1
             reload()
             checkNames()
+            readPhotos()
         }
     }
     private func clustersNeedingNames(_ store: Store) -> Int { ((try? store.clusters()) ?? []).filter { $0.label.isEmpty }.count }
@@ -1556,7 +1739,10 @@ final class AppState: ObservableObject {
             let result = await work.result
             guard run == searchRun else { return }       // a newer search has taken over
             switch result {
-            case .success(let (found, related)): hits = found; things = related; scope = nil; hitsQuery = q
+            case .success(let (found, related)):
+                if q != hitsQuery || scope != nil { foundBy = nil }
+                hits = found; things = related; scope = nil; hitsQuery = q
+                if foundWays.count < 2 { foundBy = nil }
             case .failure(let error): hits = []; things = []; alert = "\(error)"
             }
             searching = false
@@ -1572,7 +1758,7 @@ final class AppState: ObservableObject {
     @Published var activeThing: String?
 
     func show(_ thing: Thing) {
-        activeThing = thing.id
+        activeThing = thing.id; foundBy = nil
         hits = (try? SemanticSearch(store: store, ai: ai).files(for: thing)) ?? []
         scope = thing.kind == .name ? "Files that mention \(thing.name)" : "Files in the collection “\(thing.name)”"
         searched = true
@@ -1589,6 +1775,7 @@ final class AppState: ObservableObject {
     /// Lists the files most like the given one.
     func findSimilar(to id: Int64) {
         guard let f = allFiles[id] else { return }
+        foundBy = nil
         hits = (try? SemanticSearch(store: store, ai: ai).similar(to: id)) ?? []
         things = []
         scope = "Files similar to \(f.name)"
@@ -1662,8 +1849,9 @@ final class AppState: ObservableObject {
     /// Opening Organise with collections but no plan builds one straight away from what is already known:
     /// folders from the collections, and any clearer names already worked out. No model is called, so it is
     /// quick. "Propose Again" with clearer names on is still what asks the model for new names.
+    /// Not before a first collection has been organised: a plan for every file is no place to start.
     func proposeIfMissing() {
-        guard planID == nil, !busy, !changingFiles, !clusters.isEmpty, let root = organiseRoot else { return }
+        guard offersWholeFolder, planID == nil, !busy, !changingFiles, !clusters.isEmpty, let root = organiseRoot else { return }
         makePlan(root: root.id, rename: renameEnabled, quiet: true)
     }
 
@@ -1696,6 +1884,7 @@ final class AppState: ObservableObject {
                 alert = "Something went wrong partway, and not everything could be put back. Undo is still in History.\n" + r.stuck.prefix(6).map { "• " + $0 }.joined(separator: "\n")
             } else {
                 lastApplied = r.txID
+                if r.moved > 0 { finish(.organise) }
                 status = (r.moved == 1 ? "Moved 1 file" : "Moved \(r.moved) files") + (r.skipped.isEmpty ? "" : ", skipped \(r.skipped.count)")
             }
             reload()
@@ -1754,6 +1943,7 @@ final class AppState: ObservableObject {
 
     func openHit(_ h: SearchHit) {
         if !isSample { UsageTracker.shared.found(query: hitsQuery) }
+        found()
         learnPick(h.file.id, query: hitsQuery)
         if let page = h.page, h.file.ext.lowercased() == "pdf" {
             pdfJump = PDFJump(path: h.file.path, page: page, terms: QueryParts.parse(hitsQuery).all)

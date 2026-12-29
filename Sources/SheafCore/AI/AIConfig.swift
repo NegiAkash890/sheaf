@@ -12,11 +12,17 @@ public enum AIConfig {
         // The default embedding model may not be installed yet on a Mac set up with an older one.
         // Keep working with what is there; the default is picked up as soon as it is installed.
         if !OllamaClient.has(c.embedModel, in: installed),
-           let m = [OllamaClient.defaultEmbedModel, "nomic-embed-text"].first(where: { OllamaClient.has($0, in: installed) }) { c.embedModel = m }
+           let m = [OllamaClient.defaultEmbedModel, OllamaClient.pictureModel, "nomic-embed-text"].first(where: { OllamaClient.has($0, in: installed) }) { c.embedModel = m }
         // Explicit overrides, used by the benchmark scripts.
         let env = ProcessInfo.processInfo.environment
         if let m = env["SHEAF_CHAT_MODEL"], !m.isEmpty { c.chatModel = m }
         if let m = env["SHEAF_EMBED_MODEL"], !m.isEmpty { c.embedModel = m }
+        // Photos found by what they show. The picture model then reads text too, so only one search model is in memory.
+        if store.setting("describeImages") != "0", OllamaClient.has(OllamaClient.pictureModel, in: installed),
+           OllamaClient.vectorsTag(c.embedModel) == OllamaClient.vectorsTag(OllamaClient.pictureModel) {
+            c.pictureModel = OllamaClient.pictureModel
+            c.embedModel = OllamaClient.pictureModel
+        }
         // Which installed models can see images, and which think before answering.
         var seeing: [String] = []
         for m in installed where !m.contains("embed") {

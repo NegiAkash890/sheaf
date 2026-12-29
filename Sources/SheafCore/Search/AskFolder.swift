@@ -19,7 +19,7 @@ public final class FolderAsker: @unchecked Sendable {
     """
 
     public func ask(_ question: String) async throws -> FolderAnswer {
-        let hits = try await SemanticSearch(store: store, ai: ai).search(question, limit: 12)
+        let hits = try await SemanticSearch(store: store, ai: ai).search(question, limit: 12, pictures: false)   // answers come from text
         let top = Array(hits.filter { !$0.weak && !$0.passage.isEmpty }.prefix(5))
         guard !top.isEmpty else {
             return FolderAnswer(text: "I could not find anything in your files about that.", sources: [])

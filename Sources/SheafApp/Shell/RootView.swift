@@ -54,6 +54,18 @@ struct RootView: View {
                     .background(Theme.accent.opacity(0.1))
                     .transition(.move(edge: .top).combined(with: .opacity))
                 }
+                if state.shortcutTip {
+                    HStack(spacing: 10) {
+                        SIcon("checkmark.circle.fill").foregroundStyle(Theme.accent)
+                        Text("Found it. Next time, press \(state.quickShortcutLabel) in any app to search from there.").font(.callout)
+                        Spacer()
+                        Button("Try It") { state.shortcutTip = false; QuickPanel.shared.toggle(state: state) }.buttonStyle(.sheafSecondary).controlSize(.small)
+                        Button { state.shortcutTip = false } label: { SIcon("xmark") }.buttonStyle(.plain).foregroundStyle(.secondary)
+                            .help("Dismiss").accessibilityLabel("Dismiss")
+                    }
+                    .padding(.horizontal, 14).padding(.vertical, 7)
+                    .background(Theme.accent.opacity(0.1))
+                }
                 Group {
                     switch state.section {
                     case .overview: OverviewView()
@@ -170,7 +182,8 @@ struct RootView: View {
             .padding(.leading, compactSidebar ? 0 : 10).padding(.top, TopBar.height).padding(.bottom, 12)
             VStack(spacing: 3) {
                 let screens = Section.allCases.filter { $0 != .settings && $0 != .search && $0 != .overview && $0 != .ask }
-                ForEach(Array(screens.enumerated()), id: \.element) { i, s in
+                // Organise appears once a collection has been opened. The others keep their numbers either way.
+                ForEach(Array(screens.enumerated()).filter { $0.element != .organise || state.offersOrganise || state.section == .organise }, id: \.element) { i, s in
                     // ⌘1 is the Overview, so these go from ⌘2 to ⌘9 in the order they stand.
                     SidebarRow(section: s, selected: state.section == s, compact: compactSidebar, badge: badge(s), pill: sidebarPill, key: i + 2, toEdge: true) { state.section = s }
                         .keyboardShortcut(KeyEquivalent(Character("\(min(i + 2, 9))")), modifiers: .command)

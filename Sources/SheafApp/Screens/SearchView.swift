@@ -2,6 +2,19 @@ import SwiftUI
 import AppKit
 import SheafCore
 
+extension FoundBy {
+    /// On a result, and on the tab that shows only those results.
+    var label: String { switch self { case .text: "Text"; case .meaning: "Meaning"; case .photo: "Photo" } }
+    var title: String { self == .photo ? "Photos" : label }
+    var help: String {
+        switch self {
+        case .text: "Words you typed are in the file or its name"
+        case .meaning: "The file is about what you typed, whatever words it uses"
+        case .photo: "The picture shows what you typed"
+        }
+    }
+}
+
 struct SearchView: View {
     @EnvironmentObject var state: AppState
 
@@ -85,8 +98,18 @@ struct SearchView: View {
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
+                    let ways = state.foundWays
+                    if ways.count > 1 {
+                        HStack {
+                            SheafTabs(options: [(FoundBy?.none, "All \(state.visibleHits.count)")] + ways.map { (Optional($0.way), "\($0.way.title) \($0.count)") }, selection: $state.foundBy)
+                                .fixedSize(horizontal: true, vertical: false)
+                                .help("Text: the words you typed are in the file or its name. Meaning: it is about what you typed. Photos: the picture shows it.")
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.horizontal, Gap.page).padding(.top, Gap.item)
+                    }
                     List(selection: $state.selectedFileID) {
-                      ForEach(state.visibleHits) { h in
+                      ForEach(state.listedHits) { h in
                         HStack(alignment: .top, spacing: Gap.inside) {
                             FileIcon(path: h.file.path, size: 40)
                             VStack(alignment: .leading, spacing: 3) {
@@ -99,8 +122,15 @@ struct SearchView: View {
                                     }
                                 }
                                 Text(marked(h.passage.replacingOccurrences(of: "\n", with: " "), words: words)).font(.line).lineLimit(2)
-                                Text(h.why + " · in " + ((h.file.path as NSString).deletingLastPathComponent as NSString).lastPathComponent)
-                                    .font(.note).foregroundStyle(.secondary).lineLimit(1)
+                                HStack(spacing: Gap.small) {
+                                    ForEach(FoundBy.allCases.filter { h.foundBy.contains($0) }, id: \.self) { w in
+                                        Text(w.label).font(.noteStrong).foregroundStyle(Theme.ink).fixedSize()
+                                            .padding(.horizontal, 6).padding(.vertical, 1).background(Theme.sage)
+                                            .help(w.help)
+                                    }
+                                    Text(h.why + " · in " + ((h.file.path as NSString).deletingLastPathComponent as NSString).lastPathComponent)
+                                        .font(.note).foregroundStyle(.secondary).lineLimit(1)
+                                }
                             }
                         }
                         .padding(.vertical, 10)

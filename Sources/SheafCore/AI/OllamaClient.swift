@@ -46,6 +46,13 @@ public final class OllamaClient: @unchecked Sendable {
     public static let recommendedChatModel = ModelTier.bigger.model
     public static let embedChoice = ModelChoice(name: "embeddinggemma-2:270m-q8_0-text", title: "EmbeddingGemma 2", size: "303 MB", licence: "Apache 2.0",
                                                 note: "Understands what your files mean, for search and grouping. Required.")
+    /// The same search model with sight: it reads text exactly as `defaultEmbedModel` does (the vectors are
+    /// identical) and also turns a picture into a vector that can be compared with a written search.
+    public static let pictureModel = "embeddinggemma-2:440m-q8_0-text-vision"
+    public static let pictureChoice = ModelChoice(name: pictureModel, title: "EmbeddingGemma 2 with photos", size: "671 MB", licence: "Apache 2.0",
+                                                  note: "Finds photos by what they show, and does the work of the search model too.")
+    /// Models whose text vectors can stand in for one another: moving between them needs no re-reading.
+    static let sameVectors = [pictureModel: defaultEmbedModel]
     /// Embedding models offered in Settings. The first is the default.
     public static let embedChoices: [ModelChoice] = [
         embedChoice,
@@ -66,6 +73,9 @@ public final class OllamaClient: @unchecked Sendable {
     public let baseURL = URL(string: "http://127.0.0.1:11434")!
     public var embedModel: String
     public var chatModel: String
+    /// Set when photos can be found by what they show: the picture model is installed, photo search is on,
+    /// and the search model in use shares its vectors.
+    public var pictureModel: String?
     /// A model that can look at images, if one is installed and photo descriptions are on.
     public var visionModel: String?
     /// Models that "think" before answering are told not to: Sheaf wants the answer only.
@@ -88,10 +98,10 @@ public final class OllamaClient: @unchecked Sendable {
         session = URLSession(configuration: cfg)
     }
 
-    private func request(_ path: String, body: [String: Any]?) async throws -> [String: Any] {
+    private func request(_ path: String, body: [String: Any]?, method: String = "POST") async throws -> [String: Any] {
         var req = URLRequest(url: baseURL.appendingPathComponent(path))
         if let body {
-            req.httpMethod = "POST"
+            req.httpMethod = method
             req.setValue("application/json", forHTTPHeaderField: "Content-Type")
             req.httpBody = try JSONSerialization.data(withJSONObject: body)
         }
@@ -178,8 +188,11 @@ public final class OllamaClient: @unchecked Sendable {
     /// Bumped whenever what is sent to the embedding model changes, so stored vectors get rebuilt.
     public static let embedFormat = 1
     /// Records which model, and which input format, made a set of stored vectors.
+    /// Tag for picture vectors: the model, and the format of what it is shown.
+    public static func pictureTag(_ model: String) -> String { model + "@448" }
     public static func vectorsTag(_ model: String) -> String {
-        model.replacingOccurrences(of: ":latest", with: "") + (embedFormat > 1 ? "@\(embedFormat)" : "")
+        let name = model.replacingOccurrences(of: ":latest", with: "")
+        return (sameVectors[name] ?? name) + (embedFormat > 1 ? "@\(embedFormat)" : "")
     }
 
     public static func embedPrompt(_ text: String, model: String, kind: EmbedKind, title: String? = nil) -> String {
@@ -226,6 +239,25 @@ public final class OllamaClient: @unchecked Sendable {
         }
         return raw.map { VectorMath.normalize($0.map { Float(($0 as? NSNumber)?.doubleValue ?? 0) }) }
     }
+
+    /// The vector of a picture, L2-normalised, in the same space as written searches.
+    public func embed(picture jpeg: Data) async throws -> [Float] {
+        guard let model = pictureModel else { throw AIError("No picture model is installed") }
+        let obj = try await request("api/embed", body: ["model": model, "input": [["image": jpeg.base64EncodedString()]], "keep_alive": keepAlive])
+        guard let raw = (obj["embeddings"] as? [[Any]])?.first, !raw.isEmpty else { throw AIError("The picture model returned an unexpected response") }
+        return VectorMath.normalize(raw.map { Float(($0 as? NSNumber)?.doubleValue ?? 0) })
+    }
+
+    /// Vectors for short phrases, comparable with those of pictures.
+    func embed(phrases: [String], model: String) async throws -> [[Float]] {
+        let input = phrases.map { OllamaClient.embedPrompt($0, model: model, kind: .query) }
+        let obj = try await request("api/embed", body: ["model": model, "input": input, "keep_alive": keepAlive])
+        guard let raw = obj["embeddings"] as? [[Any]], raw.count == phrases.count else { throw AIError("The picture model returned an unexpected response") }
+        return raw.map { VectorMath.normalize($0.map { Float(($0 as? NSNumber)?.doubleValue ?? 0) }) }
+    }
+
+    /// Removes a model from this Mac through Ollama.
+    public func delete(_ model: String) async throws { _ = try await request("api/delete", body: ["model": model], method: "DELETE") }
 
     /// Asks the reasoning model for output constrained to a JSON schema.
     /// `shots` are worked examples sent as earlier chat turns: (what the user sent, the JSON the model should answer with).

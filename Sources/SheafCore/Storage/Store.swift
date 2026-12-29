@@ -177,7 +177,7 @@ public final class Store: @unchecked Sendable {
         try db.exec("PRAGMA secure_delete=ON")
         defer { try? db.exec("PRAGMA secure_delete=OFF") }
         try db.transaction {
-            for t in ["pages", "chunks", "file_entities", "cluster_vectors"] { try db.run("DELETE FROM \(t) WHERE file_id IN (\(gone))", [before]) }
+            for t in ["pages", "chunks", "file_entities", "cluster_vectors", "picture_vectors"] { try db.run("DELETE FROM \(t) WHERE file_id IN (\(gone))", [before]) }
             try db.run("""
                 UPDATE files SET status='pending', summary=NULL, doc_type=NULL, topics=NULL, suggested_name=NULL, name_source=NULL,
                   name_values=NULL, extract_method=NULL, error=NULL, vector=NULL, content_hash=NULL, deep=0, read_mtime=NULL,
@@ -290,6 +290,8 @@ public final class Store: @unchecked Sendable {
                       .int(analysis.summary.isEmpty ? 0 : 1), .int(fileID)])
             try db.run("DELETE FROM chunks WHERE file_id=?", [.int(fileID)])
             try db.run("DELETE FROM cluster_vectors WHERE file_id=?", [.int(fileID)])   // made again for the new content
+            // A photo that has not changed keeps its picture vector when it is read again.
+            try db.run("DELETE FROM picture_vectors WHERE file_id=? AND content_hash<>?", [.int(fileID), .text(contentHash ?? "")])
             for (i, c) in chunks.enumerated() {
                 try db.run("INSERT INTO chunks(file_id, idx, text, vector) VALUES(?,?,?,?)",
                            [.int(fileID), .int(Int64(i)), .text(c.text), .blob(VectorMath.encode(c.vector))])
@@ -326,6 +328,9 @@ public final class Store: @unchecked Sendable {
                 try db.run("INSERT INTO pages(file_id, page, text) SELECT ?, page, text FROM pages WHERE file_id=?", [.int(target), .int(source)])
                 try db.run("UPDATE files SET read_mtime=mtime, read_method=(SELECT read_method FROM files WHERE id=?) WHERE id=?", [.int(source), .int(target)])
             }
+            try db.run("DELETE FROM picture_vectors WHERE file_id=?", [.int(target)])
+            try db.run("INSERT INTO picture_vectors(file_id, tag, content_hash, vector, made_at) SELECT ?, tag, content_hash, vector, ? FROM picture_vectors WHERE file_id=?",
+                       [.int(target), .double(Store.now), .int(source)])
             try db.run("DELETE FROM file_entities WHERE file_id=?", [.int(target)])
             try db.run("INSERT OR IGNORE INTO file_entities(file_id, entity_id) SELECT ?, entity_id FROM file_entities WHERE file_id=?", [.int(target), .int(source)])
         }
@@ -437,6 +442,18 @@ public final class Store: @unchecked Sendable {
         }
     }
 
+    /// Folders the user asked Sheaf to leave out. Nothing in them is read, grouped or moved.
+    public var leftOutFolders: [String] {
+        get { setting("leftOutFolders").flatMap { try? JSONDecoder().decode([String].self, from: Data($0.utf8)) } ?? [] }
+        set { setSetting("leftOutFolders", (try? JSONEncoder().encode(Array(Set(newValue)).sorted())).map { String(decoding: $0, as: UTF8.self) } ?? "[]") }
+    }
+
+    /// Kinds of file the user asked Sheaf to leave out, as endings without the dot.
+    public var leftOutTypes: [String] {
+        get { setting("leftOutTypes").flatMap { try? JSONDecoder().decode([String].self, from: Data($0.utf8)) } ?? [] }
+        set { setSetting("leftOutTypes", (try? JSONEncoder().encode(Array(Set(newValue)).sorted())).map { String(decoding: $0, as: UTF8.self) } ?? "[]") }
+    }
+
     public func setFailed(fileID: Int64, error: String) throws {
         try db.run("UPDATE files SET status='failed', error=? WHERE id=?", [.text(error), .int(fileID)])
     }
@@ -513,6 +530,45 @@ public final class Store: @unchecked Sendable {
         try db.run("INSERT OR REPLACE INTO cluster_vectors(file_id, tag, vector) VALUES(?,?,?)",
                    [.int(fileID), .text(tag), .blob(VectorMath.encode(vector))])
     }
+    // MARK: Pictures
+
+    /// Every read picture. Screenshots are looked at too: their text finds what they say, and the look finds "a map with a blue route".
+    public func photos() throws -> [FileRecord] {
+        try files().filter { f in
+            !f.missing && f.status == .indexed && f.size <= TextExtractor.maxBytes && TextExtractor.isImage(path: f.path, uti: f.uti)
+        }
+    }
+    /// Photos the picture model has not looked at yet, with the fingerprint of their content.
+    public func photosWithoutVector(tag: String) throws -> [(file: FileRecord, hash: String)] {
+        var hash: [Int64: String] = [:]
+        for r in try db.query("SELECT id, content_hash FROM files WHERE content_hash IS NOT NULL AND id NOT IN (SELECT file_id FROM picture_vectors WHERE tag=?)", [.text(tag)]) {
+            if let id = r["id"].int { hash[id] = r["content_hash"].string }
+        }
+        return try photos().compactMap { f in hash[f.id].map { (f, $0) } }
+    }
+    /// The vector already made for a picture with exactly this content (a copy of the same photo).
+    func pictureVector(hash: String, tag: String) -> [Float]? {
+        ((try? db.query("SELECT vector FROM picture_vectors WHERE content_hash=? AND tag=? LIMIT 1", [.text(hash), .text(tag)]))?.first?["vector"].data).map(VectorMath.decode)
+    }
+    public func savePictureVector(fileID: Int64, tag: String, hash: String, vector: [Float]) throws {
+        try db.run("INSERT OR REPLACE INTO picture_vectors(file_id, tag, content_hash, vector, made_at) VALUES(?,?,?,?,?)",
+                   [.int(fileID), .text(tag), .text(hash), .blob(VectorMath.encode(vector)), .double(Store.now)])
+    }
+    /// Changes whenever the set of searchable photos changes, so an in-memory copy knows when to reload.
+    func pictureKey(tag: String) -> String {
+        let r = (try? db.query("""
+            SELECT count(*) n, ifnull(sum(p.file_id), 0) s, ifnull(max(p.made_at), 0) m FROM picture_vectors p JOIN files f ON f.id=p.file_id
+            WHERE p.tag=? AND f.status='indexed' AND f.missing=0
+            """, [.text(tag)]))?.first
+        return "\(tag)-\(r?["n"].int ?? 0)-\(r?["s"].int ?? 0)-\(r?["m"].double ?? 0)"
+    }
+    func pictureRows(tag: String) throws -> [(chunkID: Int64, fileID: Int64, text: String, vector: Data)] {
+        try db.query("""
+            SELECT p.file_id, p.vector FROM picture_vectors p JOIN files f ON f.id=p.file_id
+            WHERE p.tag=? AND f.status='indexed' AND f.missing=0 AND length(p.vector)>0 ORDER BY p.file_id
+            """, [.text(tag)]).compactMap { r in r["vector"].data.map { (r["file_id"].int!, r["file_id"].int!, "", $0) } }
+    }
+
     public func chunkVectors() throws -> [(chunkID: Int64, fileID: Int64, vector: [Float])] {
         try db.query("""
             SELECT c.id, c.file_id, c.vector FROM chunks c JOIN files f ON f.id=c.file_id
@@ -801,6 +857,22 @@ public final class Store: @unchecked Sendable {
             return c
         }.filter { !$0.memberIDs.isEmpty && ($0.memberIDs.count >= 2 || made.contains($0.label.lowercased())) }
     }
+    /// Every file that has a place in a collection, also the ones that are not in the library just now.
+    public func placedFiles() throws -> Set<Int64> {
+        Set(try db.query("SELECT DISTINCT file_id f FROM cluster_members").compactMap { $0["f"].int })
+    }
+    /// Files that were in no collection when they were left out. Known until the collections are next made again, so that they can
+    /// come back as loose files without sorting the whole library.
+    public var looseWhenLeftOut: Set<Int64> {
+        get {
+            guard let raw = setting("looseLeftOut"), let saved = try? JSONDecoder().decode([String: [Int64]].self, from: Data(raw.utf8)) else { return [] }
+            return Set(saved[collectionsMade] ?? [])
+        }
+        set { setSetting("looseLeftOut", (try? JSONEncoder().encode([collectionsMade: newValue.sorted()])).map { String(decoding: $0, as: UTF8.self) } ?? "") }
+    }
+    private var collectionsMade: String {
+        String((try? db.query("SELECT ifnull(min(created_at),0) t FROM clusters").first?["t"].double ?? 0) ?? 0)
+    }
     public func replaceClusters(_ items: [(label: String, description: String, rationale: String, members: [(Int64, Double)])],
                                 tiers: [Int64: Int] = [:]) throws {
         try db.transaction {
@@ -821,11 +893,14 @@ public final class Store: @unchecked Sendable {
     // When the user moves a file, the choice is recorded as a "pin" (file -> group name,
     // or an empty name for "keep on its own"). Pins outlive regrouping: automatic grouping
     // never moves a pinned file.
-
     public func pins() throws -> [Int64: String] {
         var m: [Int64: String] = [:]
         for r in try db.query("SELECT file_id, label FROM pins") { m[r["file_id"].int!] = r["label"].string ?? "" }
         return m
+    }
+    /// Files whose place the user chose, also those in a collection that has no name yet.
+    func placedByHand() throws -> Set<Int64> {
+        Set(try pins().keys).union(try db.query("SELECT file_id f FROM pins_waiting").compactMap { $0["f"].int })
     }
     private func dropEmptyClusters() throws {
         try db.run("DELETE FROM clusters WHERE id NOT IN (SELECT cluster_id FROM cluster_members)")

@@ -1,37 +1,25 @@
 # Changelog
 
-## 0.1.8 (coming next)
+## 0.1.8 (2026-12-29)
 
-- Open Life areas in Collections to browse by school, employer, trip, home and more. You can rename a heading without moving files.
-- Sheaf recognises more local names for qualifications, work papers, taxes, benefits and housing documents. Shared details help keep different jobs and journeys apart.
-- Collections stay exactly as they are until every file in them has been read. Stopping halfway no longer loses any.
-- A folder on a drive that is not connected keeps its files and collections, and says so beside its name. Your other folders are read as usual, and it is picked up again when the drive is back.
-- Type @ and a name to open a collection or a person. Press Tab instead of Return to search inside the collection, for example "@goa hotel". Works in the quick panel, the menu bar and the main window.
-- Type > to jump somewhere, with a name if you like: "> people riya", "> graph goa", "> open rent", "> due passport". Type ? and what you want, for example "? screenshots from today", or ? alone to see everything you can type.
-- Search in your own words: "I want to search for screenshots from this week", "rent agreement from the last month", "photos from november". No sign in front is needed.
-- File types, dates and sizes ("pdfs", "images from today") are looked up straight away, without the AI, also while files are being read.
-- Sheaf learns from you. Put two payslips in a collection and the next one goes there too. Open the same file for the same search twice and it comes first. Settings shows every lesson, with a button to forget it. All of it stays on this Mac.
-- The sidebar is sage linen with a stitched edge, and the open screen is a paper tab. The collections you made or named are at the bottom of it.
-- The shortcuts along the bottom of the window can be clicked. Each opens a card with how to use it and examples to try.
-- While files are being read, the count is shown once, in the progress card, and no longer in the bottom strip as well.
-- Bigger books in Collections. The scroll bar under them is gone: a paper tag at each end says how many more there are and turns to them.
-- A collection called Photos holds only photos: notes and documents stay out of it.
-- One collection, one thing. Every file is checked against the collection it is in: marksheets, IDs, payslips, tax papers, résumés and other personal papers move to a collection of their own kind, or start one.
-- Sheaf knows the papers a life leaves behind, from school and college through jobs, money, a home and retirement, including the new Form 130 and Form 168. School and college marksheets are kept apart, and the papers of one job stand together under the company's name. Photo albums can be named after what they show, for example "Wedding Photos".
-- Better file names for marksheets, experience letters, receipts, loan papers and course certificates, from what is printed on them.
-- Names have to be true: a collection is called Tickets only when it holds tickets. No more "Screenshots 11": screenshots are named after the app they show, or kept together.
-- Cmd 2 to Cmd 9 open the screens in the sidebar.
-- The quick panel and the menu bar panel no longer show a white strip above or below.
-- A file you move or rename in Finder keeps its collection and its name in Sheaf, and is not read again.
-- If the AI stumbles while files are being read, those files stay in their collections and are tried again the next time you check for changes.
-- Organise no longer offers an app, a photo library or a software project as a folder for your files, and moves files with very long or unusual names too.
-- If moving files fails partway and something cannot be put back, Sheaf says exactly what, and Undo stays available.
-- Search looks for "movie ticket" or "excel certificate" in every file, not only in videos or spreadsheets.
-- What Sheaf read from a file is erased 30 days after the file is gone.
-- Files that are only in iCloud are not downloaded just to be read, and half-finished downloads are left alone.
-- Scans with a stamp or "Scanned by" line on them are read properly.
-- Canvas no longer closes the app on a rent agreement that starts in the future.
-- Quicker and smoother on large libraries: scanning, linking, Organise and undo no longer hold up the window.
+- Find photos by describing them: "a dog on the beach", also in Hindi. It is optional and comes with the AI when your folder has pictures (0.4 GB more). Already using Sheaf? Get it in Settings, 671 MB.
+- With photo search on, photos gather by what they show: "Bird Photos", "Beach Photos". Collections you made or named are left alone.
+- Search in your own words: "rent agreement from last month", "photos from november". File types, dates and sizes need no AI, so they work while files are still being read.
+- Search says how each file was found: Text, Meaning or Photo.
+- Type @ to open a collection or a person, > to jump to a screen, and ? to see everything you can type.
+- One collection, one thing. Marksheets, IDs, payslips, tax papers and other personal papers move to a collection of their own kind.
+- Collection names are true and they stay: a collection is called Tickets only when it holds tickets, and one whose files have not changed is not named again.
+- Life areas in Collections: browse by school, employer, trip, home and more.
+- Sheaf learns from you. Put two payslips in a collection and the next one goes there too. Settings shows every lesson, with a button to forget it.
+- Leave out folders, or kinds of file such as .dmg and .zip, in Settings. Databases, logs and build files are now left alone as well.
+- A new way to start, one small step at a time. You can find files by name while the AI is still downloading.
+- A sage linen sidebar, bigger books, and shortcuts along the bottom that show how to use them.
+- Better file names for marksheets, experience letters, receipts, loan papers and course certificates.
+- A file you move or rename in Finder keeps its collection. A folder on a drive that is not connected keeps everything too.
+- Collections no longer lose files when reading is stopped halfway or the AI stumbles.
+- Organise never offers an app, a photo library or a software project as a folder for your files. If a move fails partway, Sheaf says exactly what happened and Undo stays available.
+- What Sheaf read from a file is erased 30 days after the file is gone, and files that are only in iCloud are not downloaded just to be read.
+- Fixes: Canvas no longer closes the app on a rent agreement that starts in the future, scans with a stamp on them are read properly, and large libraries no longer hold up the window as much.
 
 ## 0.1.7 (2026-12-22)
 

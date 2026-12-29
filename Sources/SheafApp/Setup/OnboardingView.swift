@@ -10,9 +10,6 @@ struct OnboardingView: View {
     @AppStorage("onboarded") private var onboarded = false
     @Environment(\.openWindow) private var openWindow
     @State private var step: Step
-    /// What the person looks for most, as typed: "passport, rent agreement".
-    @State private var wanted = ""
-    @State private var saved = false
 
     init(start: Step = .folder) { _step = State(initialValue: start) }
 
@@ -63,7 +60,6 @@ struct OnboardingView: View {
         .focusEffectDisabled()
         .tint(Theme.accent)
         .onAppear {
-            wanted = state.wishes.joined(separator: ", ")
             // Opened again later only because the AI is missing: go straight to it.
             if onboarded && !modelsReady && !state.roots.isEmpty { step = .found }
         }
@@ -123,7 +119,9 @@ struct OnboardingView: View {
         let all = files, kinds = Dictionary(grouping: all, by: OverviewView.kind)
         let photos = all.filter { TextExtractor.isImage(path: $0.path, uti: $0.uti) }.count
         let copies = state.quickWins.map { $0.duplicates.reduce(0) { $0 + $1.extras.count } }
-        let bigger = state.wantedTier == .bigger
+        let bigger = state.wantedTier == .bigger, sees = state.wantsPhotoSearch
+        let offersPhotos = photos > 0 && !embedReady && state.canSearchPhotos
+        let size = offersPhotos && sees ? (bigger ? "2.8" : "1.9") : (bigger ? "2.4" : "1.6")
         return VStack(alignment: .leading, spacing: 0) {
             if all.isEmpty {
                 header(state.busy ? "Looking in \(state.scopeName)" : "No files found in \(state.scopeName)",
@@ -142,7 +140,7 @@ struct OnboardingView: View {
                 HStack(spacing: Gap.inside) {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(modelsReady ? "Now let Sheaf gather them" : "Now let Sheaf read them").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
-                        Text(modelsReady ? "The AI is on this Mac and works offline." : "The AI is a \(bigger ? "2.4" : "1.6") GB download, once. Then it works offline.")
+                        Text(modelsReady ? "The AI is on this Mac and works offline." : "The AI is a \(size) GB download, once. Then it works offline.")
                             .font(.line).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 0)
@@ -153,6 +151,11 @@ struct OnboardingView: View {
                     .buttonStyle(.sheafPrimary).fixedSize().keyboardShortcut(.defaultAction)
                 }
                 .padding(Gap.inside).background(Theme.board).padding(.top, Gap.panel)
+                if offersPhotos && !state.settingUp {
+                    Toggle("Also find photos by what they show, 0.4 GB more", isOn: Binding(get: { state.wantsPhotoSearch }, set: { state.wantsPhotoSearch = $0 }))
+                        .toggleStyle(.checkbox).font(.line).padding(.top, Gap.item)
+                        .help("“A dog on the beach” finds the photo, whatever its name. You can add this later in Settings.")
+                }
                 HStack(spacing: Gap.panel) {
                   if !modelsReady && !state.settingUp {
                     Button(bigger ? "Use a lighter AI, 1.6 GB" : "Use the bigger AI, 2.4 GB") { state.wantedTier = bigger ? .light : .bigger }
@@ -203,7 +206,7 @@ struct OnboardingView: View {
             }
             .animation(Motion.spring, value: shelf.count)
             .padding(.top, Gap.panel)
-            question.padding(.top, Gap.panel)
+            FindNow().padding(.top, Gap.panel)
             Spacer(minLength: Gap.item)
             HStack(spacing: Gap.panel) {
                 if SampleLibrary.available { Button("Look round a sample meanwhile") { openWindow(id: "sample") }.buttonStyle(.sheafLink).font(.lineStrong) }
@@ -238,32 +241,6 @@ struct OnboardingView: View {
         case 4?: return "All \(total) read. Naming your books."
         default: return "Getting started."
         }
-    }
-
-    /// The only question, asked while there is time to answer it.
-    var question: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(saved ? "Sheaf will look out for these" : "While you wait: what do you look for most?").font(.system(size: 15, weight: .semibold))
-            HStack(alignment: .bottom, spacing: Gap.item) {
-                TextField("", text: $wanted, prompt: Text("passport, rent agreement, resume").foregroundStyle(Theme.markText.opacity(0.55)))
-                    .textFieldStyle(.plain).font(.line).onSubmit(keep)
-                    .padding(.vertical, 6)
-                    .overlay(alignment: .bottom) { Rectangle().fill(Theme.markText).frame(height: 1.5) }
-                    .accessibilityLabel("What you look for most")
-                    .onChange(of: wanted) { _, _ in saved = false }
-                Button("Save", action: keep).buttonStyle(.sheafPrimary).controlSize(.small).disabled(saved || wishes.isEmpty)
-            }
-            Text(saved ? "You will be told when they turn up." : "Sheaf tells you when it finds them. You can skip this.").font(.note)
-        }
-        .foregroundStyle(Theme.markText).padding(Gap.inside).background(Theme.mark)
-        .environment(\.colorScheme, .light)
-    }
-    var wishes: [String] { Array(wanted.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.prefix(3)) }
-    func keep() {
-        guard !wishes.isEmpty else { return }
-        state.wishes = wishes
-        Notifier.requestAuthorization()
-        withAnimation(Motion.quick) { saved = true }
     }
 
     // MARK: 4. The first book

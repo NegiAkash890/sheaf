@@ -137,6 +137,13 @@ enum Schema {
             seen INTEGER NOT NULL DEFAULT 1, at REAL NOT NULL, PRIMARY KEY(words, file_id));
         CREATE TABLE corrections(at REAL NOT NULL, files INTEGER NOT NULL);
         """,
+        // What a photo looks like, as one vector from the picture model. Kept apart from the text vectors, so
+        // collections, related files and document search stay as they are. An empty vector: it could not be read.
+        """
+        CREATE TABLE picture_vectors(file_id INTEGER PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,
+            tag TEXT NOT NULL, content_hash TEXT NOT NULL, vector BLOB NOT NULL, made_at REAL NOT NULL);
+        CREATE INDEX picture_hash ON picture_vectors(content_hash);
+        """,
         // When a file went missing, so the text of one that is gone for good can be forgotten; those missing already count
         // from now. And files put by hand into a collection that has no name yet, which cannot be pinned by name until it has.
         """

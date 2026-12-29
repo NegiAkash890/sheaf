@@ -34,12 +34,19 @@ public struct ScanPolicy {
 
     /// When false (the default) Sheaf does not look inside software projects at all.
     public var lookInsideProjects = false
-    /// When true, code and configuration files (.js, .py, .json, .xml and similar) are left out of the library
+    /// When true, code and configuration files (.js, .py, .json, .xml and similar) and the files programs keep for
+    /// themselves (databases, logs, build output) are left out of the library
     /// altogether: not read, not grouped, never moved. They stay where they are.
     public var skipCodeFiles = false
     public init(lookInsideProjects: Bool = false, skipCodeFiles: Bool = false) {
         self.lookInsideProjects = lookInsideProjects
         self.skipCodeFiles = skipCodeFiles
+    }
+
+    /// A file ending as people type it (".DMG", "*.dmg", "tar.gz") in the form files are compared by. Nil when it is not one.
+    public static func fileType(_ typed: String) -> String? {
+        let last = typed.trimmingCharacters(in: .whitespaces).lowercased().split(separator: ".").last.map(String.init) ?? ""
+        return !last.isEmpty && last.count <= 24 && last.allSatisfy({ $0.isLetter || $0.isNumber || "-_+~".contains($0) }) ? last : nil
     }
 
     public static func isProject(_ dir: URL) -> Bool {
@@ -111,6 +118,7 @@ public struct Scanner {
                 errorHandler: { at, _ in unreadable.append(at.standardizedFileURL.path); return true }) else { throw offline }
         // Folders inside this one that were added on their own are scanned as themselves.
         let inner = Set(try store.roots().filter { $0.id != root.id && $0.path.hasPrefix(root.path + "/") }.map { $0.path })
+        let leftOut = Set(store.leftOutFolders), leftOutTypes = Set(store.leftOutTypes)
         // The walk comes first and touches nothing in the library, so a large folder never holds up the app.
         var found: [Found] = []
         for case let f as URL in en {
@@ -121,7 +129,7 @@ public struct Scanner {
             }
             guard v.isSymbolicLink != true else { continue }
             if v.isDirectory == true {
-                if inner.contains(f.standardizedFileURL.path) { en.skipDescendants(); continue }
+                if inner.contains(f.standardizedFileURL.path) || leftOut.contains(f.standardizedFileURL.path) { en.skipDescendants(); continue }
                 if ScanPolicy.dependencyFolders.contains(f.lastPathComponent)
                     || (!policy.lookInsideProjects && ScanPolicy.isProject(f)) {
                     en.skipDescendants()
@@ -132,7 +140,8 @@ public struct Scanner {
             guard v.isRegularFile == true, (v.fileSize ?? 0) > 0 else { continue }   // empty files carry nothing to understand
             let ext = f.pathExtension.lowercased()
             if ScanPolicy.unfinished.contains(ext) { continue }
-            if policy.skipCodeFiles, DocKind.codeExtensions.contains(ext) { continue }
+            if leftOutTypes.contains(ext) { continue }
+            if policy.skipCodeFiles, DocKind.codeExtensions.contains(ext) || DocKind.machineExtensions.contains(ext) { continue }
             let path = f.standardizedFileURL.path
             seen.insert(path)
             // Reading a file that is only in the cloud would download it. One that is already known stays as it is.

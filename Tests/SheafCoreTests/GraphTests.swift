@@ -135,3 +135,37 @@ func addIndexed(_ s: Store, root: Int64, name: String, vector: [Float], entities
     #expect(GraphInsights(relationships: rels, clusters: clusters, scope: [1, 2, 3, 4, 5, 6], dismissed: ["3|Lumen"]).misplaced.isEmpty)
     #expect(GraphInsights(relationships: rels, clusters: clusters, scope: [1, 2, 3, 4, 5, 6], pinned: [3]).misplaced.isEmpty)
 }
+
+/// Leaving files out, or sorting again with nothing changed, is no reason to give a collection another name.
+@Test func collectionsKeepTheirNamesWhenNothingInThemChanged() async throws {
+    let s = makeStore(), root = try s.addRoot(path: "/virtual"), engine = ClusterEngine(store: s, ai: OllamaClient())
+    var bills: [Int64] = [], notes: [Int64] = []
+    for i in 0..<5 { bills.append(try addIndexed(s, root: root, name: "Invoice 10\(i).txt", vector: unit([0: 1, 2 + i % 3: 0.2]))) }
+    for i in 0..<5 { notes.append(try addIndexed(s, root: root, name: "garden plan \(i).txt", vector: unit([1: 1, 5 + i % 3: 0.2]))) }
+    try RelationshipEngine(store: s).update(fileIDs: bills + notes)
+    _ = try await engine.recluster(isCancelled: { true })
+    let made = try s.clusters()
+    let billsID = try #require(made.first { Set($0.memberIDs) == Set(bills) }?.id), notesID = try #require(made.first { Set($0.memberIDs) == Set(notes) }?.id)
+    let rule = try #require(engine.evidenceName(try s.files().filter { bills.contains($0.id) })?.0)
+    try s.db.run("UPDATE clusters SET label=? WHERE id=?", [.text(rule), .int(billsID)])            // named by what its files are
+    try s.db.run("UPDATE clusters SET label='Garden Plans' WHERE id=?", [.int(notesID)])            // named by the AI
+    func names() throws -> [String: Set<Int64>] { Dictionary(uniqueKeysWithValues: try s.clusters().map { ($0.label, Set($0.memberIDs)) }) }
+
+    _ = try await engine.recluster(isCancelled: { true })                                           // sorted again, and no naming allowed
+    #expect(try names() == [rule: Set(bills), "Garden Plans": Set(notes)])
+
+    // One of five leaves: both names stay. Three of five leave: that collection is to be named after what is left.
+    var before = try s.clusters()
+    try s.db.run("UPDATE files SET missing=1 WHERE id=?", [.int(bills[0])])
+    #expect(try engine.nameAfterLeaving(since: before) == 0)
+    #expect(try names() == [rule: Set(bills.dropFirst()), "Garden Plans": Set(notes)])
+    before = try s.clusters()
+    for id in notes.prefix(3) { try s.db.run("UPDATE files SET missing=1 WHERE id=?", [.int(id)]) }
+    #expect(try engine.nameAfterLeaving(since: before) == 1)
+    #expect(try names() == [rule: Set(bills.dropFirst()), "": Set(notes.suffix(2))])
+
+    // Back in the library they are where they were.
+    try s.db.run("UPDATE files SET missing=0")
+    #expect(try s.placedFiles() == Set(bills + notes))
+    #expect(try names()[rule] == Set(bills))
+}

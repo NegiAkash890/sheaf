@@ -511,7 +511,7 @@ struct CanvasView: View {
                 checkList
             }
             Spacer(minLength: 0)
-            if let c = cluster, fileIDs.count >= 2, activeCheck == nil {
+            if let c = cluster, fileIDs.count >= 2, activeCheck == nil, state.offersOrganise {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("These \(fileIDs.count) files belong together").font(.lineStrong).foregroundStyle(Theme.ink)
                     Text("Plan a folder for them in Organise, where nothing moves until you approve it.")

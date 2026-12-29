@@ -19,7 +19,8 @@ Sheaf does not include or redistribute any model weights or the model runner. Yo
 | Component | Licence | Notes |
 |---|---|---|
 | [Ollama](https://github.com/ollama/ollama) | MIT | Local model runner |
-| `nomic-embed-text` (Nomic AI) | Apache 2.0 | Default embedding model |
+| EmbeddingGemma 2 (Google), text and text-with-vision versions | Apache 2.0 | Default search model. The version with vision is optional and finds photos by what they show |
+| `nomic-embed-text` (Nomic AI) | Apache 2.0 | Embedding model option |
 | `phi3.5` (Microsoft Phi-3.5-mini-instruct) | MIT | Reasoning model option with a standard open-source licence |
 | `llama3.2:3b` (Meta) | Llama 3.2 Community License | Reasoning model option. This is a custom licence with an Acceptable Use Policy, not an OSI-approved open-source licence. Read it before use: https://www.llama.com/llama3_2/license/ |
 
