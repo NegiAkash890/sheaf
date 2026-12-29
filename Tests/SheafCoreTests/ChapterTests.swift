@@ -26,13 +26,13 @@ private let ids = papers.keys.sorted()
 
 @Test func aCollectionIsDividedStepByStep() throws {
     var book = ChapterBook()
-    var page = Chapters.contents(ids, facts: papers, book: book)
+    var page = Chapters.contents(ids, facts: papers, book: book, worthAsking: 6)
     #expect(page.count == 1 && page[0].asks)
     #expect(page[0].choices.first?.facet == .level)
     #expect(page[0].choices.first?.parts.map(\.name) == ["School", "Postgraduate"] && page[0].choices.first?.unsorted == 1)
 
     book.plan.change([]) { $0.by = .level }
-    page = Chapters.contents(ids, facts: papers, book: book)
+    page = Chapters.contents(ids, facts: papers, book: book, worthAsking: 6)
     #expect(page.map(\.title) == ["", "School", "Postgraduate", "Not sorted yet"])
     #expect(page.map(\.total) == [10, 2, 7, 1])
     // The next question is about the inside of the large one, and it does not offer level again.
@@ -40,7 +40,7 @@ private let ids = papers.keys.sorted()
     #expect(next.path == ["Postgraduate"] && next.choices.map(\.facet) == [.term])
 
     book.plan.change(["Postgraduate"]) { $0.by = .term }
-    page = Chapters.contents(ids, facts: papers, book: book)
+    page = Chapters.contents(ids, facts: papers, book: book, worthAsking: 6)
     #expect(page.map(\.title) == ["", "School", "Postgraduate", "Term 1", "Term 2", "Term 10", "Not sorted yet", "Not sorted yet"])
     #expect(page.map(\.depth) == [0, 1, 1, 2, 2, 2, 2, 1])
     #expect(!page.contains { $0.asks })
@@ -54,7 +54,7 @@ private let ids = papers.keys.sorted()
     book.placed[10] = ["School"]
     book.own = [["Clubs"]]
     book.titles[ChapterBook.key(["Postgraduate"])] = "Business school"
-    var page = Chapters.contents(ids, facts: papers, book: book)
+    var page = Chapters.contents(ids, facts: papers, book: book, worthAsking: 6)
     #expect(page.map(\.title) == ["", "School", "Business school", "Clubs"])
     #expect(page.first { $0.title == "School" }?.files == [1, 2, 10])
     // A new file finds its own chapter.
@@ -63,7 +63,7 @@ private let ids = papers.keys.sorted()
     #expect(page.first { $0.title == "School" }?.files == [1, 2, 10, 11])
     // Left as it is: not asked again.
     var plain = ChapterBook(); plain.plan.settled = true
-    #expect(!Chapters.contents(ids, facts: papers, book: plain)[0].asks)
+    #expect(!Chapters.contents(ids, facts: papers, book: plain, worthAsking: 6)[0].asks)
 }
 
 @Test func theInsideIsKeptAndFollowsTheName() throws {
@@ -90,4 +90,105 @@ private let ids = papers.keys.sorted()
     _ = try FileOperator(store: sb.store).apply(planID: plan)
     let again = try Organizer(store: sb.store).propose(rootID: sb.root.id, rename: false)
     #expect(try sb.store.planOps(again).isEmpty)
+}
+
+/// What the plan would do, as "file -> folder inside the root".
+private func moves(_ sb: Sandbox, _ plan: Int64) throws -> [String: String] {
+    Dictionary(uniqueKeysWithValues: try sb.store.planOps(plan).map { op in
+        (String(op.src.split(separator: "/").last ?? ""), String((op.dst as NSString).deletingLastPathComponent.dropFirst(sb.root.path.count + 1)))
+    })
+}
+private func studies() throws -> (sb: Sandbox, id: Int64) {
+    let sb = try Sandbox(["algebra sem 1.txt", "poetry sem 1.txt", "chess sem 1.txt", "botany sem 2.txt"])
+    try sb.store.replaceClusters([("Studies", "", "", try sb.store.files().map { ($0.id, 1) })])
+    var book = ChapterBook(); book.divide([], by: .term)
+    sb.store.saveChapterBook(book, for: "Studies")
+    _ = try FileOperator(store: sb.store).apply(planID: try Organizer(store: sb.store).propose(rootID: sb.root.id, rename: false))
+    return (sb, try #require(try sb.store.clusters().first).id)
+}
+
+/// Most files stand in one chapter's folder. Whatever happens to that chapter, its folder is not the folder of the collection.
+@Test func aChaptersOldFolderNeverBecomesTheCollectionsFolder() throws {
+    // Another title: only that chapter moves, to a folder beside the old one.
+    var (sb, _) = try studies()
+    var book = sb.store.chapterBook("Studies")
+    book.titles[ChapterBook.key(["Semester 1"])] = "First Half"
+    sb.store.saveChapterBook(book, for: "Studies")
+    var plan = try moves(sb, Organizer(store: sb.store).propose(rootID: sb.root.id, rename: false))
+    #expect(plan.count == 3 && Set(plan.values) == ["Studies/First Half"])
+    // Put back together: everything into the collection's own folder.
+    sb = try studies().sb
+    book = sb.store.chapterBook("Studies"); book.divide([], by: nil)
+    sb.store.saveChapterBook(book, for: "Studies")
+    plan = try moves(sb, Organizer(store: sb.store).propose(rootID: sb.root.id, rename: false))
+    #expect(plan.count == 4 && Set(plan.values) == ["Studies"])
+}
+
+@Test func renamingFoldersOfAPlanKeepsTheChapters() throws {
+    let sb = try Sandbox(["algebra sem 1.txt", "poetry sem 1.txt", "botany sem 2.txt", "library card.txt"]), s = sb.store
+    try s.replaceClusters([("Studies", "", "", try s.files().map { ($0.id, 1) })])
+    var book = ChapterBook(); book.divide([], by: .term)
+    s.saveChapterBook(book, for: "Studies")
+    let plan = try Organizer(store: s).propose(rootID: sb.root.id, rename: false)
+    try s.renamePlanFolder(planID: plan, folder: sb.root.path + "/Studies", to: "College")
+    #expect(try Set(moves(sb, plan).values) == ["College", "College/Semester 1", "College/Semester 2"])
+    try s.renamePlanFolder(planID: plan, folder: sb.root.path + "/College/Semester 1", to: "First Half")
+    #expect(try moves(sb, plan)["poetry sem 1.txt"] == "College/First Half")
+    // A file sent to a chapter's folder is in that chapter from now on.
+    let card = try #require(try s.planOps(plan).first { $0.src.hasSuffix("library card.txt") })
+    try s.retarget(opID: card.id, toFolder: sb.root.path + "/College/First Half")
+    let again = try Organizer(store: s).propose(rootID: sb.root.id, rename: false)
+    #expect(try moves(sb, again) == ["algebra sem 1.txt": "College/First Half", "poetry sem 1.txt": "College/First Half",
+                                     "library card.txt": "College/First Half", "botany sem 2.txt": "College/Semester 2"])
+}
+
+@Test func chaptersSurviveMergingAndUndo() throws {
+    let sb = try Sandbox(["a.txt", "b.txt", "c.txt", "d.txt"]), s = sb.store
+    let i = try ["a", "b", "c", "d"].map { try sb.id($0 + ".txt") }
+    try s.replaceClusters([("Clay", "", "", [(i[0], 1), (i[1], 1)]), ("Kiln", "", "", [(i[2], 1), (i[3], 1)])])
+    var clay = ChapterBook(); clay.own = [["Mugs"]]; clay.placed[i[0]] = ["Mugs"]
+    var kiln = ChapterBook(); kiln.own = [["Repairs"]]; kiln.placed[i[2]] = ["Repairs"]
+    s.saveChapterBook(clay, for: "Clay"); s.saveChapterBook(kiln, for: "Kiln")
+    func id(_ label: String) throws -> Int64 { try #require(try s.clusters().first { $0.label == label }).id }
+
+    var snap = try s.takeGroupSnapshot()
+    try s.renameCluster(id("Clay"), to: "Pottery")
+    #expect(s.chapterBook("Pottery") == clay)
+    try s.restoreGroupSnapshot(snap)
+    #expect(s.chapterBook("Clay") == clay)
+
+    // Either name can be the one that stays.
+    for name in [nil, "Kiln"] as [String?] {
+        snap = try s.takeGroupSnapshot()
+        try s.mergeCluster(id("Kiln"), into: id("Clay"), name: name)
+        let both = s.chapterBook(name ?? "Clay")
+        #expect(Set(both.own) == [["Mugs"], ["Repairs"]] && both.placed == [i[0]: ["Mugs"], i[2]: ["Repairs"]])
+        try s.restoreGroupSnapshot(snap)
+        #expect(s.chapterBook("Clay") == clay && s.chapterBook("Kiln") == kiln)
+    }
+}
+
+@Test func dividingAnewLetsGoOfTheOldChapters() {
+    var book = ChapterBook(); book.divide([], by: .term)
+    book.placed = [1: ["Term 1"], 2: ["Clubs"], 3: []]; book.own = [["Clubs"]]
+    book.divide([], by: .level)
+    #expect(book.placed == [2: ["Clubs"], 3: []])
+}
+
+@Test func aChapterIsNeverAFolderTheScanPassesOver() {
+    #expect(Store.folderName("node_modules") == "node_modules Files")
+    #expect(Store.folderName("Notes.app") == "Notes.app Files")
+    #expect(Store.folderName("Semester 1") == "Semester 1")
+    #expect(Store.folderName(String(repeating: "\u{1F33B}", count: 80)).utf8.count <= 200)
+}
+
+/// A question interrupts: a small book, or one whose papers do not name a level, course or term, is divided only when asked for.
+@Test func onlyAQuestionWorthAskingIsAsked() {
+    #expect(!Chapters.contents(ids, facts: papers, book: ChapterBook())[0].asks)
+    let many = Array(1...20).map(Int64.init)
+    let kinds = Dictionary(uniqueKeysWithValues: many.map { ($0, [Facet.type: $0 % 2 == 0 ? "PDF" : "Pictures"]) })
+    let page = Chapters.contents(many, facts: kinds, book: ChapterBook())
+    #expect(!page[0].asks && page[0].choices.map(\.facet) == [.type])
+    let terms = Dictionary(uniqueKeysWithValues: many.map { ($0, [Facet.term: "Term \($0 % 3 + 1)"]) })
+    #expect(Chapters.contents(many, facts: terms, book: ChapterBook())[0].asks)
 }

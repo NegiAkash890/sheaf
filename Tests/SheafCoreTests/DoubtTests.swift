@@ -40,7 +40,10 @@ import Testing
     for (x, y) in [(a, b), (c, d)] { try s.db.run("INSERT INTO relationships(a, b, kind, weight, explanation) VALUES(?,?,'semantic',0.8,'')", [.int(min(x, y)), .int(max(x, y))]) }
     try s.replaceClusters([("Pottery Class", "", "", [(a, 1), (b, 1)]), ("Quarterly Strategy", "", "", [(c, 1), (d, 1)]), ("Household Plans", "", "", [(e, 1), (f, 1)])])
     let engine = ClusterEngine(store: s, ai: OllamaClient())
-    func asked(_ label: String) throws -> CollectionDoubt? { engine.doubt(about: try #require(try s.clusters().first { $0.label == label })) }
+    func asked(_ label: String) throws -> CollectionDoubt? { 
+        let all = try s.clusters()
+        return engine.doubt(about: try #require(all.first { $0.label == label }), used: Set(all.map { $0.label.lowercased() }))
+    }
     #expect(try asked("Pottery Class") == nil)
     guard case .name(let ideas)? = try asked("Quarterly Strategy") else { Issue.record("the name should be asked about"); return }
     #expect(ideas.allSatisfy { !$0.isEmpty && $0 != "Quarterly Strategy" })

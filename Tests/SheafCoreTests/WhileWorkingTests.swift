@@ -134,6 +134,43 @@ private func facts(_ list: [Fact], now: Double = 1_767_000_000) throws -> [Strin
     // Something else that came at the same moment is still seen, and so is the same file later on.
     #expect(own.newsIn(["/Users/riya/Downloads/Clay/kiln.pdf", "/Users/riya/Downloads/new.pdf"], under: roots, at: now))
     #expect(own.newsIn(["/Users/riya/Downloads/Clay/kiln.pdf"], under: roots, at: now.addingTimeInterval(40)))
+    // Trashed by Sheaf and put back in Finder a moment later: no longer as Sheaf left it, so it is news at once.
+    own.add(["/Users/riya/Downloads/bowl.pdf"], done: true, at: now, there: { _ in false })
+    #expect(!own.newsIn(["/Users/riya/Downloads/bowl.pdf"], under: roots, at: now, there: { _ in false }))
+    #expect(own.newsIn(["/Users/riya/Downloads/bowl.pdf"], under: roots, at: now, there: { _ in true }))
     // A hidden folder that was itself added is not hidden from Sheaf.
     #expect(own.newsIn(["/Users/riya/.notes/a.txt"], under: ["/Users/riya/.notes"], at: now))
+}
+
+/// Deleted in Finder, the collections made again, and then restored from a backup with another date.
+@Test func aFileRestoredWithAnotherDateFindsItsCollection() throws {
+    let sb = try Sandbox(["a.txt", "b.txt", "c.txt"]), s = sb.store
+    let i = try ["a", "b", "c"].map { try sb.id($0 + ".txt") }, f = try #require(try s.file(i[0]))
+    try s.replaceClusters([("Pottery", "", "", [(i[0], 1), (i[1], 1), (i[2], 1)])])
+    _ = try s.markMissing(rootID: sb.root.id, seen: Set(try s.files().map(\.path)).subtracting([f.path]))
+    try s.replaceClusters([("Pottery", "", "", [(i[1], 1), (i[2], 1)])])
+    _ = try s.upsertScanned(rootID: sb.root.id, path: f.path, name: f.name, ext: f.ext, size: 9_999, mtime: f.mtime + 500, ctime: 0, uti: nil)
+    #expect(try s.clusters().first?.memberIDs.sorted() == i.sorted())
+}
+
+/// A file that fits only loosely is in the plan, but it stays where it is unless the person ticks it. So does a doubtful collection.
+@Test func whatNobodyIsSureOfIsNotTicked() throws {
+    let sb = try Sandbox(["a.txt", "b.txt", "c.txt", "d.txt", "e.txt"]), s = sb.store
+    let i = try ["a", "b", "c", "d", "e"].map { try sb.id($0 + ".txt") }
+    try s.replaceClusters([("Pottery", "", "", [(i[0], 1), (i[1], 1), (i[2], 0.2)]), ("Orchard", "", "", [(i[3], 1), (i[4], 1)])], tiers: [i[2]: 1])
+    func ticked(_ plan: Int64) throws -> Set<Int64> { Set(try s.planOps(plan).filter(\.approved).map(\.fileID)) }
+    let all = try s.clusters(), orchard = try #require(all.first { $0.label == "Orchard" }).id, pottery = try #require(all.first { $0.label == "Pottery" }).id
+    let o = Organizer(store: s)
+    #expect(try ticked(o.propose(rootID: sb.root.id, rename: false)) == [i[0], i[1], i[3], i[4]])
+    #expect(try ticked(o.propose(rootID: sb.root.id, rename: false, unsure: [orchard])) == [i[0], i[1]])
+    #expect(try s.planOps(o.propose(rootID: sb.root.id, rename: false, onlyGroup: pottery)).count == 3)
+    // The person put it there: that is sure.
+    try s.move(fileIDs: [i[2]], toCluster: pottery)
+    #expect(try ticked(o.propose(rootID: sb.root.id, rename: false)) == Set(i))
+}
+
+@Test func aRouterIsNoPerson() {
+    #expect(EntityRules.correct(name: "Archer C6", type: "person") == "organisation")
+    #expect(EntityRules.strongFix(name: "Archer C6", type: "person") == "organisation")
+    #expect(EntityRules.correct(name: "Riya Kapoor", type: "person") == "person")
 }

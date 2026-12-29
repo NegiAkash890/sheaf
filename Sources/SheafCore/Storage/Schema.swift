@@ -155,6 +155,11 @@ enum Schema {
         """
         CREATE TABLE places_left(file_id INTEGER PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE, label TEXT NOT NULL, companions TEXT NOT NULL);
         """,
+        // The folders Sheaf made for chapters, and the folder of the collection each is in. A chapter can be renamed or taken away
+        // later; its old folder must never be taken for the folder of the collection.
+        """
+        CREATE TABLE chapter_places(folder TEXT PRIMARY KEY, home TEXT NOT NULL, label TEXT NOT NULL, path TEXT NOT NULL);
+        """,
     ]
 
     static func migrate(_ db: Database) throws {

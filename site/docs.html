@@ -42,7 +42,7 @@ shasum -a 256 -c Sheaf-&lt;version&gt;-arm64.dmg.sha256
 <p>Sheaf uses <a href="https://ollama.com">Ollama</a>, a free model runner, to run the models on your Mac. Sheaf can install it for you:</p>
 <ul>
 <li>Open Sheaf and pick a folder. It shows what is in it straight away, before any AI.</li>
-<li>Choose <b>Get the AI</b>. Sheaf downloads about 2.4 GB, once, and starts reading by itself when it is done. <b>Use a lighter AI, 1.6 GB</b> is quicker to get and gives more general collection names. You can switch size any time in Settings.</li>
+<li>Choose <b>Start</b>. Sheaf downloads about 0.5 GB, once, and starts reading by itself when it is done. The names of your first collections come from words in your files. <b>Better Names</b> lets an AI write them.</li>
 <li>If Ollama is not on your Mac yet, the same button gets it first (about 185 MB) from Ollama's official release page on GitHub, checks it against the checksum published there and against Ollama's developer signature, and keeps it in Sheaf's own folder. If you would rather do it yourself, install Ollama from <a href="https://ollama.com/download">ollama.com/download</a> or with <code>brew install ollama</code> first; Sheaf finds either one.</li>
 <li>Choose <b>Not Now</b> to skip the AI. You can still search by word and clear out exact copies.</li>
 </ul>
@@ -86,7 +86,7 @@ brew services start ollama
 <li>What you did, what you expected and what happened.</li>
 <li>The Sheaf version.</li>
 <li>Your Mac model and macOS version (<code>sw_vers</code> in Terminal).</li>
-<li>Whether you chose Bigger or Light.</li>
+<li>Who writes your names: words in your files, Apple Intelligence or Granite.</li>
 <li>Roughly how many files were in the folder.</li>
 </ul>
 <p>Please do not attach personal files. Describe them instead. Open an issue from the <a href="https://github.com/NegiAkash890/sheaf/issues/new/choose">issue page</a>.</p>
@@ -95,15 +95,17 @@ brew services start ollama
 <p>Sheaf runs two small AI models on your Mac, through a free model runner that setup installs for you. Nothing is sent anywhere.</p>
 <table>
 <tr><td>Size</td><td>Download</td><td>What you get</td></tr>
-<tr><td>Bigger (what you get unless you choose otherwise)</td><td>about 2.4 GB, once</td><td>More specific collection names. A little slower and uses more memory.</td></tr>
-<tr><td>Lighter</td><td>about 1.6 GB, once</td><td>The same jobs with a smaller model. Collection names are more general.</td></tr>
+<tr><td>To start</td><td>about 0.5 GB, once</td><td>Reading, search and collections, named from words in your files.</td></tr>
+<tr><td>Apple Intelligence</td><td>nothing more</td><td>Better names on macOS 26, written on your Mac.</td></tr>
+<tr><td>Granite</td><td>2.1 GB, once</td><td>Better names from an open model, on any Mac with Apple silicon.</td></tr>
+<tr><td>Granite Light</td><td>1.25 GB, once</td><td>Smaller and quicker, with simpler names.</td></tr>
 </table>
-<p>You choose Bigger or Light in setup and can switch in Settings, where the other size downloads on demand. Sheaf does not ship the models; setup downloads them and you accept their licences.</p>
+<p>You can switch in Settings at any time. Sheaf does not ship the models; setup downloads them and you accept their licences.</p>
 <h3 id="memory-on-smaller-macs">Memory on smaller Macs</h3>
 <ul>
 <li>One file is processed at a time; nothing is batched across files.</li>
 <li>The models are released from memory a few minutes after last use.</li>
-<li>Both models are small enough to be loaded together (about 2.5 GB with Light, 3 GB with Bigger), leaving room for macOS and other apps.</li>
+<li>The models are small enough to be loaded together (about 2.5 GB with Granite Light, 3 GB with Granite), leaving room for macOS and other apps.</li>
 </ul>
 <p>Measured on an Apple Silicon Mac: 6 to 22 seconds per short text document for first-time understanding, depending on what else the Mac is doing. After that only new or changed files are read again.</p>
 <!--/text--></div></main>

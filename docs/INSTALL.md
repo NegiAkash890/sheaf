@@ -29,14 +29,16 @@ You only do this once per version. Check the download against the published SHA-
 ## 4. Set up the local AI
 Sheaf uses [Ollama](https://ollama.com), a free model runner, to run the models on your Mac. Sheaf can install it for you:
 
-1. Open Sheaf and pick a folder. It shows what is in it straight away, before any AI.
-2. Choose **Get the AI**. Sheaf downloads about 2.4 GB, once, and starts reading by itself when it is done. **Use a lighter AI, 1.6 GB** is quicker to get and gives more general collection names. You can switch size any time in Settings. If the folder has pictures, **Also find photos by what they show** is ticked, which makes it 0.4 GB more. Untick it if you do not want that.
+1. Open Sheaf and pick a folder. It shows what is in it straight away, before any AI. Nothing is moved.
+2. Choose **Start**. Sheaf downloads about 0.5 GB, once, and starts reading by itself when it is done. If the folder has pictures, **Also find photos by what they show** is ticked, which makes it 0.4 GB more. Untick it if you do not want that.
 3. If Ollama is not on your Mac yet, the same button gets it first (about 185 MB) from Ollama's official release page on GitHub, checks it against the checksum published there and against Ollama's developer signature, and keeps it in Sheaf's own folder. If you would rather do it yourself, install Ollama from [ollama.com/download](https://ollama.com/download) or with `brew install ollama` first; Sheaf finds either one.
+
+The names of your first collections come from words in your files. For better ones, choose **Better Names** when the first book is ready, or later in Settings: Apple Intelligence needs no more download, Granite is 2.1 GB and Granite Light 1.25 GB.
 
 Choose **Not Now** to skip the AI. You can still search by word and clear out exact copies.
 
 ## 5. Use it
-The Overview shows one small step at a time: find a file, open a collection, put one thing right, then make one tidy folder. **Organise** appears once you have opened a collection, and plans one collection first; after that it can plan a whole folder. Close the guide with the × to see everything at once. Nothing moves until you choose **Move Files**, and **History > Undo** puts everything back.
+The Overview shows one small step at a time: find a file, open a collection, put one thing right, then make one tidy folder. **Organise** appears once you have opened a collection, and plans one collection first; after that it can plan a whole folder. Files marked **Loose fit** stay where they are unless you tick them. Close the guide with the × to see everything at once. Nothing moves until you choose **Move Files**, and **History > Undo** puts everything back.
 
 macOS will ask for permission the first time Sheaf reads Desktop, Documents or Downloads.
 

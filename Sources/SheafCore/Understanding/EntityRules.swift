@@ -112,6 +112,7 @@ public enum EntityRules {
         let words = norm.split(separator: " ").map(String.init)
         guard !words.isEmpty, !things.contains(norm), !places.contains(norm) else { return nil }
         if words.count == 1, ordinary.contains(norm) { return type == "none" ? nil : "none" }
+        if type == "person", name.contains(where: \.isNumber) { return "organisation" }       // a router, not a person
         if words.contains(where: institutionWords.contains) { return type == "organisation" ? nil : "organisation" }
         if type == "person", words.count > 1, words.contains(where: placeWords.contains) { return "place" }
         if type != "person", type != "none", isInflectedWord(norm) { return "none" }
@@ -132,6 +133,7 @@ public enum EntityRules {
         if words.contains(where: institutionWords.contains) { return "organisation" }
         if words.count > 1, thingEnds.contains(last) { return "organisation" }
         if words.contains(where: placeWords.contains) { return "place" }
+        if type == "person", name.contains(where: \.isNumber) { return "organisation" }
         let letters = name.filter(\.isLetter)
         // Short all-caps words are acronyms (MBA, ECE), not people or places.
         if type != "organisation", !name.contains(" "), letters.count <= 3, letters == letters.uppercased() { return "organisation" }

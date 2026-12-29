@@ -100,7 +100,7 @@ struct FirstFolder: View {
                     ForEach(picks) { c in
                         VStack(alignment: .leading, spacing: Gap.item) {
                             Book(label: c.label, count: c.memberIDs.count, cloth: state.cloth(c.id), logo: state.coverStamp(c.label), width: 132)
-                            Button("Make a Folder") { state.gather(c.id) }.buttonStyle(.sheafPrimary).disabled(state.busy)
+                            Button("Make a Folder") { state.gather(c.id) }.buttonStyle(.sheafPrimary).disabled(!state.canPlan)
                                 .accessibilityLabel("Make a folder for \(c.label)")
                         }
                     }

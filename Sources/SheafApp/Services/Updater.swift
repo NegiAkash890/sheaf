@@ -28,7 +28,11 @@ final class Updater {
     }
     func check() { controller?.checkForUpdates(nil) }
     /// One short question, once. Sparkle's own prompt is switched off so this is the only one people see.
+    /// Not on the first day: someone who just met Sheaf has files to look at first.
     func askOnce() {
+        let day = "firstOpened", now = Date().timeIntervalSince1970
+        if UserDefaults.standard.double(forKey: day) == 0 { UserDefaults.standard.set(now, forKey: day) }
+        guard now - UserDefaults.standard.double(forKey: day) > 86_400 else { return }
         guard controller != nil, !UserDefaults.standard.bool(forKey: "updateAsked") else { return }
         UserDefaults.standard.set(true, forKey: "updateAsked")
         Ask.later { [weak self] in

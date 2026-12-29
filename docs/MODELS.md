@@ -1,13 +1,16 @@
 # The AI Sheaf uses
 
-Sheaf runs two small AI models on your Mac, through a free model runner that setup installs for you. Nothing is sent anywhere.
+Sheaf runs small AI models on your Mac, through a free model runner that setup installs for you. Nothing is sent anywhere.
 
-| Size | Download | What you get |
+One model of about 0.5 GB reads your files and finds what belongs together. It is all you need for your first collections, and their names come from words in your files. For better names, choose who writes them:
+
+| Writer | Download | What you get |
 |---|---|---|
-| Bigger (Recommended) | about 2.4 GB, once | More specific collection names. A little slower and uses more memory. |
-| Light (Quicker) | about 1.6 GB, once | The same jobs with a smaller model. Collection names are more general. |
+| Apple Intelligence | nothing more | Comes with macOS 26, where it is turned on. Sheaf uses only the model on your Mac. |
+| Granite | 2.1 GB, once | An open model for any Mac with Apple silicon. |
+| Granite Light | 1.25 GB, once | Smaller and quicker, with simpler names. |
 
-You choose Bigger or Light in setup and can switch in Settings, where the other size downloads on demand. Sheaf does not ship the models; setup downloads them and you accept their licences.
+You can switch in Settings at any time. Which files belong together never depends on this choice. Sheaf does not ship the models; setup downloads them and you accept their licences.
 
 ## Finding photos by what they show
 
@@ -23,6 +26,6 @@ Type "a dog on the beach" and the photo comes up, whatever its name. This needs 
 
 - One file is processed at a time; nothing is batched across files.
 - The models are released from memory a few minutes after last use.
-- Both models are small enough to be loaded together (about 2.5 GB with Light, 3 GB with Bigger).
+- The models are small enough to be loaded together (about 2.5 GB with Granite Light, 3 GB with Granite).
 
 Measured on an Apple Silicon Mac: 6 to 22 seconds per short text document for first-time understanding. After that only new or changed files are read again.

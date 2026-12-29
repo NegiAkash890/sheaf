@@ -361,7 +361,10 @@ struct Hero: View {
     @State private var words = ""
     /// Says only what is true now: right after setup nothing is read yet, so it must not say "read".
     var headline: String {
-        if !state.clusters.isEmpty { return "\(m.total) messy files.\n\(state.clusters.count) tidy collections." }
+        if !state.clusters.isEmpty {
+            let n = state.clusters.count
+            return "\(Set(state.clusters.flatMap(\.memberIDs)).count) of \(m.total) files,\nin \(n) \(n == 1 ? "collection" : "collections")."
+        }
         if m.searchable >= m.total && m.total > 0 { return "\(m.total) files, read\nand ready to search." }
         if m.searchable > 0 { return "\(m.total) files found.\n\(m.searchable) searchable so far." }
         return "\(m.total) files found.\nGetting ready to read them."

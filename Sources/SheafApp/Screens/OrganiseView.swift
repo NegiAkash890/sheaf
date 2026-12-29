@@ -19,7 +19,9 @@ struct OrganiseView: View {
     /// re-sort hundreds of moves for every row and heading, which froze scrolling.
     struct Layout { var proposed: [PlanOp] = []; var folders: [String] = []; var byFolder: [String: [PlanOp]] = [:]; var existing: [String: Bool] = [:]; var clashes: [Int64: PlanClash] = [:]
         /// Row text and lookups, worked out once per plan so scrolling and selecting only draw what is visible.
-        var captions: [Int64: String] = [:]; var byID: [Int64: PlanOp] = [:]; var firstID: Int64? }
+        var captions: [Int64: String] = [:]; var byID: [Int64: PlanOp] = [:]; var firstID: Int64?
+        /// Files that only loosely fit where the plan would put them.
+        var loose = Set<Int64>() }
     @State private var layout = Layout()
     func rebuildLayout() {
         let p = state.planOps.filter { $0.status == "proposed" }
@@ -32,6 +34,7 @@ struct OrganiseView: View {
         for op in p where caps[op.id] == nil { caps[op.id] = caption(op) }   // depends on the source and reason only, so toggling reuses it
         layout.captions = caps
         layout.byID = Dictionary(p.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        layout.loose = Set(state.clusters.flatMap(\.weakIDs))
         state.organiseOrder = layout.folders.flatMap { layout.byFolder[$0] ?? [] }.map(\.fileID)
         layout.firstID = p.first(where: { layout.clashes[$0.id] != nil })?.id ?? layout.folders.first.flatMap { layout.byFolder[$0]?.first?.id }
     }
@@ -319,7 +322,7 @@ struct OrganiseView: View {
             Toggle("", isOn: Binding(get: { op.approved }, set: { state.setApproved(op, $0) })).labelsHidden()
             FileIcon(path: op.src, size: 28)
             VStack(alignment: .leading, spacing: 2) {
-                Text(newName).font(.system(size: 14, weight: .semibold)).strikethrough(!op.approved)
+                Text(newName).font(.system(size: 14, weight: .semibold)).strikethrough(!op.approved && !layout.loose.contains(op.fileID))
                     .foregroundStyle(op.approved ? .primary : Theme.soft).lineLimit(1).truncationMode(.middle)
                 Text((selectedOp == op.id && oldName != newName ? "was \(oldName)  ·  " : "") + "from " + fromFolder(op))
                     .font(.system(size: 12)).foregroundStyle(Theme.soft).lineLimit(1).truncationMode(.middle)
@@ -335,6 +338,10 @@ struct OrganiseView: View {
                     } label: { Text("More") }
                     .menuStyle(.borderlessButton).fixedSize().font(.system(size: 12))
                 }
+            }
+            if layout.loose.contains(op.fileID) {
+                Text("Loose fit").font(.noteStrong).foregroundStyle(Theme.markText).padding(.horizontal, 10).padding(.vertical, 5).background(Theme.mark)
+                    .help("Linked to only a few files here, so it stays where it is unless you tick it.")
             }
             if let c = layout.clashes[op.id] {
                 Button { clashInfo = op.id } label: {

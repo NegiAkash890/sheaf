@@ -37,8 +37,9 @@ extension ClusterEngine {
         return Double(yes) / Double(texts.count)
     }
 
-    /// What to ask about one collection that has its name, or nil when there is nothing to ask.
-    public func doubt(about c: Cluster) -> CollectionDoubt? {
+    /// What to ask about one collection that has its name, or nil when there is nothing to ask. `used` are the names, in lower
+    /// case, that other collections have.
+    public func doubt(about c: Cluster, used: Set<String>) -> CollectionDoubt? {
         let label = c.label
         guard !label.isEmpty, c.memberIDs.count >= 2 else { return nil }
         let typed = Set((store.setting("userLabels") ?? "").split(separator: "\n").map(String.init))
@@ -59,7 +60,6 @@ extension ClusterEngine {
         let verdict = CollectionDoubt.judge(files: members.count, linked: kept ? 1 : store.linkedShare(of: members.map(\.id)), borneOut: told, sure: false)
         if verdict.together { return .together }
         guard verdict.name else { return nil }
-        let used = Set(((try? store.clusters()) ?? []).map { $0.label.lowercased() })
         let kind = ClusterEngine.kindLabel(members.map(\.id), kinds: memberKinds(members))
         var ideas: [String] = []
         var tries: [String] = []

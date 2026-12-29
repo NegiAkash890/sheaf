@@ -556,22 +556,40 @@ struct GroupsView: View {
         if let c { ClothFill(index: state.cloth(c.id)).frame(height: 4) } else { Rule(strong: true) }
     }
 
+    /// Every tool in a row, or the two that matter most and a menu when the file details leave no room.
     func tools(_ id: Int64, _ c: Cluster?, ids: Set<Int64>, allPicked: Bool) -> some View {
+        ViewThatFits(in: .horizontal) {
+            toolRow(id, c, ids: ids, allPicked: allPicked, short: false).fixedSize()
+            toolRow(id, c, ids: ids, allPicked: allPicked, short: true).fixedSize()
+        }
+        .popover(isPresented: Binding(get: { combineFrom == id }, set: { if !$0 { combineFrom = nil } }), arrowEdge: .bottom) { combineList(id) }
+    }
+
+    @ViewBuilder func toolRow(_ id: Int64, _ c: Cluster?, ids: Set<Int64>, allPicked: Bool, short: Bool) -> some View {
+        let pickAll: () -> Void = { if allPicked { picked.subtract(ids) } else { picked.formUnion(ids) } }
         HStack(spacing: Gap.small) {
-            Button(allPicked ? "Deselect All" : "Select All") { if allPicked { picked.subtract(ids) } else { picked.formUnion(ids) } }.buttonStyle(.sheafSecondary)
-            Button("Merge") { combineFrom = id }.buttonStyle(.sheafSecondary)
-                .popover(isPresented: Binding(get: { combineFrom == id }, set: { if !$0 { combineFrom = nil } }), arrowEdge: .bottom) { combineList(id) }
-                .help("Combine with another collection, or move files between them")
+            // How the whole book is divided. Each chapter has the same on its own line.
+            if let c, let top = state.contents[c.id]?.first, top.by != nil || !top.choices.isEmpty { divideMenu(c, top).padding(.trailing, Gap.small) }
+            if short {
+                Menu {
+                    Button(allPicked ? "Deselect All" : "Select All", action: pickAll)
+                    Button("Merge") { combineFrom = id }
+                    if let c, !c.label.isEmpty { Button("New Chapter") { chapterName = ChapterName(collection: c, path: [], rename: false) } }
+                } label: { HStack(spacing: 5) { Text("More").font(.lineStrong); SheafIcons.sized("chevron.down", 12) }.foregroundStyle(Theme.link).contentShape(Rectangle()) }
+                    .plainMenu().padding(.trailing, Gap.small)
+            } else {
+                Button(allPicked ? "Deselect All" : "Select All", action: pickAll).buttonStyle(.sheafSecondary)
+                Button("Merge") { combineFrom = id }.buttonStyle(.sheafSecondary).help("Combine with another collection, or move files between them")
+                if let c {
+                    Button("New Chapter") { chapterName = ChapterName(collection: c, path: [], rename: false) }.buttonStyle(.sheafSecondary).disabled(c.label.isEmpty)
+                        .help("Divide this collection. Selected files go into the new chapter, and you can drag others to it.")
+                }
+            }
             if let c {
-                // How the whole book is divided. Each chapter has the same on its own line.
-                if let top = state.contents[c.id]?.first, top.by != nil || !top.choices.isEmpty { divideMenu(c, top).padding(.horizontal, Gap.small) }
-                Button("New Chapter") { chapterName = ChapterName(collection: c, path: [], rename: false) }.buttonStyle(.sheafSecondary).disabled(c.label.isEmpty)
-                    .help("Divide this collection. Selected files go into the new chapter, and you can drag others to it.")
-                Button("Make a Folder") { state.gather(c.id) }.buttonStyle(.sheafPrimary).disabled(c.label.isEmpty)
-                    .help("Gather these files into one folder. You review the moves before anything happens.")
+                Button("Make a Folder") { state.gather(c.id) }.buttonStyle(.sheafPrimary).disabled(c.label.isEmpty || !state.canPlan)
+                    .help(state.canPlan ? "Gather these files into one folder. You review the moves before anything happens." : "Ready as soon as Sheaf is done with your files")
             }
         }
-        .fixedSize()
     }
 
     /// Opens the collection another screen asked for.
@@ -1079,9 +1097,10 @@ private struct ShelfTag: View {
             VStack(spacing: 2) {
                 SheafIcons.sized(forward ? "chevron.right" : "chevron.left", 16)
                 Text("\(count)").font(.system(size: 11, weight: .semibold)).monospacedDigit()
+                Text("more").font(.system(size: 10))
             }
             .foregroundStyle(Theme.markText)
-            .frame(width: 26, height: 56)
+            .frame(width: 34, height: 62)
             .background(UnevenRoundedRectangle(topLeadingRadius: forward ? 4 : 0, bottomLeadingRadius: forward ? 4 : 0, bottomTrailingRadius: forward ? 0 : 4, topTrailingRadius: forward ? 0 : 4)
                 .fill(hover ? Theme.mark : Theme.cream).shadow(color: Theme.deep.opacity(0.25), radius: 3, y: 1))
             .contentShape(Rectangle())

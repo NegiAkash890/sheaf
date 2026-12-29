@@ -121,6 +121,23 @@ public struct ChapterBook: Codable, Equatable, Sendable {
     public init() {}
     public static func key(_ path: [String]) -> String { path.joined(separator: "\u{1F}") }
     public func title(_ path: [String]) -> String { titles[Self.key(path)] ?? path.last ?? "" }
+    /// Two collections became one: nothing either was given by hand is lost. This one's own arrangement comes first.
+    func joined(with other: ChapterBook) -> ChapterBook {
+        var b = self
+        if b.plan.by == nil && b.plan.inside.isEmpty { b.plan = other.plan }
+        b.placed.merge(other.placed) { mine, _ in mine }
+        b.titles.merge(other.titles) { mine, _ in mine }
+        b.own += other.own.filter { !b.own.contains($0) }
+        return b
+    }
+    /// Divides one part anew. Files put by hand into chapters that came from the old way go with them; those in chapters the
+    /// person made stay.
+    public mutating func divide(_ path: [String], by facet: Facet?) {
+        plan.change(path) { $0.by = facet; $0.inside = [:]; $0.settled = facet == nil }
+        placed = placed.filter { _, p in
+            !(p.count > path.count && p.starts(with: path)) || own.contains { p.starts(with: $0) }
+        }
+    }
     public var isEmpty: Bool { plan.by == nil && plan.inside.isEmpty && placed.isEmpty && own.isEmpty }
 }
 
@@ -155,6 +172,11 @@ public struct ChapterLine: Identifiable, Equatable, Sendable {
 }
 
 public enum Chapters {
+    /// A question interrupts, so it is only asked where the answer matters: many files, and papers that name their own level, course
+    /// or term. Anything else can be divided too, from the menu beside its name.
+    static let worthAsking = 15
+    static let asked: Set<Facet> = [.level, .programme, .school, .stage, .term]
+
     /// Ways to divide these files that say something: at least two parts, most files in one of them, and parts of more than one file.
     static func choices(_ files: [Int64], facts: [Int64: [Facet: String]], used: Set<Facet>, most: Int = 4) -> [ChapterChoice] {
         guard files.count >= 4 else { return [] }
@@ -190,7 +212,7 @@ public enum Chapters {
     }
 
     /// The contents page, from the top: every chapter before the ones inside it.
-    public static func contents(_ files: [Int64], facts: [Int64: [Facet: String]], book: ChapterBook) -> [ChapterLine] {
+    public static func contents(_ files: [Int64], facts: [Int64: [Facet: String]], book: ChapterBook, worthAsking: Int = Chapters.worthAsking) -> [ChapterLine] {
         var here: [[String]: [Int64]] = [:], all = Set<[String]>([[]])
         func know(_ p: [String]) { for n in 0...p.count { all.insert(Array(p.prefix(n))) } }
         for f in files { let p = path(of: f, facts: facts[f] ?? [:], in: book); here[p, default: []].append(f); know(p) }
@@ -204,7 +226,7 @@ public enum Chapters {
             let open = divided ? [] : choices(direct, facts: facts, used: used)
             let rest = divided && !direct.isEmpty
             out.append(ChapterLine(path: p, title: book.title(p), files: rest ? [] : direct, total: total, leftOver: false, by: plan.by, choices: open,
-                                   asks: !open.isEmpty && !plan.settled && direct.count >= (p.isEmpty ? 8 : 6)))
+                                   asks: !plan.settled && direct.count >= worthAsking && open.contains { asked.contains($0.facet) }))
             for c in inner { add(c, used: plan.by.map { used.union([$0]) } ?? used) }
             if rest { out.append(ChapterLine(path: p, title: "Not sorted yet", files: direct, total: direct.count, leftOver: true, by: nil, choices: [], asks: false)) }
         }
@@ -233,7 +255,8 @@ extension Store {
     func carryChapters(from old: String, to new: String) {
         guard old.lowercased() != new.lowercased() else { return }
         var all = chapterBooks()
-        guard let b = all.removeValue(forKey: old.lowercased()) else { return }
+        guard let b = all[old.lowercased()] else { return }
+        all[old.lowercased()] = nil
         all[new.lowercased()] = b
         saveChapterBooks(all)
     }
@@ -244,15 +267,37 @@ extension Store {
         return out
     }
     /// The folders a file's chapters stand for, inside the folder of its collection.
-    func chapterFolders(of files: [FileRecord], label: String) -> [Int64: [String]] {
+    func chapterFolders(of files: [FileRecord], label: String) -> (folders: [Int64: [String]], paths: [Int64: [String]]) {
         let book = chapterBook(label)
-        guard !book.isEmpty else { return [:] }
+        guard !book.isEmpty else { return ([:], [:]) }
         let facts = facts(of: files)
-        var out: [Int64: [String]] = [:]
+        var out: [Int64: [String]] = [:], paths: [Int64: [String]] = [:]
         for f in files {
             let p = Chapters.path(of: f.id, facts: facts[f.id] ?? [:], in: book)
-            out[f.id] = (0..<p.count).map { PathSafety.sanitizeComponent(book.title(Array(p.prefix($0 + 1)))) }.filter { !$0.isEmpty }
+            paths[f.id] = p
+            out[f.id] = (0..<p.count).map { Store.folderName(book.title(Array(p.prefix($0 + 1)))) }.filter { !$0.isEmpty }
         }
-        return out
+        return (out, paths)
+    }
+    /// A chapter's title as a folder. "node_modules" or "Notes.app" would be passed over by the next scan, with the files in it.
+    static func folderName(_ title: String) -> String {
+        var s = PathSafety.sanitizeComponent(title)
+        while s.utf8.count > 200 { s.removeLast() }
+        guard !s.isEmpty else { return "" }
+        return ScanPolicy.dependencyFolders.contains(s) || ScanPolicy.isPackage(URL(fileURLWithPath: "/" + s)) ? s + " Files" : s
+    }
+
+    /// A folder Sheaf made, or proposed, for a chapter.
+    struct ChapterPlace { let folder: String, home: String, label: String, path: [String] }
+    func chapterPlaces() -> [ChapterPlace] {
+        ((try? db.query("SELECT folder, home, label, path FROM chapter_places")) ?? []).map {
+            ChapterPlace(folder: $0["folder"].string ?? "", home: $0["home"].string ?? "", label: $0["label"].string ?? "",
+                         path: ($0["path"].string ?? "").components(separatedBy: "\u{1F}"))
+        }
+    }
+    func chapterPlace(_ folder: String) -> ChapterPlace? { chapterPlaces().first { $0.folder == folder } }
+    func rememberChapterPlace(_ folder: String, home: String, label: String, path: [String]) {
+        _ = try? db.run("INSERT OR REPLACE INTO chapter_places(folder, home, label, path) VALUES(?,?,?,?)",
+                        [.text(folder), .text(home), .text(label), .text(ChapterBook.key(path))])
     }
 }

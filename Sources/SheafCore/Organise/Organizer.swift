@@ -85,13 +85,18 @@ public final class Organizer: @unchecked Sendable {
 
     /// Builds a proposal for one folder. With `onlyGroup`, the proposal covers just that
     /// group and gathers its files from every folder Sheaf knows about.
-    public func propose(rootID: Int64, rename: Bool, onlyGroup: Int64? = nil) throws -> Int64 {
+    /// A file that only loosely fits its collection is listed but not ticked, and so is every file of a collection in `unsure`: a
+    /// file nobody is sure about stays where it is until the person says otherwise.
+    public func propose(rootID: Int64, rename: Bool, onlyGroup: Int64? = nil, unsure: Set<Int64> = []) throws -> Int64 {
         guard let root = try store.root(rootID) else { throw AIError("Folder not found") }
         let fm = FileManager.default
         var ops: [(fileID: Int64, src: String, dst: String, reason: String)] = []
         var briefs: [Int64: String] = [:]
         var folders: [PlanFolder] = []
         var claimed = Set<String>()
+        var left = Set<Int64>()
+        let byHand = (try? store.placedByHand()) ?? []
+        let made = Dictionary(store.chapterPlaces().map { ($0.folder, $0.home) }, uniquingKeysWith: { a, _ in a })
         // One spelling per word across all the new names ("Orbit Learning", not "Orbit Learning" in one and "Orbit Learning" in the next).
         let named = try store.files(rootID: onlyGroup == nil ? rootID : nil).compactMap { f in f.suggestedName.map { (f.id, $0) } }
         let spelled = Dictionary(uniqueKeysWithValues: zip(named.map(\.0), NameTemplate.sameSpelling(named.map(\.1))))
@@ -104,10 +109,13 @@ public final class Organizer: @unchecked Sendable {
             guard !PathSafety.sanitizeComponent(c.label).isEmpty else { continue }     // still waiting for its name
             // A collection divided into chapters becomes a folder with folders in it. A file that is in its chapter's folder already
             // counts as being in the folder of the collection.
-            let chapters = store.chapterFolders(of: members, label: c.label)
+            let (chapters, paths) = store.chapterFolders(of: members, label: c.label)
             let place = home(for: members.map { f in
                 var f = f
-                let dir = (f.path as NSString).deletingLastPathComponent, inner = "/" + (chapters[f.id] ?? []).joined(separator: "/")
+                let dir = (f.path as NSString).deletingLastPathComponent
+                // Also when that chapter has another name by now, or is gone.
+                if let home = made[dir] { f.path = home + "/" + f.name; return f }
+                let inner = "/" + (chapters[f.id] ?? []).joined(separator: "/")
                 if inner.count > 1, dir.hasSuffix(inner) { f.path = String(dir.dropLast(inner.count)) + "/" + f.name }
                 return f
             }, root: root, label: c.label)
@@ -139,6 +147,13 @@ public final class Organizer: @unchecked Sendable {
                 if renamed, let s = f.summary, !s.isEmpty { reason += (reason.isEmpty ? "" : " ") + "New name reflects its content: \(s)" }
                 ops.append((f.id, f.path, dst, reason))
                 briefs[f.id] = ClusterEngine.briefReason(fileID: f.id, cluster: c, store: store)
+                if (c.weakIDs.contains(f.id) || unsure.contains(c.id)) && !byHand.contains(f.id) { left.insert(f.id) }
+                if let inside = chapters[f.id], !inside.isEmpty {
+                    let path = paths[f.id] ?? []
+                    for n in 1...inside.count where n <= path.count {
+                        store.rememberChapterPlace(([place.folder] + inside.prefix(n)).joined(separator: "/"), home: place.folder, label: c.label, path: Array(path.prefix(n)))
+                    }
+                }
                 if folder != place.folder, !folders.contains(where: { $0.folder == folder }) {
                     folders.append(PlanFolder(folder: folder, note: "A chapter of \(c.label).", existing: fm.fileExists(atPath: folder), groupLabel: ""))
                 }
@@ -157,6 +172,7 @@ public final class Organizer: @unchecked Sendable {
         }
         let id = try store.createPlan(rootID: rootID, ops: ops)
         try store.setBriefs(planID: id, briefs)
+        if !left.isEmpty { try store.setApproved(opIDs: store.planOps(id).filter { left.contains($0.fileID) }.map(\.id), false) }
         try store.setPlanFolders(id, folders)
         return id
     }

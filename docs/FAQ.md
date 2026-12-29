@@ -19,7 +19,7 @@ It has been tested on folders of tens to a few hundred files. Larger libraries a
 Sheaf does not ship model weights. [Ollama](https://ollama.com) is a free, open-source program that runs the models on your Mac. A built-in runtime that removes this requirement is planned. See [Models](MODELS.md) for sizes and licences.
 
 ## Does it work offline?
-By design, yes. Once Ollama and the two models are installed, Sheaf talks only to your own machine. You need a connection only to download Ollama and the models, and to download a new Sheaf release.
+By design, yes. Once Ollama and the models are installed, Sheaf talks only to your own machine. You need a connection only to download Ollama and the models, and to download a new Sheaf release.
 
 ## Why does macOS say Sheaf cannot be opened?
 Current releases are not signed with an Apple Developer ID and are not notarised, because the Apple Developer Program costs US$99 a year. macOS therefore blocks the first launch. It is a one-time step per version: see [Installing Sheaf](INSTALL.md). Check the published SHA-256 checksum first so you know the file is the one that was released. Signing and notarisation are planned.

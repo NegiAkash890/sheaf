@@ -15,7 +15,10 @@
 - Put files back, one or a whole collection, and each goes to the collection it was in. Nothing else is read or moved. Before, deleting or putting back could start a run over the whole folder.
 - Delete a file while Sheaf is reading or naming, and it goes to the Trash right away. Before, nothing happened. A deleted file also leaves the search results and the space you can free.
 - Screens that are still empty tell you something about your folder while Sheaf works: the oldest file, the busiest day, how many are called "final".
-- Chapters: divide a collection by level, course, term, year, kind and more, and each part again, as deep as you like. Sheaf asks one question at a time and shows what each answer gives. Drag files between chapters, make your own, rename them. New files find their chapter, and Make a Folder makes the folders inside too.
+- Chapters: divide a collection by level, course, term, year, kind and more, and each part again, as deep as you like. Sheaf asks only about large collections of study papers, one question at a time, and shows what each answer gives. Drag files between chapters, make your own, rename them. New files find their chapter, and Make a Folder makes the folders inside too.
+- Files that fit only loosely stay where they are unless you tick them. So do whole collections Sheaf is not sure about. Before, every file in a plan was ticked.
+- Rename a chapter, or put a divided collection back together, and Make a Folder finds the right folder again. Merging two collections keeps the chapters of both, and one Undo takes back all of a change.
+- Undo, Put Back and Move wait their turn when Sheaf is moving something else. They used to do nothing.
 - File details say the essentials: what it is, a short summary, its collection, who is in it and what goes with it. The rest is under More.
 - One name for each action on every screen, written the same way, and buttons that never fold their words.
 - Easier to read: green words, grey words and the bar for selected files stand out from their background, in light and in dark.

@@ -87,6 +87,8 @@ public final class Store: @unchecked Sendable {
             }
             try db.run("UPDATE files SET size=?, mtime=?, ctime=?, uti=?, status='pending', missing=0, missing_at=NULL, error=NULL WHERE id=?",
                        [.int(size), .double(mtime), .double(ctime), .opt(uti), r["id"]])
+            // Back from a backup or fetched again: another date, the same file, the same collection.
+            if (r["missing"].int ?? 0) != 0, let id = r["id"].int { try returnToPlace(id) }
             return .changed
         }
         try db.run("INSERT INTO files(root_id,path,name,ext,size,mtime,ctime,uti) VALUES(?,?,?,?,?,?,?,?)",
@@ -158,6 +160,7 @@ public final class Store: @unchecked Sendable {
             try db.transaction {
                 try updatePath(fileID: id, newPath: path)
                 try db.run("UPDATE files SET missing=0, missing_at=NULL WHERE id=?", [.int(id)])
+                if (old[0]["missing"].int ?? 0) != 0 { try returnToPlace(id) }
             }
             taken.insert(id)
             followed.append((id, (old[0]["missing"].int ?? 0) != 0))
@@ -911,6 +914,12 @@ public final class Store: @unchecked Sendable {
         try db.run("DELETE FROM clusters WHERE id NOT IN (SELECT cluster_id FROM cluster_members)")
     }
     static let groupTables = ["clusters", "cluster_members", "pins"]
+    /// What is kept by a collection's name and changes with it: undoing a change to a collection brings these back too.
+    static let groupSettings = ["chapters", "userLabels", "keptTogether"]
+    private func snapSettings() -> [Int64: [String: String]] {
+        guard let d = setting("snapSettings")?.data(using: .utf8) else { return [:] }
+        return (try? JSONDecoder().decode([Int64: [String: String]].self, from: d)) ?? [:]
+    }
 
     /// Saves the groups as they are now, so a change to them can be undone. Keeps the last 20.
     public func takeGroupSnapshot() throws -> Int64 {
@@ -930,6 +939,9 @@ public final class Store: @unchecked Sendable {
                 try db.run("INSERT INTO snap_\(t) SELECT ?, * FROM \(t)", [.int(n)])
                 try db.run("DELETE FROM snap_\(t) WHERE snap <= ?", [.int(n - 20)])
             }
+            var kept = snapSettings().filter { $0.key > n - 20 && $0.key < n }
+            kept[n] = Dictionary(uniqueKeysWithValues: Store.groupSettings.map { ($0, setting($0) ?? "") })
+            setSetting("snapSettings", (try? JSONEncoder().encode(kept)).map { String(decoding: $0, as: UTF8.self) } ?? "")
         }
         return n
     }
@@ -947,6 +959,7 @@ public final class Store: @unchecked Sendable {
                 let still = t == "clusters" ? "" : " AND file_id IN (SELECT id FROM files)"
                 try db.run("INSERT INTO \(t)(\(cols)) SELECT \(cols) FROM snap_\(t) WHERE snap=?\(still)", [.int(n)])
             }
+            for (key, value) in snapSettings()[n] ?? [:] { setSetting(key, value) }
         }
     }
 
@@ -959,8 +972,13 @@ public final class Store: @unchecked Sendable {
     /// The emptied group goes away; the files stay where they are on disk.
     public func mergeCluster(_ source: Int64, into target: Int64, name: String? = nil) throws {
         guard source != target else { return }
+        func label(_ id: Int64) throws -> String { try db.query("SELECT label FROM clusters WHERE id=?", [.int(id)]).first?["label"].string ?? "" }
+        let from = try label(source), book = chapterBook(try label(target)).joined(with: chapterBook(from))
         try move(fileIDs: try allMemberIDs(cluster: source), toCluster: target)
         if let name, !name.trimmingCharacters(in: .whitespaces).isEmpty { try renameCluster(target, to: name) }
+        // The chapters of both go on in the one that is left.
+        saveChapterBook(ChapterBook(), for: from)
+        saveChapterBook(book, for: try label(target))
     }
 
     public func move(fileIDs: [Int64], toCluster id: Int64) throws {
@@ -1167,8 +1185,9 @@ public final class Store: @unchecked Sendable {
         var renamedFrom = ""
         try db.transaction {
             for r in try db.query("SELECT id, dst FROM plan_ops WHERE plan_id=? AND status='proposed'", [.int(planID)]) {
-                guard let dst = r["dst"].string, (dst as NSString).deletingLastPathComponent == folder else { continue }
-                let fresh = try freeDestination(planID: planID, folder: newFolder, name: (dst as NSString).lastPathComponent, ignoringOp: r["id"].int!)
+                // The files right in it, and those in the folders of its chapters.
+                guard let dst = r["dst"].string, case let dir = (dst as NSString).deletingLastPathComponent, dir == folder || dir.hasPrefix(folder + "/") else { continue }
+                let fresh = try freeDestination(planID: planID, folder: newFolder + dir.dropFirst(folder.count), name: (dst as NSString).lastPathComponent, ignoringOp: r["id"].int!)
                 try db.run("UPDATE plan_ops SET dst=? WHERE id=?", [.text(fresh), r["id"]])
             }
             let old = try planFolders(planID).first { $0.folder == folder }
@@ -1185,8 +1204,25 @@ public final class Store: @unchecked Sendable {
             }
             try db.run("INSERT OR REPLACE INTO plan_folders(plan_id, folder, note, existing, group_label) VALUES(?,?,?,?,?)",
                        [.int(planID), .text(newFolder), .text(old?.note ?? ""), .int(exists ? 1 : 0), .text(label)])
+            for inner in try planFolders(planID) where inner.folder.hasPrefix(folder + "/") {
+                let path = newFolder + inner.folder.dropFirst(folder.count)
+                try db.run("DELETE FROM plan_folders WHERE plan_id=? AND folder=?", [.int(planID), .text(inner.folder)])
+                try db.run("INSERT OR REPLACE INTO plan_folders(plan_id, folder, note, existing, group_label) VALUES(?,?,?,?,?)",
+                           [.int(planID), .text(path), .text(inner.note), .int(FileManager.default.fileExists(atPath: path) ? 1 : 0), .text(inner.groupLabel)])
+            }
         }
         if let n = renamedLabel { carryLook(from: renamedFrom, to: n); rememberUserLabel(n) }
+        // A folder that stands for a chapter: the chapter takes the name, or the next plan would bring the old one back.
+        let chapter = chapterPlace(folder)
+        for p in chapterPlaces() where p.folder == folder || p.folder.hasPrefix(folder + "/") {
+            let home = p.home == folder || p.home.hasPrefix(folder + "/") ? newFolder + p.home.dropFirst(folder.count) : p.home
+            rememberChapterPlace(newFolder + p.folder.dropFirst(folder.count), home: home, label: renamedLabel ?? p.label, path: p.path)
+        }
+        if let chapter, let last = chapter.path.last {
+            var book = chapterBook(chapter.label)
+            book.titles[ChapterBook.key(chapter.path)] = name == last ? nil : name
+            saveChapterBook(book, for: chapter.label)
+        }
     }
 
     /// Sends one proposed move to a different destination folder of the same plan. The file
@@ -1196,9 +1232,15 @@ public final class Store: @unchecked Sendable {
               let planID = r["plan_id"].int, let dst = r["dst"].string, (dst as NSString).deletingLastPathComponent != folder else { return }
         let fresh = try freeDestination(planID: planID, folder: folder, name: (dst as NSString).lastPathComponent, ignoringOp: opID)
         try db.run("UPDATE plan_ops SET dst=? WHERE id=?", [.text(fresh), .int(opID)])
-        if let label = try planFolders(planID).first(where: { $0.folder == folder })?.groupLabel, !label.isEmpty,
-           let cid = try db.query("SELECT id FROM clusters WHERE label=?", [.text(label)]).first?["id"].int, let file = r["file_id"].int {
+        guard let file = r["file_id"].int else { return }
+        let chapter = chapterPlace(folder)
+        if let label = try chapter?.label ?? planFolders(planID).first(where: { $0.folder == folder })?.groupLabel, !label.isEmpty,
+           let cid = try db.query("SELECT id FROM clusters WHERE label=?", [.text(label)]).first?["id"].int {
             try move(fileIDs: [file], toCluster: cid)
+            var book = chapterBook(label)
+            if let chapter { book.placed[file] = chapter.path }
+            else if !book.isEmpty { book.placed[file] = [] }           // right in the folder of the collection
+            saveChapterBook(book, for: label)
         }
     }
 

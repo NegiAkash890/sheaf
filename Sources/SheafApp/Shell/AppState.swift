@@ -576,7 +576,7 @@ final class AppState: ObservableObject {
             if let snap {
                 offerUndo(text) { [weak self] in
                     guard let self else { return }
-                    do { try self.store.restoreGroupSnapshot(snap); self.discardStalePlan(); self.graphRevision += 1; self.reload(); self.status = "Undone: " + text }
+                    do { try self.store.restoreGroupSnapshot(snap); self.discardStalePlan(); self.graphRevision += 1; self.chaptersRevision += 1; self.reload(); self.status = "Undone: " + text }
                     catch { self.alert = "\(error)" }
                 }
             }
@@ -626,11 +626,11 @@ final class AppState: ObservableObject {
         let list = clusters.filter { !$0.label.isEmpty }
         let open = list.filter { doubtsSeen[doubtKey($0)] == nil }
         guard !open.isEmpty else { showDoubts(); return }
-        let store = self.store, ai = self.ai
+        let store = self.store, ai = self.ai, used = Set(list.map { $0.label.lowercased() })
         doubtsTask = Task { @MainActor in
             let found = await Task.detached(priority: .utility) { () -> [CollectionDoubt?] in
                 let engine = ClusterEngine(store: store, ai: ai)
-                return open.map { engine.doubt(about: $0) }
+                return open.map { engine.doubt(about: $0, used: used) }
             }.value
             for (c, d) in zip(open, found) { doubtsSeen[doubtKey(c)] = .some(d) }
             doubtsTask = nil
@@ -677,24 +677,29 @@ final class AppState: ObservableObject {
     }
 
     /// Every change to the inside of a collection goes through here, so each can be undone.
-    private func changeChapters(_ c: Cluster, _ text: String, _ edit: (inout ChapterBook) -> Void) {
+    private func changeChapters(_ c: Cluster, _ text: String, joining: [Int64] = [], _ edit: (inout ChapterBook) -> Void) {
         let before = store.chapterBook(c.label)
         var book = before
         edit(&book)
-        guard book != before else { return }
+        guard book != before || !joining.isEmpty else { return }
+        // Taken before anything changes, so one Undo takes all of it back: the chapters, the files that joined, and the keeping.
+        let snap = try? store.takeGroupSnapshot()
+        if !joining.isEmpty { try? store.move(fileIDs: joining, toCluster: c.id); graphRevision += 1 }
         store.saveChapterBook(book, for: c.label)
         // Someone who arranges a book means it to stay: its files and its name are theirs from now on.
-        if before.isEmpty, !book.isEmpty { try? store.move(fileIDs: c.memberIDs, toCluster: c.id); store.keepName(c.label); reload() }
+        if before.isEmpty, !book.isEmpty { try? store.move(fileIDs: c.memberIDs, toCluster: c.id); store.keepName(c.label) }
+        reload()
         chaptersRevision += 1
         discardStalePlan()
         offerUndo(text) { [weak self] in
             guard let self else { return }
-            store.saveChapterBook(before, for: c.label); chaptersRevision += 1; discardStalePlan()
+            if let snap { try? store.restoreGroupSnapshot(snap) } else { store.saveChapterBook(before, for: c.label) }
+            graphRevision += 1; chaptersRevision += 1; discardStalePlan(); reload()
         }
     }
     func divide(_ c: Cluster, _ path: [String], by facet: Facet?) {
         changeChapters(c, facet == nil ? "Put \(path.last ?? c.label) back together" : "Divided \(path.last ?? c.label)") {
-            $0.plan.change(path) { $0.by = facet; $0.inside = [:]; $0.settled = facet == nil }
+            $0.divide(path, by: facet)
         }
     }
     /// The answer "leave it": it is not asked again.
@@ -707,8 +712,7 @@ final class AppState: ObservableObject {
     /// Files dropped on a chapter. One from another collection joins this one first.
     func put(_ ids: [Int64], in path: [String], of c: Cluster) {
         let mine = Set(c.memberIDs), strangers = ids.filter { !mine.contains($0) }
-        if !strangers.isEmpty { move(strangers, toGroup: c.id) }
-        changeChapters(c, ids.count == 1 ? "Moved 1 file to \(path.last ?? c.label)" : "Moved \(ids.count) files to \(path.last ?? c.label)") { b in
+        changeChapters(c, ids.count == 1 ? "Moved 1 file to \(path.last ?? c.label)" : "Moved \(ids.count) files to \(path.last ?? c.label)", joining: strangers) { b in
             for id in ids { b.placed[id] = path }
         }
     }
@@ -742,7 +746,7 @@ final class AppState: ObservableObject {
         if here != .groups { out.append(StampAction("Open Collection", "square.stack.3d.up") { self.showGroup(c.id) }) }
         if here != .library { out.append(StampAction("Show in Library", "square.grid.2x2") { self.showInLibrary(group: c.id) }) }
         if here != .graph { out.append(StampAction("Show in Graph", "point.3.connected.trianglepath.dotted") { self.showInGraph(group: c.id) }) }
-        out.append(StampAction("Make a Folder", "folder.badge.plus", off: c.label.isEmpty) { self.gather(c.id) })
+        out.append(StampAction("Make a Folder", "folder.badge.plus", off: c.label.isEmpty || !canPlan) { self.gather(c.id) })
         return out
     }
 
@@ -879,15 +883,13 @@ final class AppState: ObservableObject {
     /// Proposes moving every file of one group, wherever it is, into a single folder.
     /// It is only a proposal: it opens in Organise for approval like any other plan.
     func gather(_ groupID: Int64) {
-        guard let root = organiseRoot, !busy else { return }
-        do {
-            if let p = planID { try? store.setPlanStatus(p, "discarded") }
-            planID = try Organizer(store: store).propose(rootID: root.id, rename: false, onlyGroup: groupID)
-            lastApplied = nil
-            reload()
-            section = .organise
-        } catch { alert = "\(error)" }
+        guard let root = organiseRoot else { return }
+        guard canPlan else { alert = "Sheaf is still busy with your files. Try again when it is done."; return }
+        if let p = planID { try? store.setPlanStatus(p, "discarded") }
+        makePlan(root: root.id, rename: false, onlyGroup: groupID)
     }
+    /// A plan can be made now: not while files are read or moved, or another plan is on its way.
+    var canPlan: Bool { !busy && !changingFiles && !proposing }
 
     func renamePlanFolder(_ folder: String, to name: String) {
         guard let pid = planID else { return }
@@ -2138,19 +2140,24 @@ final class AppState: ObservableObject {
     /// Files are being moved, put back or trashed. Nothing else that reads or moves files starts meanwhile.
     @Published private(set) var changingFiles = false
     private var scanning = false
-    private var proposing = false
+    @Published private var proposing = false
 
     /// Changes files off the main thread, so the window stays responsive, and hands the outcome back. A scan that is under way
     /// is let finish first: it would take a file caught halfway for a new one.
     private func changeFiles<T>(_ doing: String, touching paths: [String] = [], _ work: @escaping @Sendable () throws -> T, then: @escaping @MainActor (T) -> Void) {
-        guard !changingFiles else { return }
-        changingFiles = true
+        // One after another. A second request waits for the first: a click that does nothing, on Undo of all things, is not an answer.
+        let first = !changingFiles
+        if first { changingFiles = true }
         if !busy { status = doing }
         Task { @MainActor in
+            if !first {
+                while changingFiles { try? await Task.sleep(nanoseconds: 100_000_000) }
+                changingFiles = true
+            }
             while scanning { try? await Task.sleep(nanoseconds: 100_000_000) }
             ownChanges.add(paths)
             let outcome = await Task.detached(priority: .userInitiated) { Result { try work() } }.value
-            ownChanges.add(paths)          // counted from when it was done
+            ownChanges.add(paths, done: true)          // counted from when it was done
             changingFiles = false
             switch outcome {
             case .success(let value): then(value)
@@ -2184,15 +2191,21 @@ final class AppState: ObservableObject {
     }
 
     /// Works a plan out in the background. `quiet` keeps a failure to itself, for a plan nobody asked for.
-    private func makePlan(root: Int64, rename: Bool, quiet: Bool = false) {
+    /// `onlyGroup` plans one collection and then shows the plan.
+    private func makePlan(root: Int64, rename: Bool, quiet: Bool = false, onlyGroup: Int64? = nil) {
         guard !proposing else { return }
         proposing = true
-        let store = self.store
+        // In a plan for the whole folder, collections that may not belong together are left where they are. One the person chose is not.
+        let store = self.store, unsure = onlyGroup == nil ? Set(doubts.filter { $0.value == .together }.keys) : []
         Task {
-            let outcome = await Task.detached(priority: .userInitiated) { Result { try Organizer(store: store).propose(rootID: root, rename: rename) } }.value
+            let outcome = await Task.detached(priority: .userInitiated) { Result { try Organizer(store: store).propose(rootID: root, rename: rename, onlyGroup: onlyGroup, unsure: unsure) } }.value
             proposing = false
             switch outcome {
-            case .success(let id): planID = id; if !quiet { lastApplied = nil }; reload()
+            case .success(let id):
+                planID = id
+                if !quiet { lastApplied = nil }
+                reload()
+                if onlyGroup != nil { section = .organise }
             case .failure(let error): if !quiet { alert = "\(error)" }
             }
         }

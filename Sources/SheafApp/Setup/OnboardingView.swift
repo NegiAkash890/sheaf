@@ -132,7 +132,7 @@ struct OnboardingView: View {
                 Spacer(minLength: Gap.item)
                 HStack { Spacer(); if !state.busy { Button("Choose Another Folder") { go(.folder) }.buttonStyle(.sheafPrimary) } }
             } else {
-                header("\(all.count) \(all.count == 1 ? "file" : "files") in \(state.scopeName)", "Here is what you have. You can search the words in them already.")
+                header("\(all.count) \(all.count == 1 ? "file" : "files") in \(state.scopeName)", "Nothing has moved. You can search the words in them already.")
                 HStack(alignment: .top, spacing: 18) {
                     number("\(kinds[.documents]?.count ?? 0)", "documents")
                     number("\(photos)", photos == 1 ? "photo" : "photos")
@@ -258,7 +258,7 @@ struct OnboardingView: View {
         VStack(alignment: .leading, spacing: 0) {
             if let c = all.first {
                 let inside = c.memberIDs.compactMap { state.allFiles[$0]?.name }
-                header(all.count == 1 ? "Your first book" : "Your first \(all.count) books", "\(files.count) loose files, gathered." + (all.count == 1 ? "" : " Here is the biggest one."))
+                header(all.count == 1 ? "Your first book" : "Your first \(all.count) books", "\(Set(all.flatMap(\.memberIDs)).count) of \(files.count) files gathered." + (all.count == 1 ? "" : " Here is the biggest one."))
                 HStack(alignment: .center, spacing: Gap.panel) {
                     Book(label: c.label, count: c.memberIDs.count, cloth: state.cloth(c.id), logo: state.coverStamp(c.label), width: 124)
                     VStack(alignment: .leading, spacing: 9) {
