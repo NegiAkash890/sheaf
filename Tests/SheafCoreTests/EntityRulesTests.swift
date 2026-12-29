@@ -9,7 +9,7 @@ import Testing
     #expect(EntityRules.correct(name: "Tata Neu", type: "person") == "organisation")
     #expect(EntityRules.correct(name: "Claude", type: "person") == "organisation")
     #expect(EntityRules.correct(name: "Delhi", type: "organisation") == "place")
-    #expect(EntityRules.correct(name: "Dr. Annie Besant Road", type: "person") == "place")
+    #expect(EntityRules.correct(name: "Dr. Rajendra Prasad Road", type: "person") == "place")
     #expect(EntityRules.correct(name: "MBA", type: "person") == "organisation")
     #expect(EntityRules.correct(name: "List", type: "place") == "none")
     #expect(EntityRules.correct(name: "Tax Deducton", type: "person") == "none")
@@ -27,7 +27,7 @@ import Testing
     // Seen in the shipped sample: a guesthouse read as a person, a school as a person, a heading word as a thing.
     #expect(EntityRules.correct(name: "Casa Azul", type: "person") == "place")
     #expect(EntityRules.strongFix(name: "Casa Azul", type: "person") == "place")
-    #expect(EntityRules.strongFix(name: "HILL VIEW DAV CEN", type: "person") == "organisation")
+    #expect(EntityRules.strongFix(name: "HILL VIEW DPS CEN", type: "person") == "organisation")
     #expect(EntityRules.strongFix(name: "Departs", type: "organisation") == "none")
     #expect(EntityRules.strongFix(name: "LTD", type: "organisation") == "none")
     // Real names stay.
@@ -58,5 +58,5 @@ import Testing
     #expect(!EntityRules.usedAsWord("Riya", in: "Riya Kapoor paid the rent"))
     #expect(!EntityRules.usedAsWord("Rose", in: "Rose sent the invoice"))
     #expect(!EntityRules.usedAsWord("Pai", in: "Mr Pai paid the fee"))
-    #expect(!EntityRules.usedAsWord("Munshi", in: "write to munshi@example.com"))
+    #expect(!EntityRules.usedAsWord("Baker", in: "write to baker@example.com"))
 }

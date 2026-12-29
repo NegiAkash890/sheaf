@@ -2,11 +2,11 @@ import Foundation
 
 /// What Sheaf learns when you rename a file in Organise.
 ///
-/// - A paper named by a recipe: your name shows a pattern ("Payslip 2023-08 Orbit Learning"). Sheaf offers to name
+/// - A paper named by a recipe: your name shows a pattern ("Payslip 2018-11 Orbit Learning"). Sheaf offers to name
 ///   the other papers of that kind the same way; nothing else changes unless you say yes, because one rename
 ///   can also be a one-off fix.
 /// - A paper of a recipe kind that got a free-form name: the issuer at the start of your name is remembered
-///   for that kind ("HDFC Statement Aug 2022" teaches that HDFC issues bank statements).
+///   for that kind ("Canara Statement Feb 2019" teaches that Canara issues bank statements).
 /// - Any other file: your name is kept as an example for the free-form names that follow.
 /// In every case your name for this file is kept as typed.
 public enum NameLearning {

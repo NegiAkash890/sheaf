@@ -104,13 +104,13 @@ private func sorted(_ groups: [[Int64]], _ kinds: [Int64: String]) -> (groups: [
 }
 
 @Test func aJobIsOneCollection() {
-    #expect(Employer.name(in: "DETAILS OF YOU WORKING WITH ORBIT LEARNING EDUCATION PVT. LTD. from May")?.lowercased() == "orbit learning")
-    #expect(Employer.name(in: "Orbit Learning Educaton Pvt. Ltd. Payslip for August 2023") == "Orbit Learning")
-    #expect(Employer.name(in: "exciting opportunities with TATA Consultancy Services Limited") == "TATA Consultancy Services")
-    #expect(Employer.name(in: "Location Delhi DOJ 02/05/2022 Orbit Learning Educaton Pvt. Ltd. Ground Floor") == "Orbit Learning")
+    #expect(Employer.name(in: "YOU ARE NOW WORKING WITH ORBIT LEARNING EDUCATION PVT. LTD. from June")?.lowercased() == "orbit learning")
+    #expect(Employer.name(in: "Orbit Learning Educaton Pvt. Ltd. Payslip for November 2018") == "Orbit Learning")
+    #expect(Employer.name(in: "we would like to work with ACORN Consultancy Services Limited") == "ACORN Consultancy Services")
+    #expect(Employer.name(in: "Location Pune DOJ 04/02/2018 Orbit Learning Educaton Pvt. Ltd. First Floor") == "Orbit Learning")
     #expect(Employer.name(in: "Dear Asha, thank you") == nil)
     let kinds: [Int64: String] = [1: "offer letter", 2: "payslip", 3: "payslip", 4: "experience letter", 5: "offer letter", 6: "payslip"]
-    let who: [Int64: String] = [1: "Orbit Learning", 2: "ORBIT LEARNING", 3: "Orbit Learning", 4: "Orbit Learning", 5: "TCS"]
+    let who: [Int64: String] = [1: "Orbit Learning", 2: "ORBIT LEARNING", 3: "Orbit Learning", 4: "Orbit Learning", 5: "ACS"]
     let r = ClusterEngine.byEmployer([[2, 3, 6], [1, 5, 9], [4, 7, 8]], kinds: kinds, employer: who)
     #expect(Set(r.groups) == Set([[1, 2, 3, 4], [5, 9], [7, 8]]))
     // Payslips alone are not a job.

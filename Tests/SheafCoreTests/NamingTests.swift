@@ -30,9 +30,9 @@ import Testing
 @Test func kindOfPaperFromNameAndFirstPage() {
     #expect(DocKind.guess(name: "Newest_Resume.pdf", text: "") == "resume")
     #expect(DocKind.guess(name: "Chess_Certificate.pdf", text: "") == "certificate")
-    #expect(DocKind.guess(name: "SEMRUSH_Certificate_Basics.pdf", text: "") == "course certificate")
+    #expect(DocKind.guess(name: "COURSERA_Certificate_Basics.pdf", text: "") == "course certificate")
     #expect(DocKind.guess(name: "scan0042.pdf", text: "This certificate of completion is awarded to") == "course certificate")
-    #expect(DocKind.guess(name: "Inhouse training day.pdf", text: "") == "course certificate")
+    #expect(DocKind.guess(name: "In house training day.pdf", text: "") == "course certificate")
     #expect(DocKind.guess(name: "Charactor Certificate Arjun.pdf", text: "") == "transfer certificate")
     #expect(DocKind.guess(name: "Acorn_Internship_Completion_Certificate.pdf", text: "") == "experience letter")
     #expect(DocKind.guess(name: "Aadhar scan.png", text: "") == "identity")
@@ -43,7 +43,7 @@ import Testing
     #expect(DocKind.guess(name: "JD_Acorn_Analyst.pdf", text: "") == "job description")
     #expect(DocKind.guess(name: "scan.pdf", text: "Key Responsibilities: own the roadmap") == "job description")
     #expect(DocKind.guess(name: "IMG_2231.jpg", text: "INCOME TAX DEPARTMENT Permanent Account Number Card") == "identity")
-    #expect(DocKind.guess(name: "RemotePackageInstallerNG-v0.0.9-macOS-universal/LICENSE", text: "MIT License Permission is hereby granted, free of charge") == "software")
+    #expect(DocKind.guess(name: "PackageHelper-v1.2.0-macOS-universal/LICENSE", text: "MIT License Permission is hereby granted, free of charge") == "software")
     #expect(DocKind.guess(name: "rag.js", text: "") == "software")
     #expect(DocKind.guess(name: "IMG_0412.jpg", text: "Shows: beach, sea, sky") == "photo")
     #expect(DocKind.guess(name: "download.pdf", text: "") == nil)
@@ -69,7 +69,7 @@ import Testing
     #expect(ImageKind.classify(name: "robot_wave.png", ext: "png", text: "Shows: easter egg, cartoon", header: none) == .illustration)
     #expect(ImageKind.classify(name: "robot_sit.png", ext: "png", text: "", header: clear) == .illustration)
     #expect(ImageKind.classify(name: "passport size.png", ext: "png", text: "", header: none) == .portrait)
-    let app = String(repeating: "Amul Taaza Toned Milk Add to cart ", count: 5)
+    let app = String(repeating: "Fresh Toned Milk Add to cart ", count: 5)
     #expect(ImageKind.classify(name: "a1.png", ext: "png", text: app, header: none) == .screenshot)
     #expect(ImageKind.classify(name: "10th Marksheet IMG.jpg", ext: "jpg", text: app, header: none) == nil)
     #expect(ImageKind.classify(name: "robot_idle.webp", ext: "webp", text: "", header: clear) == .illustration)
@@ -248,46 +248,46 @@ private final class Calls: @unchecked Sendable { var n = 0; var seen: [Int] = []
     #expect(Indexer.tidyName("Acme Software Pvt Ltd.") == "Acme Software")
 }
 
-// Cases from a real library (Downloads, Nov 2026).
-@Test func realLibraryCasesNameTheIssuerTheWayAPersonWould() {
+// Issuers are named the way a person would name them.
+@Test func issuersAreNamedTheWayAPersonWould() {
     #expect(NameTemplate.issuerName("Orbit Learning Educaton") == "Orbit Learning")
     #expect(NameTemplate.issuerName("Orbit Learning Education") == "Orbit Learning")
     #expect(NameTemplate.issuerName("Axis Bank") == "Axis Bank")
-    #expect(NameTemplate.sameSpelling(["Orbit Learning Payslip May 2022", "Orbit Learning Payslip Aug 2023", "TCS Offer Letter"]) == ["Orbit Learning Payslip May 2022", "Orbit Learning Payslip Aug 2023", "TCS Offer Letter"])
+    #expect(NameTemplate.sameSpelling(["Orbit Learning Payslip May 2018", "Orbit Learning Payslip Nov 2018", "ACS Offer Letter"]) == ["Orbit Learning Payslip May 2018", "Orbit Learning Payslip Nov 2018", "ACS Offer Letter"])
     // A bank statement's issuer is on its letterhead, not a transfer further down.
-    let stmt = "HDFC BANK. Savings Account Statement. Statement period 01/08/2022 to 31/08/2022. " + String(repeating: "Opening balance ", count: 30) + "IFT Orbit Learning Education salary credit 05/08/2022"
-    #expect(NameTemplate.checkedValues(["issuer": "IFT Orbit Learning Education", "year": 2022], kind: "bank statement", text: stmt)[.issuer] == nil)
-    #expect(NameTemplate.checkedValues(["issuer": "HDFC Bank", "year": 2022], kind: "bank statement", text: stmt)[.issuer] == "HDFC Bank")
+    let stmt = "CANARA BANK. Savings Account Statement. Statement period 01/02/2019 to 28/02/2019. " + String(repeating: "Opening balance ", count: 30) + "IFT Orbit Learning Education salary credit 05/02/2019"
+    #expect(NameTemplate.checkedValues(["issuer": "IFT Orbit Learning Education", "year": 2019], kind: "bank statement", text: stmt)[.issuer] == nil)
+    #expect(NameTemplate.checkedValues(["issuer": "Canara Bank", "year": 2019], kind: "bank statement", text: stmt)[.issuer] == "Canara Bank")
     // Bracketed codes are left out; an exam's year is taken from beside its name.
-    #expect(NameTemplate.checkedValues(["subject": "PGP (PGDM PGDM C)", "year": 2025], kind: "admit card", text: "PGP admit card 12 Mar 2025")[.subject] == "PGP")
-    #expect(NameTemplate.checkedValues(["subject": "CAT", "year": 2024], kind: "admit card", text: "Common Admission Test CAT 2024 Admit Card")[.year] == "2024")
-    #expect(NameTemplate.checkedValues(["subject": "NMAT by GMAC", "year": 2024], kind: "admit card", text: "NMAT by GMAC 2024 Admit Card")[.year] == "2024")
+    #expect(NameTemplate.checkedValues(["subject": "ABC (ABCD ABCD C)", "year": 2020], kind: "admit card", text: "ABC admit card 4 Feb 2020")[.subject] == "ABC")
+    #expect(NameTemplate.checkedValues(["subject": "CAT", "year": 2019], kind: "admit card", text: "Common Admission Test CAT 2019 Admit Card")[.year] == "2019")
+    #expect(NameTemplate.checkedValues(["subject": "NMAT by GMAC", "year": 2019], kind: "admit card", text: "NMAT by GMAC 2019 Admit Card")[.year] == "2019")
 }
 
 @Test func aStatementIsIssuedByABankNotByAPerson() {
-    let short = "IFT Orbit Learning Education salary credit 05/08/2022. Arjun Rao. Statement period Aug 2022"
-    #expect(NameTemplate.checkedValues(["issuer": "IFT Orbit Learning Education", "year": 2022], kind: "bank statement", text: short)[.issuer] == nil)
-    #expect(NameTemplate.checkedValues(["issuer": "Arjun Rao", "year": 2022], kind: "bank statement", text: short, owners: ["Arjun Rao"])[.issuer] == nil)
-    #expect(NameTemplate.checkedValues(["issuer": "Kotak Mahindra Bank", "year": 2022], kind: "bank statement", text: "Kotak Mahindra Bank statement Aug 2022")[.issuer] == "Kotak Mahindra Bank")
-    #expect(NameTemplate.checkedValues(["issuer": "Tata Consultancy Services", "year": 2021], kind: "offer letter", text: "Tata Consultancy Services Limited. TCS offer of employment 12 Dec 2021")[.issuer] == "TCS")
+    let short = "IFT Orbit Learning Education salary credit 05/02/2019. Arjun Rao. Statement period Feb 2019"
+    #expect(NameTemplate.checkedValues(["issuer": "IFT Orbit Learning Education", "year": 2019], kind: "bank statement", text: short)[.issuer] == nil)
+    #expect(NameTemplate.checkedValues(["issuer": "Arjun Rao", "year": 2019], kind: "bank statement", text: short, owners: ["Arjun Rao"])[.issuer] == nil)
+    #expect(NameTemplate.checkedValues(["issuer": "Federal Bank", "year": 2019], kind: "bank statement", text: "Federal Bank statement Feb 2019")[.issuer] == "Federal Bank")
+    #expect(NameTemplate.checkedValues(["issuer": "Acorn Consultancy Services", "year": 2019], kind: "offer letter", text: "Acorn Consultancy Services Limited. ACS offer of employment 4 Feb 2019")[.issuer] == "ACS")
 }
 
 @Test func examNamesAreTheShortFormWithoutTheYear() {
-    let cat = "CAT 2024 COMMON ADMISSION TEST (CAT) 2024 ADMIT CARD Shift S1"
-    #expect(NameTemplate.checkedValues(["subject": "CAT 2024", "year": 2024], kind: "admit card", text: cat)[.subject] == "CAT")
-    #expect(NameTemplate.checkedValues(["subject": "COMMON ADMISSION TEST (CAT)", "year": 2024], kind: "admit card", text: cat)[.subject] == "CAT")
+    let cat = "CAT 2019 COMMON ADMISSION TEST (CAT) 2019 ADMIT CARD Shift S1"
+    #expect(NameTemplate.checkedValues(["subject": "CAT 2019", "year": 2019], kind: "admit card", text: cat)[.subject] == "CAT")
+    #expect(NameTemplate.checkedValues(["subject": "COMMON ADMISSION TEST (CAT)", "year": 2019], kind: "admit card", text: cat)[.subject] == "CAT")
     // "2024-2025" is printed as a session.
-    #expect(NameTemplate.checkedValues(["subject": "NMAT by GMAC", "year": 2024], kind: "admit card", text: "ADMIT CARD 2024-2025 NMAT by GMAC ID GD240307168")[.year] == "2024")
-    #expect(NameTemplate.issuerName("Tata Consultancy Services") == "Tata Consultancy Services")
+    #expect(NameTemplate.checkedValues(["subject": "NMAT by GMAC", "year": 2019], kind: "admit card", text: "ADMIT CARD 2019-2020 NMAT by GMAC ID AB000000001")[.year] == "2019")
+    #expect(NameTemplate.issuerName("Acorn Consultancy Services") == "Acorn Consultancy Services")
 }
 
 // MARK: Quicker, without losing accuracy
 
 @Test func aStatementWithoutABankOnItsLetterheadIsAskedOnce() async {
     // Reading further cannot help: the issuer is only taken from the letterhead, which the first look covers.
-    let stmt = "IFT Orbit Learning Education salary credit 05/08/2022. Statement period Aug 2022. " + String(repeating: "Opening balance 1200 ", count: 120)
+    let stmt = "IFT Orbit Learning Education salary credit 05/02/2019. Statement period Feb 2019. " + String(repeating: "Opening balance 1200 ", count: 120)
     let calls = Calls()
-    let n = await NameTemplate.named(kind: "bank statement", text: stmt) { _, _, _ in calls.n += 1; return ["issuer": "IFT Orbit Learning", "year": 2022, "month": 8] }
+    let n = await NameTemplate.named(kind: "bank statement", text: stmt) { _, _, _ in calls.n += 1; return ["issuer": "IFT Orbit Learning", "year": 2019, "month": 2] }
     #expect(n == nil && calls.n == 1)
     // A date further down is still looked for.
     let late = "Acme Software. " + String(repeating: "Employee earnings and deductions. ", count: 25) + "Salary for March 2026"
@@ -299,47 +299,47 @@ private final class Calls: @unchecked Sendable { var n = 0; var seen: [Int] = []
 }
 
 @Test func aPaperInAKnownSeriesNeedsNoModel() async {
-    let page = "Orbit Learning Education Private Limited. Payslip for the month of August 2023. Employee Name: Arjun Rao. Net pay 71,200"
+    let page = "Orbit Learning Education Private Limited. Payslip for the month of November 2018. Employee Name: Arjun Rao. Net pay 71,200"
     let calls = Calls()
     let n = await NameTemplate.named(kind: "payslip", text: page, ownerPeople: ["Arjun Rao"], known: ["Orbit Learning"]) { _, _, _ in calls.n += 1; return [:] }
-    #expect(n?.name == "Orbit Learning Payslip Aug 2023" && n?.modelCalls == 0 && calls.n == 0)
+    #expect(n?.name == "Orbit Learning Payslip Nov 2018" && n?.modelCalls == 0 && calls.n == 0)
     // Each condition missing sends it to the model: someone else's payslip, an unknown issuer, two months, kind only in the file name.
     for (text, ppl, known, confirmed) in [
-        ("Orbit Learning Education. Payslip for the month of August 2023. Employee Name: Ramesh Singh Rao", ["Arjun Rao"], ["Orbit Learning"], true),
+        ("Orbit Learning Education. Payslip for the month of November 2018. Employee Name: Ramesh Singh Rao", ["Arjun Rao"], ["Orbit Learning"], true),
         (page, ["Arjun Rao"], ["Acme"], true),
-        (page + " Arrears for the month of July 2023", ["Arjun Rao"], ["Orbit Learning"], true),
+        (page + " Arrears for the month of October 2018", ["Arjun Rao"], ["Orbit Learning"], true),
         (page, ["Arjun Rao"], ["Orbit Learning"], false),
     ] {
         let c = Calls()
         _ = await NameTemplate.named(kind: "payslip", text: text, confirmed: confirmed, ownerPeople: ppl, known: known) { _, _, _ in c.n += 1; return ["is_match": true] }
         #expect(c.n >= 1)
     }
-    #expect(NameTemplate.periodDate("Pay period: 08/2023")! == ("Aug", "2023"))
+    #expect(NameTemplate.periodDate("Pay period: 11/2018")! == ("Nov", "2018"))
     #expect(NameTemplate.periodDate("Joined on 12 March 2021") == nil)
 }
 
 @Test func issuersTheLibraryKnowsFillInWhenTheModelMissesThem() async {
-    let page = "HDFC BANK LTD. Statement of account. Statement period 01/08/2022 to 31/08/2022. IFT Orbit Learning Education salary credit"
-    let n = await NameTemplate.named(kind: "bank statement", text: page, known: ["HDFC Bank"]) { _, _, _ in ["issuer": "IFT Orbit Learning", "year": 2022, "month": 8] }
-    #expect(n?.name.hasPrefix("HDFC Bank Statement") == true)
+    let page = "CANARA BANK LTD. Statement of account. Statement period 01/02/2019 to 28/02/2019. IFT Orbit Learning Education salary credit"
+    let n = await NameTemplate.named(kind: "bank statement", text: page, known: ["Canara Bank"]) { _, _, _ in ["issuer": "IFT Orbit Learning", "year": 2019, "month": 2] }
+    #expect(n?.name.hasPrefix("Canara Bank Statement") == true)
     // A name the library shows that is not a bank is never a statement's issuer, unless you taught it.
-    let neo = "Jupiter. Account statement. Statement period 01/08/2022 to 31/08/2022"
-    let a = await NameTemplate.named(kind: "bank statement", text: neo, known: ["Jupiter"]) { _, _, _ in ["issuer": "Jupiter", "year": 2022, "month": 8] }
+    let neo = "Saturn. Account statement. Statement period 01/02/2019 to 28/02/2019"
+    let a = await NameTemplate.named(kind: "bank statement", text: neo, known: ["Saturn"]) { _, _, _ in ["issuer": "Saturn", "year": 2019, "month": 2] }
     #expect(a == nil)
-    let b = await NameTemplate.named(kind: "bank statement", text: neo, trusted: ["Jupiter"]) { _, _, _ in ["issuer": "Jupiter", "year": 2022, "month": 8] }
-    #expect(b?.name.hasPrefix("Jupiter Statement") == true)
+    let b = await NameTemplate.named(kind: "bank statement", text: neo, trusted: ["Saturn"]) { _, _, _ in ["issuer": "Saturn", "year": 2019, "month": 2] }
+    #expect(b?.name.hasPrefix("Saturn Statement") == true)
     // Two known issuers on one letterhead: neither is guessed.
-    #expect(NameTemplate.knownIssuer(["HDFC Bank", "Axis Bank"], in: "HDFC Bank and Axis Bank", owners: []) == nil)
+    #expect(NameTemplate.knownIssuer(["Canara Bank", "Axis Bank"], in: "Canara Bank and Axis Bank", owners: []) == nil)
 }
 
 // MARK: Learning from your renames
 
 @Test func yourRenameBecomesAPattern() {
-    let v: [NameTemplate.Slot: String] = [.issuer: "Orbit Learning", .month: "Aug", .year: "2023"]
-    let style = NameTemplate.learnStyle(kind: "payslip", values: v, flags: [], userName: "Payslip 2023-08 Orbit Learning")
+    let v: [NameTemplate.Slot: String] = [.issuer: "Orbit Learning", .month: "Nov", .year: "2018"]
+    let style = NameTemplate.learnStyle(kind: "payslip", values: v, flags: [], userName: "Payslip 2018-11 Orbit Learning")
     #expect(style == "Payslip {year}-{mm} {issuer}")
     #expect(NameTemplate.assemble(kind: "payslip", values: [.issuer: "Orbit Learning", .month: "Mar", .year: "2024"], style: style) == "Payslip 2024-03 Orbit Learning")
-    #expect(NameTemplate.learnStyle(kind: "payslip", values: v, flags: [], userName: "Salary August 2023") == "Salary {monthLong} {year}")
+    #expect(NameTemplate.learnStyle(kind: "payslip", values: v, flags: [], userName: "Salary November 2018") == "Salary {monthLong} {year}")
     // A word for a part a paper lacks is dropped, not left as a gap.
     #expect(NameTemplate.render("{issuer} Bill {month} {year} {holder}", values: [.issuer: "BESCOM", .month: "Mar", .year: "2026"], flags: []) == "BESCOM Bill Mar 2026")
     // Nothing shared, or a year of your own, teaches no pattern.
@@ -352,19 +352,19 @@ private final class Calls: @unchecked Sendable { var n = 0; var seen: [Int] = []
 }
 
 @Test func aRenameTeachesTheIssuer() {
-    let page = "HDFC BANK. Savings account statement. Statement period Aug 2022"
-    #expect(NameTemplate.issuerFromRename("HDFC Statement Aug 2022", page: page) == "HDFC")
-    #expect(NameTemplate.issuerFromRename("Axis Bank Statement Aug 2022", page: "Axis Bank statement") == "Axis Bank")
+    let page = "CANARA BANK. Savings account statement. Statement period Feb 2019"
+    #expect(NameTemplate.issuerFromRename("Canara Statement Feb 2019", page: page) == "Canara")
+    #expect(NameTemplate.issuerFromRename("Axis Bank Statement Feb 2019", page: "Axis Bank statement") == "Axis Bank")
     #expect(NameTemplate.issuerFromRename("My Statement", page: page) == nil)
 }
 
 @Test func formFieldsAreNotIssuers() {
-    let top = "Name ARJUN RAO. Orbit Learning Educaton Pvt. Ltd. PaySlip for the month of January 2024. PF No. ESI NO UAN NO."
+    let top = "Name ARJUN RAO. Orbit Learning Educaton Pvt. Ltd. PaySlip for the month of January 2019. PF No. ESI NO UAN NO."
     #expect(NameTemplate.isFieldLabel("ESI", in: top) && NameTemplate.isFieldLabel("UAN", in: top) && !NameTemplate.isFieldLabel("Orbit Learning", in: top))
     #expect(NameTemplate.knownIssuer(["Orbit Learning", "ESI", "UAN"], in: top, owners: []) == "Orbit Learning")
 }
 
 @Test func aKnownIssuerIsSpeltAsThisPageSpellsIt() {
     #expect(NameTemplate.knownIssuer(["Orbit Learning"], in: "Orbit Learning Educaton Pvt. Ltd. PaySlip", owners: []) == "Orbit Learning")
-    #expect(NameTemplate.knownIssuer(["HDFC Bank"], in: "HDFC BANK statement", owners: []) == "HDFC Bank")
+    #expect(NameTemplate.knownIssuer(["Canara Bank"], in: "CANARA BANK statement", owners: []) == "Canara Bank")
 }
