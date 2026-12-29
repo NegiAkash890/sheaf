@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import SheafCore
 
 /// Developer aid: `Sheaf --snapshot <dir>` renders the app's own window to PNG files
 /// and exits. It captures only Sheaf's window contents, never the screen.
