@@ -83,7 +83,7 @@ enum LookBook {
         _ = try? state.store.db.run("UPDATE files SET ctime=ctime-3000000, mtime=mtime-3000000")
         for (file, line) in [("Untitled 3.txt", "Passport expires 14 Mar 2027."), ("Re_ geyser.txt", "Warranty expires 30 Jun 2027."),
                              ("car service.txt", "Insurance policy renews 5 Dec 2026."), ("book notes.txt", "Library card expires 10 Nov 2026.")] {
-            _ = try? state.store.db.run("UPDATE chunks SET text=text||' '||? WHERE id=(SELECT max(c.id) FROM chunks c JOIN files f ON f.id=c.file_id WHERE f.name=?)", [.text(line), .text(file)])
+            _ = try? state.store.db.run("UPDATE pages SET text=text||char(10)||? WHERE file_id=(SELECT id FROM files WHERE name=?)", [.text(line), .text(file)])
         }
         state.reload()
         func window(_ name: String, wait: Double = 3) async {
