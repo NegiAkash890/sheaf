@@ -74,6 +74,36 @@ struct TierPicker: View {
     }
 }
 
+/// Apple's own model as the writing model, on Macs that can have it. Nothing to download.
+struct AppleModelRow: View {
+    @EnvironmentObject var state: AppState
+
+    var body: some View {
+        let now = AppleModel.state, chosen = state.chatModel == AppleModel.name
+        if now != .needsNewerMacOS && now != .notOnThisMac {
+            Button { state.setChatModel(AppleModel.name) } label: {
+                HStack(spacing: 10) {
+                    SIcon(chosen ? "largecircle.fill.circle" : "circle").foregroundStyle(chosen ? Theme.accent : .secondary).font(.title3)
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 6) {
+                            Text(AppleModel.title).fontWeight(.medium)
+                            Text("No download").font(.caption).foregroundStyle(.secondary)
+                        }
+                        Text(now == .ready ? "The model that comes with macOS. New in Sheaf, so names may be less good." : now.advice)
+                            .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer()
+                }
+                .padding(10)
+                .background(RoundedRectangle(cornerRadius: 5).stroke(chosen ? Theme.accent : Color.secondary.opacity(0.25), lineWidth: chosen ? 1.5 : 1))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(now != .ready || state.settingUp)
+        }
+    }
+}
+
 /// First-run setup: the local model server, then the two models Sheaf needs.
 struct SetupView: View {
     @EnvironmentObject var state: AppState

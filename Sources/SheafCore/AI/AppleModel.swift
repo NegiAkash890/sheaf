@@ -1,0 +1,127 @@
+import Foundation
+#if canImport(FoundationModels)
+import FoundationModels
+#endif
+
+/// The language model that comes with macOS (Apple Intelligence), as a writing model Sheaf can use instead of a downloaded one.
+/// It runs on this Mac and needs macOS 26 or later. Search still uses Sheaf's own model, because Apple's makes no vectors.
+public enum AppleModel {
+    /// Stands where the name of an Ollama model would.
+    public static let name = "apple-intelligence"
+    public static let title = "Apple Intelligence"
+
+    public enum State: Equatable, Sendable {
+        case ready, turnedOff, gettingReady, notOnThisMac, needsNewerMacOS
+        /// What to tell someone who would like to use it. Empty when there is nothing to do.
+        public var advice: String {
+            switch self {
+            case .ready: return ""
+            case .turnedOff: return "Turn on Apple Intelligence in System Settings to use it."
+            case .gettingReady: return "macOS is still getting it ready. Try again later."
+            case .notOnThisMac: return "This Mac does not support Apple Intelligence."
+            case .needsNewerMacOS: return "Needs macOS 26 or later."
+            }
+        }
+    }
+
+    public static var state: State {
+        #if canImport(FoundationModels)
+        guard #available(macOS 26.0, *) else { return .needsNewerMacOS }
+        switch SystemLanguageModel.default.availability {
+        case .available: return .ready
+        case .unavailable(.appleIntelligenceNotEnabled): return .turnedOff
+        case .unavailable(.modelNotReady): return .gettingReady
+        default: return .notOnThisMac
+        }
+        #else
+        return .needsNewerMacOS
+        #endif
+    }
+
+    static func json(system: String, user: String, schema: [String: Any], maxTokens: Int,
+                     shots: [(user: String, assistant: String)]) async throws -> [String: Any] {
+        #if canImport(FoundationModels)
+        guard #available(macOS 26.0, *), state == .ready else { throw AIError("Apple Intelligence is not ready. \(state.advice)") }
+        let instructions = ([system] + shots.map { "Example.\nInput:\n\($0.user)\nAnswer:\n\($0.assistant)" }).joined(separator: "\n\n")
+        let answer: String
+        do {
+            var made = 0
+            let shape = try GenerationSchema(root: dynamic(schema, named: &made), dependencies: [])
+            answer = try await LanguageModelSession(instructions: instructions)
+                .respond(to: user, schema: shape, options: options(maxTokens)).content.jsonString
+        } catch { throw plain(error) }
+        guard let parsed = (try? JSONSerialization.jsonObject(with: Data(answer.utf8))) as? [String: Any] else {
+            throw AIError("Apple Intelligence returned output that is not valid JSON")
+        }
+        return parsed
+        #else
+        throw AIError("Apple Intelligence is not ready. \(state.advice)")
+        #endif
+    }
+
+    static func text(system: String, user: String, maxTokens: Int) async throws -> String {
+        #if canImport(FoundationModels)
+        guard #available(macOS 26.0, *), state == .ready else { throw AIError("Apple Intelligence is not ready. \(state.advice)") }
+        do { return try await LanguageModelSession(instructions: system).respond(to: user, options: options(maxTokens)).content }
+        catch { throw plain(error) }
+        #else
+        throw AIError("Apple Intelligence is not ready. \(state.advice)")
+        #endif
+    }
+
+    /// The fields of an object in the order they are to be written: the required ones as listed, then any others by name.
+    /// A Swift dictionary has no order of its own, and a name is better when it is written before its explanation every time.
+    static func order(of schema: [String: Any]) -> [String] {
+        let all = (schema["properties"] as? [String: Any])?.keys.sorted() ?? []
+        let first = ((schema["required"] as? [String]) ?? []).filter(all.contains)
+        return first + all.filter { !first.contains($0) }
+    }
+
+    #if canImport(FoundationModels)
+    @available(macOS 26.0, *)
+    private static func options(_ maxTokens: Int) -> GenerationOptions {
+        GenerationOptions(sampling: .greedy, maximumResponseTokens: maxTokens)
+    }
+
+    /// Turns the kind of JSON schema Sheaf sends to Ollama into Apple's form. Every object and choice needs a name of its own.
+    @available(macOS 26.0, *)
+    static func dynamic(_ schema: [String: Any], named made: inout Int) -> DynamicGenerationSchema {
+        if let choices = schema["enum"] as? [String] {
+            made += 1
+            return DynamicGenerationSchema(name: "Choice\(made)", description: nil, anyOf: choices)
+        }
+        switch schema["type"] as? String {
+        case "object":
+            made += 1
+            let name = "Item\(made)", fields = (schema["properties"] as? [String: Any]) ?? [:]
+            let required = Set((schema["required"] as? [String]) ?? [])
+            var properties: [DynamicGenerationSchema.Property] = []
+            for key in order(of: schema) {
+                let inner = dynamic((fields[key] as? [String: Any]) ?? [:], named: &made)
+                properties.append(DynamicGenerationSchema.Property(name: key, description: nil, schema: inner, isOptional: !required.contains(key)))
+            }
+            return DynamicGenerationSchema(name: name, description: nil, properties: properties)
+        case "array":
+            return DynamicGenerationSchema(arrayOf: dynamic((schema["items"] as? [String: Any]) ?? [:], named: &made))
+        case "integer": return DynamicGenerationSchema(type: Int.self)
+        case "number": return DynamicGenerationSchema(type: Double.self)
+        case "boolean": return DynamicGenerationSchema(type: Bool.self)
+        default: return DynamicGenerationSchema(type: String.self)
+        }
+    }
+
+    /// Apple's own reasons in words that say what happened to this one request.
+    @available(macOS 26.0, *)
+    private static func plain(_ error: Error) -> Error {
+        guard let e = error as? LanguageModelSession.GenerationError else { return error }
+        switch e {
+        case .guardrailViolation: return AIError("Apple Intelligence declined to read this text")
+        case .unsupportedLanguageOrLocale: return AIError("Apple Intelligence does not know this language yet")
+        case .exceededContextWindowSize: return AIError("The text was too long for Apple Intelligence")
+        case .rateLimited: return AIError("Apple Intelligence is busy. Try again in a moment")
+        case .assetsUnavailable: return AIError("Apple Intelligence is not ready yet")
+        default: return AIError("Apple Intelligence could not answer: \(e.localizedDescription)")
+        }
+    }
+    #endif
+}

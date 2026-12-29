@@ -58,7 +58,7 @@ struct ModelsView: View {
 
     /// Models, grouping and speed: things most people never need to touch.
     @ViewBuilder var advanced: some View {
-        VStack(alignment: .leading, spacing: Gap.small) { Text("Writing model size"); TierPicker(immediate: true) }.padding(.vertical, 10)
+        VStack(alignment: .leading, spacing: Gap.small) { Text("Writing model size"); TierPicker(immediate: true); AppleModelRow() }.padding(.vertical, 10)
         Rule()
         SettingRow("Search model") {
             Picker("", selection: Binding(get: { state.embedModel }, set: { state.setEmbedModel($0) })) {
@@ -69,7 +69,7 @@ struct ModelsView: View {
         SettingRow("Writing model") {
             Picker("", selection: Binding(get: { state.chatModel }, set: { state.setChatModel($0) })) {
                 if !chatChoices.contains(state.chatModel) { Text("\(state.chatModel) (not installed)").tag(state.chatModel) }
-                ForEach(chatChoices, id: \.self) { Text($0).tag($0) }
+                ForEach(chatChoices, id: \.self) { Text($0 == AppleModel.name ? AppleModel.title : $0).tag($0) }
             }.labelsHidden().fixedSize()
         }
         if state.visionModels.count > 1, let current = state.visionModel {

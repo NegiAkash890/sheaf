@@ -773,6 +773,24 @@ final class AppState: ObservableObject {
 
     // MARK: Data
 
+    /// Everything the screens need, read in one go. Its types are written out: older compilers give up on working them out
+    /// for themselves in one long expression.
+    private struct Snapshot: Sendable {
+        let roots: [RootFolder], everything: [FileRecord], allClusters: [Cluster], everyEdge: [Relationship]
+        let transactions: [FileTransaction], planOps: [PlanOp]?, planFolders: [PlanFolder]?, suggestions: [GroupSuggestion]
+
+        init(store: Store, plan: Int64?) {
+            roots = (try? store.roots()) ?? []
+            everything = (try? store.files()) ?? []
+            allClusters = (try? store.clusters()) ?? []
+            everyEdge = (try? store.allRelationships()) ?? []
+            transactions = (try? store.transactions()) ?? []
+            planOps = plan.flatMap { try? store.planOps($0) }
+            planFolders = plan.flatMap { try? store.planFolders($0) }
+            suggestions = (try? store.suggestions()) ?? []
+        }
+    }
+
     private var reloadTicket = 0
 
     /// Reads everything the screens need on a background thread, then applies it in one go on the
@@ -782,17 +800,7 @@ final class AppState: ObservableObject {
         let ticket = reloadTicket
         let store = self.store, pid = self.planID
         Task {
-            let snap = await Task.detached(priority: .userInitiated) {
-                (roots: (try? store.roots()) ?? [],
-                 everything: (try? store.files()) ?? [],
-                 allClusters: (try? store.clusters()) ?? [],
-                 everyEdge: (try? store.allRelationships()) ?? [],
-                 transactions: (try? store.transactions()) ?? [],
-                 planOps: pid.flatMap { try? store.planOps($0) },
-                 planFolders: pid.flatMap { try? store.planFolders($0) },
-                 suggestions: (try? store.suggestions()) ?? [],
-                 offline: store.offlineRoots())
-            }.value
+            let snap = await Task.detached(priority: .userInitiated) { Snapshot(store: store, plan: pid) }.value
             guard ticket == reloadTicket else { return }          // a newer reload is coming
             let offline = snap.offline.union(refusedRoots)
             if offlineRoots != offline { offlineRoots = offline }
@@ -1173,7 +1181,7 @@ final class AppState: ObservableObject {
         let client = await AIConfig.makeClient(store: store)
         ai = client
         ollamaRunning = await client.isRunning()
-        installedModels = (try? await client.installedModels()) ?? []
+        installedModels = AppState.withApple((try? await client.installedModels()) ?? [])
         chatModel = client.chatModel
         embedModel = client.embedModel
         visionModel = client.visionModel
@@ -1282,6 +1290,8 @@ final class AppState: ObservableObject {
     /// Enough to read files and search them: the writing model only names collections, later.
     var searchReady: Bool { ollamaRunning && OllamaClient.has(embedModel, in: installedModels) }
 
+    /// Apple's model counts as installed when macOS has it ready: nothing has to be downloaded.
+    private static func withApple(_ list: [String]) -> [String] { AppleModel.state == .ready ? list + [AppleModel.name] : list }
     func setChatModel(_ m: String) { store.setSetting("chatModel", m); ai.chatModel = m; chatModel = m }
 
     /// Which size of writing model the person wants. Remembered so setup and Settings agree, even before it is downloaded.
@@ -1453,7 +1463,7 @@ final class AppState: ObservableObject {
                         }
                     } catch { self.pullError = "\(error)" }
                     self.pulls[m] = nil
-                    if let list = try? await client.installedModels(), !list.isEmpty { self.installedModels = list }
+                    if let list = try? await client.installedModels(), !list.isEmpty { self.installedModels = AppState.withApple(list) }
                     self.modelArrived(m)
                 }
             }

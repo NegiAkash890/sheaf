@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, book-design, "ci-*"]
   pull_request:
 
 concurrency:
@@ -19,20 +19,31 @@ jobs:
 
   test:
     name: Build and unit tests
-    runs-on: macos-15
+    # The Swift that comes with macos-15 is older than the one Sheaf is built with, and gives up on some expressions.
+    runs-on: macos-26
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - name: Toolchain
-        run: swift --version
+        run: |
+          sw_vers -productVersion
+          xcodebuild -version
+          swift --version
       - name: Cache SwiftPM
         uses: actions/cache@v6
         with:
           path: .build
-          key: spm-${{ runner.os }}-${{ hashFiles('Package.resolved') }}
-          restore-keys: spm-${{ runner.os }}-
+          key: spm-macos26-${{ hashFiles('Package.resolved') }}-${{ github.sha }}
+          restore-keys: |
+            spm-macos26-${{ hashFiles('Package.resolved') }}-
+            spm-macos26-
       - name: Build
         run: swift build
+      - name: Still opens on macOS 14
+        # Apple's language model is only on macOS 26 and later, so the app must not insist on finding it.
+        run: |
+          otool -l .build/debug/Sheaf | grep -B2 -A6 FoundationModels || echo "not linked"
+          ! otool -l .build/debug/Sheaf | grep -A3 'cmd LC_LOAD_DYLIB$' | grep -q FoundationModels
       - name: Test
         # Integration tests skip themselves when no local Ollama server is reachable.
         run: swift test

@@ -6,7 +6,9 @@ public enum AIConfig {
         let c = OllamaClient()
         let installed = (try? await c.installedModels()) ?? []
         if let m = store.setting("embedModel"), OllamaClient.has(m, in: installed) { c.embedModel = m }
-        if let m = store.setting("chatModel"), OllamaClient.has(m, in: installed) { c.chatModel = m }
+        // Only when it was chosen, and while macOS has it ready; otherwise a downloaded model does the writing.
+        if store.setting("chatModel") == AppleModel.name, AppleModel.state == .ready { c.chatModel = AppleModel.name }
+        else if let m = store.setting("chatModel"), OllamaClient.has(m, in: installed) { c.chatModel = m }
         else if let m = OllamaClient.preferredChatModels.first(where: { OllamaClient.has($0, in: installed) }) { c.chatModel = m }
         else if let m = installed.first(where: { !$0.contains("embed") }) { c.chatModel = m }
         // The default embedding model may not be installed yet on a Mac set up with an older one.

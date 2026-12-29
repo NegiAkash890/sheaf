@@ -263,6 +263,7 @@ public final class OllamaClient: @unchecked Sendable {
     /// `shots` are worked examples sent as earlier chat turns: (what the user sent, the JSON the model should answer with).
     public func generateJSON(system: String, user: String, schema: [String: Any], maxTokens: Int = 500,
                              shots: [(user: String, assistant: String)] = []) async throws -> [String: Any] {
+        if chatModel == AppleModel.name { return try await AppleModel.json(system: system, user: user, schema: schema, maxTokens: maxTokens, shots: shots) }
         var turns: [[String: Any]] = [["role": "system", "content": system]]
         for shot in shots { turns.append(["role": "user", "content": shot.user]); turns.append(["role": "assistant", "content": shot.assistant]) }
         turns.append(["role": "user", "content": user])
@@ -306,6 +307,7 @@ public final class OllamaClient: @unchecked Sendable {
     /// A plain written answer (no JSON), for questions about the person's files. It carries several passages,
     /// so it gets a longer context when they need one.
     public func generateText(system: String, user: String, maxTokens: Int = 220) async throws -> String {
+        if chatModel == AppleModel.name { return try await AppleModel.text(system: system, user: user, maxTokens: maxTokens) }
         var body: [String: Any] = [
             "model": chatModel,
             "stream": false,

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.9 (coming next)
+
+- Apple Intelligence can be the writing model, with nothing to download. Choose it in Settings, on a Mac with macOS 26 or later and Apple Intelligence turned on. Search still uses Sheaf's own model.
+
 ## 0.1.8 (2026-12-29)
 
 - Find photos by describing them: "a dog on the beach", also in Hindi. It is optional and comes with the AI when your folder has pictures (0.4 GB more). Already using Sheaf? Get it in Settings, 671 MB.
