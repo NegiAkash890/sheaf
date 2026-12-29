@@ -26,7 +26,7 @@ struct FirstStepsCard: View {
             if state.busy || state.settingUp {
                 return Page(title: "Open a collection", gives: "Sheaf is still reading. Your first one will be here when it is ready.")
             }
-            if !state.modelsReady {
+            if !state.searchReady {
                 return Page(title: "Open a collection", gives: "Sheaf needs the AI to see what belongs together. It is one download.", action: "Get the AI") { state.startSetup() }
             }
             return Page(title: "Open a collection", gives: "Let Sheaf read your files and gather what belongs together.", action: "Read My Files") { state.understand() }

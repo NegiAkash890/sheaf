@@ -69,7 +69,7 @@ struct OverviewView: View {
 
     // MARK: Headline numbers
 
-    var attentionCount: Int { pending + failed + (insights?.misplaced.count ?? 0) + (insights?.unconnected.count ?? 0) + (proposed > 0 ? 1 : 0) }
+    var attentionCount: Int { pending + failed + (insights?.misplaced.count ?? 0) + (insights?.unconnected.count ?? 0) + (proposed > 0 ? 1 : 0) + (state.offersBetterNames ? 1 : 0) }
 
     // MARK: Needs attention
 
@@ -82,6 +82,9 @@ struct OverviewView: View {
             }
             if pending > 0 {
                 ActionRow(icon: "clock", text: pending == 1 ? "1 file not read yet" : "\(pending) files not read yet", action: "Read Now") { state.understand() }
+            }
+            if state.offersBetterNames {
+                ActionRow(icon: "wand.and.stars", text: "An AI can give your books better names", action: "Choose") { state.choosingNames = true }
             }
             if failed > 0 {
                 ActionRow(icon: "xmark.octagon", text: failed == 1 ? "1 file could not be read" : "\(failed) files could not be read", action: "Show") { state.section = .library }

@@ -246,6 +246,8 @@ final class AppState: ObservableObject {
     @Published var setupDismissed = false
     /// Whether Apple's model can write names on this Mac.
     @Published var appleState = AppleModel.state
+    /// The sheet that offers better names is open.
+    @Published var choosingNames = false
     /// Models being downloaded, with progress 0...1 (nil while Ollama has not reported a size yet).
     @Published var pulls: [String: Double?] = [:]
     @Published var pullError: String?
@@ -1278,8 +1280,8 @@ final class AppState: ObservableObject {
         reload()
     }
 
-    /// First-run setup is needed while the server or a required model is missing.
-    var needsSetup: Bool { aiChecked && !modelsReady && !(searchReady && waitingForApple) }
+    /// First-run setup is needed while the server or the search model is missing. Collections have plain names without a writing model.
+    var needsSetup: Bool { aiChecked && !searchReady }
 
     // MARK: Who writes the names
 
@@ -1307,13 +1309,12 @@ final class AppState: ObservableObject {
         let picked = store.setting("writer").flatMap(Writer.init(rawValue:))
         return here && (picked == nil || picked == .apple) ? chatModel : writer.model
     }
-    /// What is still to be downloaded with this writer, in MB.
-    func toDownload(_ w: Writer, photos: Bool) -> Double {
+    /// What setup still has to download, in MB: Ollama and the search model. A writing model is offered afterwards.
+    func setupMB(photos: Bool) -> Double {
         var mb = ollamaRunning || findOllamaBinary() != nil ? 0 : 185.0
         if !OllamaClient.has(embedModel.isEmpty ? OllamaClient.defaultEmbedModel : embedModel, in: installedModels) {
             mb += AppState.sizeMB(of: photos ? OllamaClient.pictureModel : OllamaClient.defaultEmbedModel)
         }
-        if w != .apple, !OllamaClient.has(w == writer ? plannedChat : w.model, in: installedModels) { mb += AppState.sizeMB(of: w.model) }
         return mb
     }
     /// Turned on in System Settings, or finished downloading, while Sheaf was open.
@@ -1367,6 +1368,8 @@ final class AppState: ObservableObject {
             await pullInParallel(wanted)
             if let c = useChat, OllamaClient.has(c, in: installedModels) { setChatModel(c) }
             await refreshAI()
+            // Books with plain names get better ones from a writing model that has just arrived.
+            if useChat != nil { resumeNaming() }
             readPhotos()
         }
     }
@@ -1487,7 +1490,7 @@ final class AppState: ObservableObject {
         return "Starting the AI"
     }
 
-    /// Installs Ollama if needed, starts it, then downloads both models at once. Safe to call again after a failure.
+    /// Installs Ollama if needed, starts it, then downloads the search model: enough to read, search and gather. Safe to call again after a failure.
     func startSetup() {
         guard !settingUp else { return }
         settingUp = true
@@ -1501,7 +1504,7 @@ final class AppState: ObservableObject {
             let needOllama = !ollamaRunning && findOllamaBinary() == nil
             var plan: [(name: String, mb: Double)] = []
             if needOllama { plan.append(("ollama", 185)) }
-            for m in [embed, chat] where m != AppleModel.name && !OllamaClient.has(m, in: installedModels) { plan.append((m, AppState.sizeMB(of: m))) }
+            if !OllamaClient.has(embed, in: installedModels) { plan.append((embed, AppState.sizeMB(of: embed))) }
             setupPlan = plan
             ollamaStepDone = !needOllama
             if !ollamaRunning {
@@ -1519,10 +1522,10 @@ final class AppState: ObservableObject {
                 guard up else { setupError = "Ollama did not start. Try again."; settingUp = false; return }
             }
             if chat == AppleModel.name { setChatModel(chat) }
-            await pullInParallel([embed, chat].filter { $0 != AppleModel.name && !OllamaClient.has($0, in: installedModels) })
+            if !OllamaClient.has(embed, in: installedModels) { await pullInParallel([embed]) }
             if OllamaClient.has(chat, in: installedModels) { setChatModel(chat) }
             await refreshAI()
-            if !modelsReady && !(searchReady && waitingForApple) { setupError = pullError ?? "A model did not finish downloading. Try again." }
+            if !searchReady { setupError = pullError ?? "A model did not finish downloading. Try again." }
             settingUp = false
             // Setup promised "Sheaf reads your folders": once the models are here, start reading the
             // folders chosen in setup instead of waiting for a click on Read Files.
@@ -1538,8 +1541,9 @@ final class AppState: ObservableObject {
         guard !isSample, OllamaClient.has(m, in: installedModels), ollamaRunning else { return }
         if m == embedModel || OllamaClient.has(embedModel, in: [m]) || (m == OllamaClient.pictureModel && !OllamaClient.has(embedModel, in: installedModels)) {
             if !busy, !roots.isEmpty, files.contains(where: { $0.status == .pending && !$0.missing }) { understand() }
-        } else if !busy {
-            resumeNaming()
+        } else if OllamaClient.has(plannedChat, in: [m]) {
+            setChatModel(plannedChat)
+            if !busy { resumeNaming() }
         }
     }
 
@@ -1631,7 +1635,7 @@ final class AppState: ObservableObject {
                 status = summaryLine()
                 return
             }
-            let ai = self.ai
+            let ai = self.ai, engine = namer()
             let summary = await Task.detached { () -> IndexSummary in
                 let s = await Indexer(store: store, ai: ai).indexPending(progress: { p in
                     Task { @MainActor in
@@ -1650,7 +1654,7 @@ final class AppState: ObservableObject {
                     await Indexer(store: store, ai: ai).fillClusterVectors(isCancelled: { self.cancelFlag })
                     // Files removed on disk also change the graph, so refresh even when nothing new was read.
                     try RelationshipEngine(store: store).update(fileIDs: summary.touched)
-                    try await ClusterEngine(store: store, ai: ai).recluster(progress: { done, total in
+                    try await engine.recluster(progress: { done, total in
                         Task { @MainActor in
                             guard total > 0 else { return }
                             self.progress = Double(done) / Double(total)
@@ -1667,7 +1671,7 @@ final class AppState: ObservableObject {
             reload()
             finishedReading()
             // Collections made before the writing model arrived get their names now.
-            if OllamaClient.has(chatModel, in: installedModels) && clustersNeedingNames(store) > 0, !cancelFlag { resumeNaming() } else { checkNames() }
+            if !namer().waitingForNames().isEmpty, !cancelFlag { resumeNaming() } else { checkNames() }
             await refreshAI(reconcile: false)
             if !cancelFlag { readPhotos() }
             if let e = err ?? (summary.failed > 0 ? summary.firstError : nil) {
@@ -1677,13 +1681,12 @@ final class AppState: ObservableObject {
     }
 
     /// Collections left without a name (Sheaf quit while naming) are named at launch, and saved names are
-    /// cleaned of people's names. Only when the namer model is on this Mac and nothing else is running.
+    /// cleaned of people's names. Plain names are replaced once there is a writing model. Only when nothing else is running.
     func resumeNaming() {
-        guard !busy, ollamaRunning || chatModel == AppleModel.name, OllamaClient.has(chatModel, in: installedModels) else { checkNames(); return }
-        let store = self.store, ai = self.ai
-        let engine = ClusterEngine(store: store, ai: ai)
+        guard !busy, aiChecked else { checkNames(); return }
+        let engine = namer()
         let tidied = (try? engine.tidyNames()) ?? 0
-        guard clustersNeedingNames(store) > 0 else { if tidied > 0 { reload() }; checkNames(); return }
+        guard !engine.waitingForNames().isEmpty else { if tidied > 0 { reload() }; checkNames(); return }
         // Stop was for the run it was pressed in, not for every one after it.
         _cancel.value = false
         busy = true; progress = 0; status = "Naming collections"
@@ -1704,7 +1707,14 @@ final class AppState: ObservableObject {
             readPhotos()
         }
     }
-    private func clustersNeedingNames(_ store: Store) -> Int { ((try? store.clusters()) ?? []).filter { $0.label.isEmpty }.count }
+    /// Names collections with the writing model when there is one, and from the files' own words until then.
+    private func namer() -> ClusterEngine {
+        let engine = ClusterEngine(store: store, ai: ai)
+        engine.plainNames = !(canWriteNames && (ollamaRunning || chatModel == AppleModel.name))
+        return engine
+    }
+    /// A file name the person picked in a comparison: Organise suggests it. The file itself is not renamed.
+    func keepName(_ name: String, for id: Int64) { try? store.saveSuggestedName(fileID: id, name, source: "you") }
 
     /// Asks the namer model what kind the most-mentioned names are (Python is not a person). Only when the
     /// model is already on this Mac and nothing else is running; answers are saved, so this is a few seconds once.
@@ -1762,9 +1772,9 @@ final class AppState: ObservableObject {
         }
         _cancel.value = false
         busy = true; progress = 0; status = "Sorting into collections"
-        let store = self.store, ai = self.ai
+        let engine = namer()
         Task {
-            _ = try? await ClusterEngine(store: store, ai: ai).recluster(progress: { done, total in
+            _ = try? await engine.recluster(progress: { done, total in
                 Task { @MainActor in
                     guard total > 0 else { return }
                     self.progress = Double(done) / Double(total)
@@ -1917,6 +1927,8 @@ final class AppState: ObservableObject {
         store.setSetting("renameEnabled", renameEnabled ? "1" : "0")
         let rename = renameEnabled, store = self.store, ai = self.ai
         guard rename else { makePlan(root: root.id, rename: false); return }
+        // Clearer file names need a writing model: this is the moment to choose one. The plan comes meanwhile.
+        if !canWriteNames, !waitingForApple, fetching == nil { choosingNames = true }
         // Clearer names need the reasoning model, but only for grouped files that have none yet.
         busy = true; progress = 0; status = "Thinking of clearer names"
         Task {

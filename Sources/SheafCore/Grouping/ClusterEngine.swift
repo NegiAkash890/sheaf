@@ -7,6 +7,8 @@ public final class ClusterEngine: @unchecked Sendable {
     let store: Store
     let ai: OllamaClient
     public init(store: Store, ai: OllamaClient) { self.store = store; self.ai = ai }
+    /// There is no writing model on this Mac: collections get plain names, which a model replaces later (see PlainNames).
+    public var plainNames = false
 
     /// Modularity-based community detection (local-moving phase of Louvain).
     /// Deterministic: nodes are visited in id order.
@@ -1124,10 +1126,10 @@ public final class ClusterEngine: @unchecked Sendable {
                             isCancelled: @escaping () -> Bool = { false }) async throws -> [Cluster] {
         try tidyNames()
         let files = Dictionary(uniqueKeysWithValues: try store.files().filter { $0.status == .indexed }.map { ($0.id, $0) })
-        var used = Set(try store.clusters().map { $0.label.lowercased() }.filter { !$0.isEmpty })
         let entityIndex = try store.entityIndex()
         let entityNames = try store.entityNames()
-        let unnamed = try store.clusters().filter { $0.label.isEmpty }.sorted { $0.memberIDs.count > $1.memberIDs.count }
+        // A plain name stays on its collection until there is a better one.
+        let unnamed = waitingForNames().sorted { $0.memberIDs.count > $1.memberIDs.count }
         // Six groups per call to the writing model; a group the batch could not name is named on its own.
         var named: [Int64: (String, String, String)] = [:]
         let batchSize = ProcessInfo.processInfo.environment["SHEAF_NAME_BATCH"].flatMap(Int.init) ?? (ai.chatModel == AppleModel.name ? 1 : 6)   // Apple's model mixes groups up when asked about several
@@ -1143,7 +1145,7 @@ public final class ClusterEngine: @unchecked Sendable {
         for (i, c) in unnamed.enumerated() {
             if isCancelled() { break }
             progress(i, unnamed.count)
-            if i % batchSize == 0, batchSize > 1,
+            if i % batchSize == 0, batchSize > 1, !plainNames,
                ProcessInfo.processInfo.environment["SHEAF_NAMER"] != "keywords" {
                 let batch = Array(unnamed[i..<min(i + batchSize, unnamed.count)]).filter { named[$0.id] == nil }
                 if !batch.isEmpty, let got = try? await nameBatch(batch.map(inputs)) {
@@ -1153,11 +1155,12 @@ public final class ClusterEngine: @unchecked Sendable {
             let (members, shared) = inputs(c)
             let result: (String, String, String)
             if let r = named[c.id] { result = r }
+            else if plainNames { result = plainName(members: members, sharedEntities: shared) }
             else if let r = try? await name(members: members, sharedEntities: shared) { result = r }
             else { continue }
             let (label, desc, why) = result
             // Another run may have named collections meanwhile: check against what is saved now.
-            used.formUnion(((try? store.clusters()) ?? []).map { $0.label.lowercased() }.filter { !$0.isEmpty })
+            let used = Set(((try? store.clusters()) ?? []).filter { $0.id != c.id && !$0.label.isEmpty }.map { $0.label.lowercased() })
             var unique = label, n = 2
             if used.contains(unique.lowercased()) {
                 // A second "Educational Certificates" says what sets it apart before falling back to a number:
@@ -1198,8 +1201,9 @@ public final class ClusterEngine: @unchecked Sendable {
                 for m in common where !used.contains("\(label) \(m)".lowercased()) { unique = "\(label) \(m)"; break }
             }
             while used.contains(unique.lowercased()) { unique = "\(label) \(n)"; n += 1 }
-            used.insert(unique.lowercased())
-            try store.nameCluster(c.id, label: unique, description: desc, rationale: why)
+            try store.replacePlainName(c.id, was: c.label, label: unique, description: desc, rationale: why)
+            // What pictures and kinds of paper say for themselves is as good as it gets; the rest waits for a writing model.
+            store.notePlainLabel(unique, plain: plainNames && named[c.id] == nil, insteadOf: c.label)
         }
         progress(unnamed.count, unnamed.count)
         return try store.clusters()

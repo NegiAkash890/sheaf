@@ -7,7 +7,7 @@
   <img alt="Downloads" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FNegiAkash890%2Fsheaf%2Fmetrics%2Fmetrics%2Fbadges%2Fdownloads.json">
   &nbsp; <a href="https://github.com/NegiAkash890/sheaf/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/NegiAkash890/sheaf?style=flat&amp;color=285f50"></a>
   <br>
-  <sub>Apple silicon &nbsp; · &nbsp; macOS 14+ &nbsp; · &nbsp; Models from 1.6 GB</sub>
+  <sub>Apple silicon &nbsp; · &nbsp; macOS 14+ &nbsp; · &nbsp; From 0.5 GB</sub>
 </p>
 
 Sheaf reads what is inside your files and gathers what belongs together. Each collection is a book on a shelf, named for what is in it.
@@ -99,15 +99,19 @@ Sheaf reads PDFs, Word documents, plain text and text in images locally. No acco
 ## Get started
 
 1. [Download Sheaf](https://github.com/NegiAkash890/sheaf/releases/latest), [verify the download](docs/INSTALL.md#1-download-and-verify) and drag Sheaf to **Applications**. Sheaf isn’t signed with an Apple Developer ID or notarised. Follow the [first-launch guide](docs/INSTALL.md#3-first-launch-important).
-2. Pick a folder, then choose **Get the AI** (2.4 GB, once) or the lighter one (1.6 GB). If the folder has pictures, finding them by what they show is ticked too, 0.4 GB more. Sheaf gets [Ollama](https://ollama.com) for you if it isn’t there.
+2. Pick a folder, then choose **Start** (0.5 GB, once). If the folder has pictures, finding them by what they show is ticked too, 0.4 GB more. Sheaf gets [Ollama](https://ollama.com) for you if it isn’t there.
 3. Search with **⌘F**. Add more folders with **⌘O**.
 
 <details>
 <summary><strong>Which model should I choose?</strong></summary>
 
-**Light** uses less memory. **Bigger** usually gives folders more specific names. You can switch in **Settings** without changing which files belong together.
+Your first books need only the 0.5 GB download. Their names come from words in your files. For better names, pick one of these. All of them run on your Mac:
 
-Both downloads include the same search model. The app and Ollama are separate downloads. Sheaf uses Ollama for local AI and has no Apple Intelligence integration.
+- **Apple Intelligence** comes with macOS 26, so there is nothing more to download. Sheaf uses only the model on your Mac, never Apple's servers.
+- **Granite** (2.1 GB) is an open model and works on any Mac with Apple silicon.
+- **Granite Light** (1.25 GB) is smaller and quicker, with simpler names.
+
+Not sure? Sheaf can let two of them name a few of your files, and you pick the names you like. Which files belong together never depends on this choice.
 
 [Model details](docs/MODELS.md) · [Evaluation results](bench/README.md)
 

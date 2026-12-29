@@ -325,7 +325,7 @@ struct MenuBarPanel: View {
     }
 
     @ViewBuilder var notes: some View {
-        if !typed.isEmpty && !state.modelsReady {
+        if !typed.isEmpty && !state.searchReady {
             Text(state.settingUp ? "Matching exact words for now. Search by meaning starts when the AI finishes downloading (\(Int(((state.setupFraction ?? 0) * 100).rounded()))%)."
                  : "Matching exact words only. Open Sheaf and choose Set Up to search by meaning.")
                 .font(.note).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)

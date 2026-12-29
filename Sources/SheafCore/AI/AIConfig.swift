@@ -41,6 +41,13 @@ public enum AIConfig {
         return c
     }
 
+    /// A client that writes with one particular model, to compare two of them. Saved settings stay as they are.
+    public static func client(for writer: Writer, store: Store) async -> OllamaClient {
+        let c = await makeClient(store: store)
+        c.chatModel = writer.model
+        return c
+    }
+
     /// Vectors made by different embedding models cannot be compared, even when they have the same
     /// length. If the model in use is not the one that made the stored vectors, every file is queued
     /// to be read again. Returns how many files were queued. Does nothing while the model is not installed.

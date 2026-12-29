@@ -2,7 +2,9 @@
 
 ## 0.1.9 (coming next)
 
-- Your Mac may already have the AI that names things. On macOS 26 with Apple Intelligence on, Sheaf uses it, and the first download is 0.5 GB instead of 2.6 GB. Other Macs download Granite as before, and you can choose in setup or in Settings.
+- Your first books after a 0.5 GB download, not 2.6 GB, on every Mac. Their first names come from words in your files.
+- Then choose who writes better names. On macOS 26 with Apple Intelligence on, your Mac does it with nothing more to download. Granite does it on any Mac, and it is there if you prefer an open model.
+- Not sure which? Two AIs name a few of your own files, and you pick the names you like without seeing who wrote them.
 - Already using Sheaf? Settings offers the switch once. Nothing changes unless you say so.
 - Clear file names are left alone. Sheaf suggests a new name for DSC_0001.jpg, not for a file you named yourself.
 - One Form 16, one tax return and one investment proof now make a collection called Tax Papers.

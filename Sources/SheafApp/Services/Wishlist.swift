@@ -34,7 +34,7 @@ extension AppState {
     /// Searches for the things the person said they look for most, once the files are read.
     func runWishes(notify: Bool) {
         let list = wishes.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-        guard !list.isEmpty, modelsReady, !wishesRunning else { return }
+        guard !list.isEmpty, searchReady, !wishesRunning else { return }
         wishesRunning = true
         let store = self.store, ai = self.ai
         Task {

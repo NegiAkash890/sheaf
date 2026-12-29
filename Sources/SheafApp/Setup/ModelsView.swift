@@ -95,6 +95,9 @@ struct ModelsView: View {
             Button("Regroup") { state.regroup() }
                 .disabled(state.busy || !state.files.contains(where: { $0.status == .indexed }))
         }
+        SettingRow("Find out who names your files best") {
+            Button("Compare") { state.choosingNames = true }.help("Two AIs name a few of your files, and you pick the names you like.")
+        }
         SettingRow("Name the collections again") {
             Button("Name Again") { state.nameAgain() }.disabled(state.busy || state.clusters.isEmpty)
                 .help("New names from the AI chosen above. Names you typed stay.")

@@ -86,9 +86,9 @@ struct RootView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .layoutPriority(1)
                 .overlay(alignment: .bottomTrailing) {
-                    if onboarded && (state.busy || gathered || state.settingUp || (state.setupError != nil && !state.modelsReady)) {
+                    if onboarded && (state.busy || gathered || state.settingUp || state.fetching != nil || (state.setupError != nil && !state.searchReady)) {
                         VStack(alignment: .trailing, spacing: 8) {
-                            if !state.busy && (state.settingUp || (state.setupError != nil && !state.modelsReady)) { SetupPill() }
+                            if !state.busy && (state.settingUp || state.fetching != nil || (state.setupError != nil && !state.searchReady)) { SetupPill() }
                             if state.busy || gathered { ProgressPanel(done: gathered && !state.busy) }
                         }
                         .padding(14).transition(.move(edge: .bottom).combined(with: .opacity))
@@ -133,6 +133,7 @@ struct RootView: View {
         .quickLookPreview($state.previewURL)
         .task { await state.refreshAI() }
         .task(id: onboarded) { if onboarded { try? await Task.sleep(for: .seconds(5)); Updater.shared.askOnce() } }
+        .sheet(isPresented: $state.choosingNames) { BetterNamesSheet().environmentObject(state).progressViewStyle(.sheafRing) }
         .sheet(item: $state.pdfJump) { PDFJumpView(jump: $0).environmentObject(state) }
         .background {
             Button("Undo Last Collection Change") { if let id = state.undoableEditID { state.undoEdit(id) } }
