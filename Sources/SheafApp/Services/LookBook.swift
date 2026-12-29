@@ -79,12 +79,19 @@ enum LookBook {
         for _ in 0..<50 where state.files.isEmpty { try? await Task.sleep(for: .milliseconds(100)) }
         try? await Task.sleep(for: .seconds(3))
         state.showInspector = true
+        // The sample has no dates to come, and its copies are minutes old. Both are made up here, for the pictures.
+        _ = try? state.store.db.run("UPDATE files SET ctime=ctime-3000000, mtime=mtime-3000000")
+        for (file, line) in [("Untitled 3.txt", "Passport expires 14 Mar 2027."), ("Re_ geyser.txt", "Warranty expires 30 Jun 2027."),
+                             ("car service.txt", "Insurance policy renews 5 Dec 2026."), ("book notes.txt", "Library card expires 10 Nov 2026.")] {
+            _ = try? state.store.db.run("UPDATE chunks SET text=text||' '||? WHERE id=(SELECT max(c.id) FROM chunks c JOIN files f ON f.id=c.file_id WHERE f.name=?)", [.text(line), .text(file)])
+        }
+        state.reload()
         func window(_ name: String, wait: Double = 3) async {
             await picture(RootView().environmentObject(state).tint(Theme.accent).focusEffectDisabled().frame(width: 1280, height: 800),
                           size: NSSize(width: 1280, height: 800), dark: false, wait: wait, to: dir.appendingPathComponent("\(name).png"))
         }
         let rental = state.clusters.first { $0.label.contains("Rental") }
-        for (section, name) in [(Section.overview, "overview"), (.groups, "collections"), (.people, "people"), (.organise, "organise"), (.graph, "graph"), (.library, "library")] {
+        for (section, name) in [(Section.overview, "overview"), (.groups, "collections"), (.people, "people"), (.organise, "organise"), (.graph, "graph"), (.library, "library"), (.radar, "radar")] {
             state.selectedFileID = nil
             state.section = section
             if section == .groups, let rental { state.openBook = rental.id }
