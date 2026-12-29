@@ -79,7 +79,10 @@ public final class Store: @unchecked Sendable {
             if r["root_id"].int != rootID { try db.run("UPDATE files SET root_id=? WHERE id=?", [.int(rootID), r["id"]]) }
             let same = r["size"].int == size && abs((r["mtime"].double ?? 0) - mtime) < 0.001
             if same {
-                if (r["missing"].int ?? 0) != 0 { try db.run("UPDATE files SET missing=0, missing_at=NULL WHERE id=?", [r["id"]]) }
+                if (r["missing"].int ?? 0) != 0 {
+                    try db.run("UPDATE files SET missing=0, missing_at=NULL WHERE id=?", [r["id"]])
+                    if let id = r["id"].int { try returnToPlace(id) }
+                }
                 return .unchanged
             }
             try db.run("UPDATE files SET size=?, mtime=?, ctime=?, uti=?, status='pending', missing=0, missing_at=NULL, error=NULL WHERE id=?",
@@ -874,8 +877,9 @@ public final class Store: @unchecked Sendable {
         String((try? db.query("SELECT ifnull(min(created_at),0) t FROM clusters").first?["t"].double ?? 0) ?? 0)
     }
     public func replaceClusters(_ items: [(label: String, description: String, rationale: String, members: [(Int64, Double)])],
-                                tiers: [Int64: Int] = [:]) throws {
+                                tiers: [Int64: Int] = [:], known: Set<Int64>? = nil) throws {
         try db.transaction {
+            let back = try rememberPlacesOfMissing(known: known)
             try db.run("DELETE FROM clusters")
             try db.run("DELETE FROM pins_waiting")        // the numbers they point at are about to be given out again
             for c in items {
@@ -886,6 +890,7 @@ public final class Store: @unchecked Sendable {
                                [.int(id), .int(f), .double(s), .int(Int64(tiers[f] ?? 0))])
                 }
             }
+            for f in back { try returnToPlace(f) }
         }
     }
     // MARK: Manual grouping
@@ -1325,7 +1330,50 @@ public final class Store: @unchecked Sendable {
     /// A file Sheaf moved to the Trash is kept, marked as missing, so it can come back with its groups.
     public func setTrashed(fileID: Int64, _ on: Bool) throws {
         try db.run("UPDATE files SET missing=?, missing_at=? WHERE id=?", [.int(on ? 1 : 0), on ? .double(Store.now) : .null, .int(fileID)])
-        if on { try db.run("DELETE FROM relationships WHERE a=? OR b=?", [.int(fileID), .int(fileID)]) }
+        if on { try db.run("DELETE FROM relationships WHERE a=? OR b=?", [.int(fileID), .int(fileID)]) } else { try returnToPlace(fileID) }
+    }
+
+    /// Collections are about to be made again. Files that are gone are not in the new ones, so where they were is written down.
+    /// `known` are the files the new ones were made from: one put back since then is not among them, and is returned here.
+    @discardableResult
+    func rememberPlacesOfMissing(known: Set<Int64>? = nil) throws -> [Int64] {
+        let all = try db.query("""
+            SELECT cm.file_id f, cm.cluster_id c, k.label l, x.missing m FROM cluster_members cm JOIN files x ON x.id=cm.file_id
+            JOIN clusters k ON k.id=cm.cluster_id WHERE cm.tier<2
+            """)
+        var back: [Int64] = []
+        for r in all {
+            guard let f = r["f"].int, let c = r["c"].int else { continue }
+            if (r["m"].int ?? 0) == 0 {
+                guard let known, !known.contains(f) else { continue }
+                back.append(f)
+            }
+            let with = try db.query("SELECT file_id f FROM cluster_members WHERE cluster_id=? AND file_id<>? LIMIT 200", [.int(c), .int(f)]).compactMap { $0["f"].int }
+            try db.run("INSERT OR REPLACE INTO places_left(file_id, label, companions) VALUES(?,?,?)",
+                       [.int(f), .text(r["l"].string ?? ""), .text(with.map(String.init).joined(separator: ","))])
+        }
+        return back
+    }
+
+    /// A file is back. When its collection was made again meanwhile, it goes into the one of the same name, or the one that now
+    /// holds most of the files it was with, or its old one opened again when all of it was gone. No other file moves.
+    func returnToPlace(_ id: Int64) throws {
+        guard let was = try db.query("SELECT label, companions FROM places_left WHERE file_id=?", [.int(id)]).first else { return }
+        try db.run("DELETE FROM places_left WHERE file_id=?", [.int(id)])
+        guard try db.query("SELECT 1 one FROM cluster_members WHERE file_id=?", [.int(id)]).isEmpty else { return }
+        let pin = try db.query("SELECT label FROM pins WHERE file_id=?", [.int(id)]).first?["label"].string
+        if pin == "" { return }          // the person took it out of every collection
+        let label = pin ?? was["label"].string ?? ""
+        var place = label.isEmpty ? nil : try db.query("SELECT id FROM clusters WHERE label=? COLLATE NOCASE", [.text(label)]).first?["id"].int
+        if place == nil {
+            var count: [Int64: Int] = [:]
+            for f in (was["companions"].string ?? "").split(separator: ",").compactMap({ Int64($0) }) {
+                if let c = try db.query("SELECT cluster_id c FROM cluster_members WHERE file_id=? AND tier<2", [.int(f)]).first?["c"].int { count[c, default: 0] += 1 }
+            }
+            place = count.max { ($0.value, $1.key) < ($1.value, $0.key) }?.key
+        }
+        let to = try place ?? db.run("INSERT INTO clusters(label, description, rationale, created_at) VALUES(?,'','',?)", [.text(label), .double(Store.now)])
+        try db.run("INSERT INTO cluster_members(cluster_id, file_id, score) VALUES(?,?,0)", [.int(to), .int(id)])
     }
     public func setJournalState(_ id: Int64, _ s: String) throws {
         try db.run("UPDATE journal SET state=?, ts=? WHERE id=?", [.text(s), .double(Store.now), .int(id)])

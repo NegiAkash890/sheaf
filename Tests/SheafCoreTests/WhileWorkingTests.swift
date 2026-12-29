@@ -78,3 +78,62 @@ private func facts(_ list: [Fact], now: Double = 1_767_000_000) throws -> [Strin
     let waiting = try sb.store.pendingFiles().map(\.id)
     #expect(waiting.contains(gone.id))
 }
+
+/// A file is thrown away, the collections are made again without it, and it comes back: into its own collection, and no other file moves.
+@Test func aFilePutBackGoesToItsOwnCollection() throws {
+    let sb = try Sandbox(["a.txt", "b.txt", "c.txt", "d.txt", "e.txt"])
+    let i = try ["a", "b", "c", "d", "e"].map { try sb.id($0 + ".txt") }
+    let fakeTrash = tempDir(), op = FileOperator(store: sb.store)
+    op.trashItem = { url in
+        let dst = fakeTrash.appendingPathComponent(url.lastPathComponent)
+        try FileManager.default.moveItem(at: url, to: dst)
+        return dst
+    }
+    func with(_ id: Int64) throws -> Cluster? { try sb.store.clusters().first { $0.memberIDs.contains(id) } }
+    try sb.store.replaceClusters([("Pottery", "", "", [(i[0], 1), (i[1], 1), (i[2], 1)]), ("Orchard", "", "", [(i[3], 1), (i[4], 1)])])
+
+    // Nothing happened in between: exactly as before.
+    let before = try sb.store.clusters()
+    var tx = try op.trash(fileIDs: [i[0]]).txID
+    _ = try op.rollback(txID: tx)
+    #expect(try sb.store.clusters().map { Set($0.memberIDs) } == before.map { Set($0.memberIDs) })
+
+    // Made again meanwhile, under the same name.
+    tx = try op.trash(fileIDs: [i[0]]).txID
+    try sb.store.replaceClusters([("Pottery", "", "", [(i[1], 1), (i[2], 1)]), ("Orchard", "", "", [(i[3], 1), (i[4], 1)])])
+    _ = try op.rollback(txID: tx)
+    #expect(try with(i[0])?.label == "Pottery")
+    #expect(try with(i[3]).map { Set($0.memberIDs) } == [i[3], i[4]])
+
+    // Made again under another name, twice: with the files it was with.
+    tx = try op.trash(fileIDs: [i[0]]).txID
+    for name in ["Kiln", "Clay"] { try sb.store.replaceClusters([(name, "", "", [(i[1], 1), (i[2], 1)]), ("Orchard", "", "", [(i[3], 1), (i[4], 1)])]) }
+    _ = try op.rollback(txID: tx)
+    #expect(try with(i[0])?.label == "Clay")
+
+    // A whole collection goes, the rest is made again, and all of it comes back at once.
+    tx = try op.trash(fileIDs: [i[3], i[4]]).txID
+    try sb.store.replaceClusters([("Clay", "", "", [(i[0], 1), (i[1], 1), (i[2], 1)])])
+    _ = try op.rollback(txID: tx)
+    #expect(try with(i[3])?.label == "Orchard")
+    #expect(try with(i[3]).map { Set($0.memberIDs) } == [i[3], i[4]])
+
+    // Put back while Sheaf was still sorting without it.
+    let known = Set(try sb.store.files().map(\.id)).subtracting([i[1]])
+    try sb.store.replaceClusters([("Clay", "", "", [(i[0], 1), (i[2], 1)]), ("Orchard", "", "", [(i[3], 1), (i[4], 1)])], known: known)
+    #expect(try with(i[1])?.label == "Clay")
+    #expect(try sb.store.pendingFiles().map(\.id) == i)      // nothing was marked to be read, or read, because of it
+}
+
+@Test func whatSheafMovesItselfIsNoNews() {
+    let now = Date(), roots = ["/Users/riya/Downloads"]
+    var own = OwnChanges()
+    own.add(["/Users/riya/Downloads/Clay/kiln.pdf"], at: now)
+    #expect(!own.newsIn(["/private/Users/riya/Downloads/Clay/kiln.pdf", "/Users/riya/Downloads/Clay/"], under: roots, at: now))
+    #expect(!own.newsIn(["/Users/riya/Downloads/.DS_Store", "/Users/riya/Downloads/.git/index"], under: roots, at: now))
+    // Something else that came at the same moment is still seen, and so is the same file later on.
+    #expect(own.newsIn(["/Users/riya/Downloads/Clay/kiln.pdf", "/Users/riya/Downloads/new.pdf"], under: roots, at: now))
+    #expect(own.newsIn(["/Users/riya/Downloads/Clay/kiln.pdf"], under: roots, at: now.addingTimeInterval(40)))
+    // A hidden folder that was itself added is not hidden from Sheaf.
+    #expect(own.newsIn(["/Users/riya/.notes/a.txt"], under: ["/Users/riya/.notes"], at: now))
+}

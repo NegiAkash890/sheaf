@@ -151,6 +151,10 @@ enum Schema {
         UPDATE files SET missing_at=strftime('%s','now') WHERE missing=1;
         CREATE TABLE pins_waiting(file_id INTEGER PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE, cluster_id INTEGER NOT NULL);
         """,
+        // Where a file was when it left, so one that comes back goes to its own collection and nothing else moves.
+        """
+        CREATE TABLE places_left(file_id INTEGER PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE, label TEXT NOT NULL, companions TEXT NOT NULL);
+        """,
     ]
 
     static func migrate(_ db: Database) throws {

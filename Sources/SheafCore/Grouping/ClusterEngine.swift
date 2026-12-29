@@ -1087,7 +1087,7 @@ public final class ClusterEngine: @unchecked Sendable {
             if let place { out[place].members += members } else { out.append((old.label, old.description, old.rationale, members)) }
         }
         let named = namedPhotos(try store.clusters(), files: files)
-        try store.replaceClusters(out, tiers: tier.mapValues(\.rawValue))
+        try store.replaceClusters(out, tiers: tier.mapValues(\.rawValue), known: Set(available.map(\.id)))
         try await placePhotos(named: named)
         store.setSetting("namingVersion", namingVersion)
 

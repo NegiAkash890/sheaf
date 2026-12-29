@@ -401,7 +401,10 @@ final class AppState: ObservableObject {
         firstSteps = isSample ? FirstSteps(done: Set(FirstStep.allCases), established: true) : store.firstSteps()
         interrupted = (sample || shotSample) ? [] : ((try? FileOperator(store: store).recoverInterrupted()) ?? [])
         if !isSample {
-            watcher = FolderWatcher { [weak self] in self?.foldersChanged() }
+            watcher = FolderWatcher { [weak self] paths in
+                guard let self, self.ownChanges.newsIn(paths, under: self.roots.map(\.path)) else { return }
+                self.foldersChanged()
+            }
             // A drive that comes back is looked at again, and one that leaves is shown as not connected.
             for name in [NSWorkspace.didMountNotification, NSWorkspace.didUnmountNotification] {
                 NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
@@ -474,6 +477,8 @@ final class AppState: ObservableObject {
 
     private var watcher: FolderWatcher?
     private var pendingRescan: DispatchWorkItem?
+    /// What Sheaf moved or put back itself is known already: it must not start a run over the whole folder.
+    private var ownChanges = OwnChanges()
     /// Files the folder watcher found since the last notice. Zero when the run was started by hand.
     var watchedNew = 0
 
@@ -1740,7 +1745,7 @@ final class AppState: ObservableObject {
                     Task { @MainActor in
                         self.progress = p.total == 0 ? nil : Double(p.done) / Double(p.total)
                         self.liveRead = p.done
-                        if !p.current.isEmpty { self.status = "Reading \(p.done + 1) of \(p.total)" }
+                        if !p.current.isEmpty { self.status = "Reading \(self.watchedNew > 0 ? "new files, " : "")\(p.done + 1) of \(p.total)" }
                         self.refreshFilesThrottled()
                     }
                 }, isCancelled: { self.cancelFlag })
@@ -2015,13 +2020,15 @@ final class AppState: ObservableObject {
 
     /// Changes files off the main thread, so the window stays responsive, and hands the outcome back. A scan that is under way
     /// is let finish first: it would take a file caught halfway for a new one.
-    private func changeFiles<T>(_ doing: String, _ work: @escaping @Sendable () throws -> T, then: @escaping @MainActor (T) -> Void) {
+    private func changeFiles<T>(_ doing: String, touching paths: [String] = [], _ work: @escaping @Sendable () throws -> T, then: @escaping @MainActor (T) -> Void) {
         guard !changingFiles else { return }
         changingFiles = true
         if !busy { status = doing }
         Task { @MainActor in
             while scanning { try? await Task.sleep(nanoseconds: 100_000_000) }
+            ownChanges.add(paths)
             let outcome = await Task.detached(priority: .userInitiated) { Result { try work() } }.value
+            ownChanges.add(paths)          // counted from when it was done
             changingFiles = false
             switch outcome {
             case .success(let value): then(value)
@@ -2230,7 +2237,7 @@ final class AppState: ObservableObject {
 
     private func trashConfirmed(_ list: [FileRecord]) {
         let store = self.store, ids = list.map(\.id), first = list[0].name
-        changeFiles("Moving files to the Trash", { () -> (FileOperator.TrashResult, Set<Int64>) in
+        changeFiles("Moving files to the Trash", touching: list.map(\.path), { () -> (FileOperator.TrashResult, Set<Int64>) in
             let r = try FileOperator(store: store).trash(fileIDs: ids)
             return (r, Set(ids.filter { (try? store.file($0))?.missing == true }))
         }) { [weak self] outcome in
@@ -2261,21 +2268,23 @@ final class AppState: ObservableObject {
     func rollback(_ tx: Int64) {
         if lastTrash?.tx == tx { lastTrash = nil }
         let store = self.store
-        changeFiles("Putting files back", { () -> (FileOperator.RollbackResult, Bool) in
+        let moved = ((try? store.journal(txID: tx)) ?? []).flatMap { [$0.src, $0.dst] }
+        changeFiles("Putting files back", touching: moved, { () -> (FileOperator.RollbackResult, Bool, Bool) in
             // Files coming back from the Trash need their relationships worked out again.
             let returning = ((try? store.journal(txID: tx)) ?? []).filter { $0.op == "trash" && $0.state == "done" }.compactMap(\.fileID)
             let r = try FileOperator(store: store).rollback(txID: tx)
             if !returning.isEmpty { try? RelationshipEngine(store: store).update(fileIDs: returning) }
-            return (r, !returning.isEmpty)
+            return (r, !returning.isEmpty, returning.contains { (try? store.file($0))?.status == .pending })
         }) { [weak self] outcome in
             guard let self else { return }
-            let (r, ties) = outcome
+            let (r, ties, unread) = outcome
             if ties { graphRevision += 1 }
             if lastApplied == tx { lastApplied = nil }
             interrupted.removeAll { $0 == tx }
             planID = nil; planOps = []
             reload()
             if section == .search, !query.isEmpty { runSearch() }     // it belongs in the results again
+            if unread { foldersChanged() }          // it went before it had been read
             if !busy { status = r.restored == 1 ? "Put 1 file back where it was" : "Put \(r.restored) files back where they were" }
             if !r.problems.isEmpty { alert = r.problems.joined(separator: "\n") }
         }
@@ -2288,7 +2297,7 @@ final class AppState: ObservableObject {
     func putBack(tx: Int64, entries: [JournalEntry]) {
         if lastTrash?.tx == tx { lastTrash = nil }
         let store = self.store
-        changeFiles("Putting files back", { () -> (Int, Bool) in
+        changeFiles("Putting files back", touching: entries.flatMap { [$0.src, $0.dst] }, { () -> (Int, Bool, Bool) in
             let op = FileOperator(store: store)
             var back = 0, trashed: [Int64] = []
             for e in entries where (try? op.putBack(txID: tx, entryID: e.id)) == true {
@@ -2296,15 +2305,16 @@ final class AppState: ObservableObject {
                 if e.op == "trash", let f = e.fileID { trashed.append(f) }
             }
             if !trashed.isEmpty { try? RelationshipEngine(store: store).update(fileIDs: trashed) }
-            return (back, !trashed.isEmpty)
+            return (back, !trashed.isEmpty, trashed.contains { (try? store.file($0))?.status == .pending })
         }) { [weak self] outcome in
             guard let self else { return }
-            let (back, ties) = outcome
+            let (back, ties, unread) = outcome
             if ties { graphRevision += 1 }
             planID = nil; planOps = []
             reload()
             historyRevision &+= 1
-            if back > 0 { status = back == 1 ? "Put 1 file back" : "Put \(back) files back" }
+            if unread { foldersChanged() }
+            if back > 0, !busy { status = back == 1 ? "Put 1 file back" : "Put \(back) files back" }
         }
     }
 

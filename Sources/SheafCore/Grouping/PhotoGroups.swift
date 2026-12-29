@@ -118,6 +118,7 @@ extension Store {
                     named: [(label: String, description: String, rationale: String)], pictures: Set<Int64>) throws -> Int {
         var changed = 0
         try db.transaction {
+            try rememberPlacesOfMissing()
             var label: [Int64: String] = [:], members: [Int64: Set<Int64>] = [:], home: [Int64: Int64] = [:]
             for r in try db.query("SELECT id, label FROM clusters ORDER BY id") { label[r["id"].int!] = r["label"].string ?? "" }
             for r in try db.query("SELECT cluster_id, file_id FROM cluster_members") {
