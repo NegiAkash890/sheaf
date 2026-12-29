@@ -796,6 +796,8 @@ struct InkMenuLabel: View {
     }
 }
 extension View {
+    /// The words of an empty screen in ink and soft instead of the system's greys, which are too faint on paper.
+    func readable() -> some View { foregroundStyle(Theme.ink, Theme.soft, Theme.soft) }
     /// Draws a Menu as its own label, without the system's button around it.
     func plainMenu() -> some View { menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize() }
 }

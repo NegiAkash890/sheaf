@@ -95,7 +95,7 @@ struct SearchView: View {
                         if state.searched && !state.hits.isEmpty {
                             Button("Show \(min(20, state.hits.count)) Loosely Related Files") { state.moreShown += 20 }
                         }
-                    }
+                    }.readable()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     let ways = state.foundWays

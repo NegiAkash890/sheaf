@@ -14,10 +14,10 @@ enum SampleLibrary {
     static var available: Bool { source.map { FileManager.default.fileExists(atPath: $0.appendingPathComponent("sample.sqlite").path) } ?? false }
 
     /// Copies the sample library into place and points its records at the copied files. Returns the
-    /// database path to open.
-    static func prepare() -> String {
+    /// database path to open. `place` is a folder of its own for the pictures drawn by LookBook.
+    static func prepare(in place: URL? = nil) -> String {
         let fm = FileManager.default
-        let base = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Sheaf/Sample", isDirectory: true)
+        let base = place ?? fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Sheaf/Sample", isDirectory: true)
         // Each opening gets its own folder. Reusing one folder broke when an earlier window still had the
         // old library open: the folder could not be cleared, the copy failed, and an empty library opened.
         // Earlier sessions' folders are removed first, as far as they can be.

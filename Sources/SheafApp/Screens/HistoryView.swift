@@ -28,7 +28,7 @@ struct HistoryView: View {
             InkHeader("History", detail: "Everything Sheaf changed, and a way back")
             if state.transactions.isEmpty && state.editLog.isEmpty {
                 ContentUnavailableView("Nothing yet", systemImage: "clock.arrow.circlepath",
-                                       description: Text("Files Sheaf moves are listed here."))
+                                       description: Text("Files Sheaf moves are listed here.")).readable()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollView {

@@ -269,7 +269,7 @@ struct GraphView: View {
                             Label("Redrawing the map", systemImage: "point.3.connected.trianglepath.dotted")
                         } description: {
                             Text("Sheaf is reading your files again\(state.busy ? "" : " (choose Check for Changes to continue)"). The map comes back as soon as the first files are done. Your collections are kept.")
-                        }
+                        }.readable()
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                     } else {
                         canvas
@@ -1003,7 +1003,7 @@ struct GraphView: View {
                     }
                 } else {
                     ContentUnavailableView("Nothing to show yet", systemImage: "point.3.connected.trianglepath.dotted",
-                                           description: Text("Read some files and the connections between them appear here."))
+                                           description: Text("Read some files and the connections between them appear here.")).readable()
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)

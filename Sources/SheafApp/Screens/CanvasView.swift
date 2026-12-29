@@ -142,11 +142,11 @@ struct CanvasView: View {
                     WhileYouWait(coming: "The Canvas opens once there are collections.")
                 } else if state.clusters.isEmpty {
                     ContentUnavailableView("No collections yet", systemImage: "rectangle.connected.to.line.below",
-                        description: Text("The Canvas shows one collection at a time. Once Sheaf has read a folder and grouped its files, pick a collection here to see where its files mention the same things."))
+                        description: Text("The Canvas shows one collection at a time. Once Sheaf has read a folder and grouped its files, pick a collection here to see where its files mention the same things.")).readable()
                 } else if loading {
                     ProgressView("Finding where these files mention the same things")
                 } else if fileIDs.isEmpty {
-                    ContentUnavailableView("This collection is empty", systemImage: "square.stack.3d.up.slash")
+                    ContentUnavailableView("This collection is empty", systemImage: "square.stack.3d.up.slash").readable()
                 } else {
                     canvas
                     if visible.isEmpty && activeCheck == nil {

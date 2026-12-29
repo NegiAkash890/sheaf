@@ -58,8 +58,10 @@ struct LifeBrowser: View {
             }
             Text(state.busy ? "Files are being read. This view updates when reading finishes" : "Browse by subject without changing your collections or moving files").font(.line).foregroundStyle(Theme.soft)
             HStack {
-                Button { if !path.isEmpty { path.removeLast() } } label: { SIcon("chevron.left").frame(width: 24, height: 24).contentShape(Rectangle()) }
-                    .buttonStyle(.plain).foregroundStyle(path.isEmpty ? Theme.hairline : Theme.link).disabled(path.isEmpty).help("Go back").accessibilityLabel("Go back")
+                if !path.isEmpty {
+                    Button { path.removeLast() } label: { SIcon("chevron.left").frame(width: 24, height: 24).contentShape(Rectangle()) }
+                        .buttonStyle(.plain).foregroundStyle(Theme.link).help("Go back").accessibilityLabel("Go back")
+                }
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack {
                         Button("All Areas") { path = [] }
@@ -79,7 +81,7 @@ struct LifeBrowser: View {
             if loading {
                 ProgressView("Looking through your files").frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if failed {
-                ContentUnavailableView("Couldn’t read the library", systemImage: "book.closed")
+                ContentUnavailableView("Couldn’t read the library", systemImage: "book.closed").readable()
             } else {
                 contents
             }
@@ -104,7 +106,7 @@ struct LifeBrowser: View {
         let keys = folders.keys.sorted { label(path + [$0]).localizedStandardCompare(label(path + [$1])) == .orderedAscending }
         let files = matches.filter { $0.path.count == path.count || !query.isEmpty }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
         if matches.isEmpty {
-            ContentUnavailableView(query.isEmpty ? "No files here yet" : "No matches", systemImage: "books.vertical")
+            ContentUnavailableView(query.isEmpty ? "No files here yet" : "No matches", systemImage: "books.vertical").readable()
         } else {
             ScrollView {
                 LazyVStack(spacing: 0) {

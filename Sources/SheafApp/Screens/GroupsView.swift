@@ -166,7 +166,7 @@ struct GroupsView: View {
                             Label("No collections yet", systemImage: "square.stack.3d.up")
                         } description: {
                             Text("Collections appear once your files are read.")
-                        }
+                        }.readable()
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                     } else if let id = opened, id == Self.looseID || openCluster != nil {
                         shelf(id)

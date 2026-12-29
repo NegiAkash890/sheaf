@@ -9,15 +9,17 @@ enum LookBook {
     static func run(to path: String) -> Never {
         let dir = URL(fileURLWithPath: path, isDirectory: true), fm = FileManager.default
         try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
-        let db = fm.temporaryDirectory.appendingPathComponent("sheaf-look-\(getpid()).sqlite").path
-        let sample = ProcessInfo.processInfo.environment["SHEAF_SAMPLE_DIR"] ?? "Resources/Sample"
-        guard (try? fm.copyItem(atPath: sample + "/sample.sqlite", toPath: db)) != nil else { print("no sample library at \(sample)"); exit(1) }
+        let place = fm.temporaryDirectory.appendingPathComponent("sheaf-look-\(getpid())", isDirectory: true)
+        let db = SampleLibrary.prepare(in: place)
+        guard fm.fileExists(atPath: db) else { print("no sample library"); exit(1) }
+        // For this run only: nothing is written to the settings.
+        UserDefaults.standard.setVolatileDomain(["onboarded": true, "hideNextSteps": true, "graphHintStep": 99, "compactSidebar": false], forName: UserDefaults.argumentDomain)
         setenv("SHEAF_DB", db, 1); setenv("SHEAF_SHOT_SAMPLE", "1", 1)
         let app = NSApplication.shared
         app.setActivationPolicy(.prohibited)
         Task { @MainActor in
-            await draw(AppState(), to: dir)
-            for ext in ["", "-wal", "-shm"] { try? fm.removeItem(atPath: db + ext) }
+            if ProcessInfo.processInfo.environment["SHEAF_LOOK_README"] != nil { await readme(AppState(), to: dir) } else { await draw(AppState(), to: dir) }
+            try? fm.removeItem(at: place)
             exit(0)
         }
         app.run()
@@ -69,6 +71,37 @@ enum LookBook {
             await shot("overview", 900, 900, wait: 2.5) { OverviewView() }
             state.section = .settings
             await shot("life-areas", 760, 530, wait: 2) { LifeBrowser() }
+        }
+    }
+
+    /// The pictures of the README: whole windows of the sample library, and three steps of setup.
+    private static func readme(_ state: AppState, to dir: URL) async {
+        for _ in 0..<50 where state.files.isEmpty { try? await Task.sleep(for: .milliseconds(100)) }
+        try? await Task.sleep(for: .seconds(3))
+        state.showInspector = true
+        func window(_ name: String, wait: Double = 3) async {
+            await picture(RootView().environmentObject(state).tint(Theme.accent).focusEffectDisabled().frame(width: 1280, height: 800),
+                          size: NSSize(width: 1280, height: 800), dark: false, wait: wait, to: dir.appendingPathComponent("\(name).png"))
+        }
+        let rental = state.clusters.first { $0.label.contains("Rental") }
+        for (section, name) in [(Section.overview, "overview"), (.groups, "collections"), (.people, "people"), (.organise, "organise"), (.graph, "graph"), (.library, "library")] {
+            state.selectedFileID = nil
+            state.section = section
+            if section == .groups, let rental { state.openBook = rental.id }
+            await window(name, wait: section == .graph || section == .organise ? 6 : 3)
+        }
+        if let rental { state.openCanvas = rental.id; state.section = .canvas; await window("canvas", wait: 6) }
+        state.section = .search; state.query = "when does my flight leave"; state.runSearch()
+        await window("search", wait: 6)
+        // Setup, as it is on a Mac that has the small model and is about to finish.
+        state.query = ""
+        state.installedModels = [state.embedModel]; state.ollamaRunning = true
+        UserDefaults.standard.setVolatileDomain(["onboarded": false], forName: UserDefaults.argumentDomain)
+        for (step, name) in [(OnboardingView.Step.folder, "start-folder"), (.found, "start-found"), (.gathering, "start-gather"), (.books, "start-books")] {
+            if step == .gathering { state.busy = true; state.status = "Naming collections: 5 of 6"; state.progress = 0.8 }
+            await picture(OnboardingView(start: step).environmentObject(state).progressViewStyle(.sheafRing), size: NSSize(width: 840, height: 480), dark: false,
+                          wait: 6, to: dir.appendingPathComponent("\(name).png"))
+            state.busy = false; state.progress = nil
         }
     }
 

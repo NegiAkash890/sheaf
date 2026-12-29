@@ -195,7 +195,7 @@ public final class Indexer: @unchecked Sendable {
         if clear { return nil }
         guard let name = try await freeFormName(text: text, fileName: f.name) else { return nil }
         // A name the file does not support is dropped: the file keeps the name it has.
-        guard NameGrounding.supported(name: name, page: page, fileName: f.name, alsoKinds: ai.chatModel == AppleModel.name && AppleNames.on ? AppleNames.kindWords : []) else {
+        guard NameGrounding.supported(name: name, page: page, fileName: f.name) else {
             FileHandle.standardError.write(Data("[grounding] dropped '\(name)' for \(f.name)\n".utf8))
             return nil
         }

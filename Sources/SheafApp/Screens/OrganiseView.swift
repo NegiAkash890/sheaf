@@ -111,7 +111,7 @@ struct OrganiseView: View {
                          : state.clusters.isEmpty ? "Understand your files first. Collections are needed before Sheaf can propose a structure."
                          : state.planID == nil ? "Choose Propose a Plan to preview a folder structure built from your \(state.clusters.count) collections."
                          : "Every grouped file is already where the plan would put it. Nothing to do.")
-                }
+                }.readable()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollViewReader { proxy in

@@ -6,11 +6,11 @@ public enum ClearNames {
     /// Words that come from a camera, an app or a habit and say nothing about the file.
     static let filler: Set<String> = ["img", "image", "images", "dsc", "dscn", "dscf", "pxl", "vid", "mov", "mvimg", "photo", "photos", "pic", "picture", "screenshot", "screenshots",
         "screen", "shot", "scan", "scanned", "camscanner", "untitled", "unnamed", "document", "documents", "doc", "docs", "new", "copy", "final", "export", "download", "downloads", "file",
-        "files", "draft", "version", "ver", "rev", "the", "and", "for", "with", "from", "whatsapp", "signal", "telegram", "video", "audio", "recording", "attachment", "output", "temp", "tmp",
+        "files", "old", "draft", "version", "ver", "rev", "the", "and", "for", "with", "from", "whatsapp", "signal", "telegram", "video", "audio", "recording", "attachment", "output", "temp", "tmp",
         "test", "latest", "updated", "edited", "compressed", "resized", "converted", "page", "pages", "part", "pdf", "html", "of", "at", "to", "in", "on", "am", "pm", "wa", "no", "me", "my", "asdf"]
     /// What kind of paper it is, or when: it helps another word but says too little by itself ("Receipt March").
     static let weak: Set<String> = ["note", "notes", "list", "report", "plan", "letter", "form", "sheet", "summary", "details", "detail", "receipt", "receipts", "invoice", "bill", "statement",
-        "certificate", "cert", "data", "table", "text", "info", "information", "mr", "mrs", "ms", "dr", "mar", "jan", "feb", "apr", "jun", "jul", "aug", "sep", "sept", "oct", "nov", "dec",
+        "certificate", "cert", "data", "table", "text", "info", "recipe", "recipes", "card", "ticket", "tickets", "eticket", "information", "mr", "mrs", "ms", "dr", "mar", "jan", "feb", "apr", "jun", "jul", "aug", "sep", "sept", "oct", "nov", "dec",
         "january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"]
 
     /// `people` are words of people's names: "Riya Kapoor.pdf" says whose it is, not what it is.

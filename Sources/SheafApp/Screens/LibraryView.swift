@@ -155,7 +155,7 @@ struct LibraryView: View {
                         Text("Add a folder to start.")
                     } actions: {
                         Button("Add Folder") { state.addFolder() }.buttonStyle(.sheafPrimary)
-                    }
+                    }.readable()
                 } else {
                   VStack(spacing: 0) {
                     if group != nil || !trail.isEmpty { pathBar }

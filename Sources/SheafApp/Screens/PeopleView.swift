@@ -53,7 +53,7 @@ struct PeopleView: View {
                     Color.clear          // the other side says what is going on
                 } else if entries.isEmpty {
                     ContentUnavailableView(names.files.isEmpty ? "No names yet" : "No matches", systemImage: "person.crop.circle.badge.questionmark",
-                                           description: Text(names.files.isEmpty ? "Names appear once Sheaf has read your files." : "Try another spelling."))
+                                           description: Text(names.files.isEmpty ? "Names appear once Sheaf has read your files." : "Try another spelling.")).readable()
                 } else {
                     ScrollViewReader { proxy in
                         ScrollView {
@@ -168,7 +168,7 @@ struct PeopleView: View {
             WhileYouWait(coming: "People, organisations and places appear here as your files are read.")
         } else {
             ContentUnavailableView("Pick a name", systemImage: "person.crop.rectangle.stack",
-                                   description: Text("See every file that mentions them, across all your folders."))
+                                   description: Text("See every file that mentions them, across all your folders.")).readable()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }

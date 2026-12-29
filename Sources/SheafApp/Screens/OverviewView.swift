@@ -29,7 +29,7 @@ struct OverviewView: View {
                     Text("Add a folder to begin.")
                 } actions: {
                     Button("Add Folder") { state.addFolder() }.buttonStyle(.sheafPrimary)
-                }
+                }.readable()
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {

@@ -32,7 +32,7 @@ struct RadarView: View {
                 InkHeader("Radar")
                 if state.stillWorking { WhileYouWait(coming: "Expiry and renewal dates appear here as your files are read.") } else {
                 ContentUnavailableView("No expiry dates found", systemImage: "calendar.badge.clock",
-                    description: Text("Sheaf looks for words like “valid until”, “expiry date” or “renewal due” next to a date in files it has read."))
+                    description: Text("Sheaf looks for words like “valid until”, “expiry date” or “renewal due” next to a date in files it has read.")).readable()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             } else {
