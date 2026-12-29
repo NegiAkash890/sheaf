@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import SheafCore
 
 /// One thing you can do with a file or a collection.
 struct StampAction: Identifiable {

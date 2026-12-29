@@ -416,7 +416,7 @@ struct CanvasView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     label("Showing")
                     Menu {
-                        Picker("Collection", selection: $clusterID) {
+                        Picker("Collection", selection: $state.openCanvas) {
                             ForEach(state.clusters) { c in Text("\(c.label) (\(c.memberIDs.count))").tag(Optional(c.id)) }
                         }
                         .pickerStyle(.inline).labelsHidden()
