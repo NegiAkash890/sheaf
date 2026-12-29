@@ -243,7 +243,7 @@ struct CLI {
                 guard !f.missing, f.status == .indexed, f.extractMethod != "metadata", DocKind.guess(name: f.name, text: "") != "software" else { return false }
                 let text = (try? store.excerpt(fileID: f.id, maxChars: 900)) ?? ""
                 // Copies count once, and a picture with nothing to read needs no model.
-                return text.count >= 60 && Indexer.labelOnly(text) == .notLabels && seen.insert(String(text.prefix(300))).inserted
+                return text.count >= 60 && !(text.hasPrefix("Shows:") && !text.contains("\n")) && seen.insert(String(text.prefix(300))).inserted
             }.sorted { $0.id < $1.id }
             let want = a.first.flatMap(Int.init) ?? 40
             let step = max(1, Double(able.count) / Double(max(1, want)))
