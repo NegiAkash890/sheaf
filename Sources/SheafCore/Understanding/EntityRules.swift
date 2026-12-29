@@ -58,13 +58,13 @@ public enum EntityRules {
         guard l != name, l.count >= 3, l.allSatisfy(\.isLetter) else { return false }
         let stem = l.hasSuffix("e") ? String(l.dropLast()) : l
         let forms = Set([l, l + "s", l + "es", l + "ed", stem + "ing", stem + "ed"])
-        // Not inside an email address, a web address or a user name ("munshi@...", "pai.r").
+        // Not inside an email address, a web address or a user name ("asha@...", "rao.a").
         let p = "(?<![@.\\w])(" + forms.sorted().map { NSRegularExpression.escapedPattern(for: $0) }.joined(separator: "|") + ")(?![@\\w]|\\.\\w)"
         return text.range(of: p, options: .regularExpression) != nil
     }
 
     /// A name containing one of these is a school or institute, even when written like a person's name
-    /// ("HILL VIEW DAV CEN" is a DAV school).
+    /// ("HILL VIEW DPS CEN" is a DPS school).
     static let institutionWords: Set<String> = [
         "dav", "dps", "kendriya", "vidyalaya", "vidyalay", "iit", "iim", "nit", "imi", "aiims", "convent", "centenary",
     ]
@@ -157,7 +157,7 @@ extension Store {
             if fixed != type { set(id, fixed) }
             current.append((id, name, fixed))
         }
-        // Words of full names in the library ("Munshi" of "Munshi Banavasi"): kept as names below even if
+        // Words of full names in the library ("Rose" of "Rose Fernandes"): kept as names below even if
         // they are also English words.
         let fullNameWords = Set(current.filter { $0.type == "person" }.flatMap { e -> [String] in
             let w = Store.normalizeEntity(e.name).split(separator: " ").map(String.init)

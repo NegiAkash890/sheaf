@@ -239,8 +239,8 @@ public enum NameTemplate {
     static func issuerName(_ cleaned: String) -> String? {
         let kept = cleaned.split(separator: " ").map(String.init).filter { !kindWords.contains($0.lowercased()) && $0.lowercased() != "e" }
         guard !kept.isEmpty, !kept.allSatisfy({ roleWords.contains($0.lowercased()) }) else { return nil }
-        // Trimmed only while most of the name is left: "Orbit Learning Education" -> "Orbit Learning", but "Tata Consultancy
-        // Services" stays whole rather than becoming "Tata".
+        // Trimmed only while most of the name is left: "Orbit Learning Education" -> "Orbit Learning", but "Acorn Consultancy
+        // Services" stays whole rather than becoming "Acorn".
         let short = kept.filter { !isCompanyWord($0) }
         return (short.isEmpty || short.count * 2 < kept.count ? kept : short).prefix(3).joined(separator: " ")
     }
@@ -251,7 +251,7 @@ public enum NameTemplate {
         let w = issuer.lowercased().split(separator: " ").map(String.init)
         return w.contains { banks.contains($0) }
     }
-    /// "Tata Consultancy Services" is "TCS" when the page itself uses the short form.
+    /// "Acorn Consultancy Services" is "ACS" when the page itself uses the short form.
     static func shortForm(_ raw: String, in page: String) -> String? {
         let w = raw.split(separator: " ").map(String.init).filter { $0.first?.isLetter == true && !filler.contains($0.lowercased()) }
         guard w.count >= 3 else { return nil }
@@ -420,7 +420,7 @@ public enum NameTemplate {
     }
 
     /// `name` written the way this page writes it ("Orbit Learning", not the "Orbit Learning" another paper used). A word the
-    /// page prints in capitals only ("HDFC BANK") keeps the spelling Sheaf already had ("HDFC Bank").
+    /// page prints in capitals only ("CANARA BANK") keeps the spelling Sheaf already had ("Canara Bank").
     static func pageSpelling(_ name: String, in page: String) -> String {
         let ns = page as NSString
         guard (fold(page) as NSString).length == ns.length else { return name }
@@ -433,7 +433,7 @@ public enum NameTemplate {
         }.joined(separator: " ")
     }
 
-    /// The one month a paper says it is for ("for the month of August 2023", "Pay period: 08/2023"). Nil when
+    /// The one month a paper says it is for ("for the month of November 2018", "Pay period: 11/2018"). Nil when
     /// the page gives no such line or two different ones.
     static func periodDate(_ page: String) -> (month: String, year: String)? {
         let lead = "(?:for\\s+the\\s+month\\s+of|month\\s+of|pay\\s*period|salary\\s+for|pay\\s*slip\\s+for|payslip\\s+for|salary\\s+slip\\s+for|bill(?:ing)?\\s+month|billing\\s+period)"
@@ -571,8 +571,8 @@ public enum NameTemplate {
     }
 
     /// Works out your pattern from one rename: the values this paper was named from are found in your name and
-    /// replaced by their slot, the words you typed stay as they are. "Payslip 2023-08 Orbit Learning" from a payslip
-    /// read as Orbit Learning / Aug / 2023 gives "Payslip {year}-{mm} {issuer}". Nil when your name shares nothing with
+    /// replaced by their slot, the words you typed stay as they are. "Payslip 2018-11 Orbit Learning" from a payslip
+    /// read as Orbit Learning / Nov / 2018 gives "Payslip {year}-{mm} {issuer}". Nil when your name shares nothing with
     /// the values, or keeps a year of its own (that would stamp one year on every paper).
     public static func learnStyle(kind: String, values: [Slot: String], flags: [String], userName: String) -> String? {
         guard recipes[kind] != nil else { return nil }
@@ -601,8 +601,8 @@ public enum NameTemplate {
         return s
     }
 
-    /// The issuer in a name you typed, when the paper had none the recipe could use ("HDFC Statement Aug 2022"
-    /// teaches that HDFC issues bank statements): the first one to three words, printed on the letterhead.
+    /// The issuer in a name you typed, when the paper had none the recipe could use ("Canara Statement Feb 2019"
+    /// teaches that Canara issues bank statements): the first one to three words, printed on the letterhead.
     public static func issuerFromRename(_ name: String, page: String) -> String? {
         let w = name.split(separator: " ").map(String.init)
         let top = String(page.prefix(letterhead))
