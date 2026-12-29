@@ -83,6 +83,18 @@ public struct Cluster: Identifiable, Hashable {
     public var memberIDs: [Int64]
     /// Members that only loosely fit (shown, but marked).
     public var weakIDs: Set<Int64> = []
+
+    /// The collection that took this one's place when files were sorted again: the same name with at least one of the same
+    /// files, or else the one that holds at least half of its files. Nil when it is really gone.
+    public static func successor(of old: Cluster, in now: [Cluster]) -> Cluster? {
+        let had = Set(old.memberIDs)
+        guard !had.isEmpty else { return nil }
+        let shared = now.map { c in (c, c.memberIDs.reduce(0) { $0 + (had.contains($1) ? 1 : 0) }) }.filter { $0.1 > 0 }
+        func most(_ list: [(Cluster, Int)]) -> (Cluster, Int)? { list.max { ($0.1, $1.0.id) < ($1.1, $0.0.id) } }
+        if let same = most(shared.filter { $0.0.label == old.label }) { return same.0 }
+        guard let best = most(shared), best.1 * 2 >= had.count else { return nil }
+        return best.0
+    }
 }
 
 public struct PlanOp: Identifiable, Hashable {

@@ -77,7 +77,14 @@ final class AppState: ObservableObject {
     private(set) var ai = OllamaClient()
 
     /// Which tab the People screen opens on: person, organisation or place.
-    @Published var peopleKind = "person"
+    @Published var peopleKind = "person" {
+        didSet { if oldValue != peopleKind { navChanged(place { $0.peopleKind = oldValue }) } }
+    }
+    /// Who People shows, which book is open in Collections (-1 is "Not in a collection") and which folder in Library. They are kept
+    /// here, not in the screens, so Back returns to them.
+    @Published var openName: Int64? { didSet { if oldValue != openName { navChanged(place { $0.openName = oldValue }) } } }
+    @Published var openBook: Int64? { didSet { if oldValue != openBook { navChanged(place { $0.openBook = oldValue }) } } }
+    @Published var openFolder: String? { didSet { if oldValue != openFolder { navChanged(place { $0.openFolder = oldValue }) } } }
     /// Who People should open on, and which collection Canvas should, when they were asked for by name.
     @Published var focusName: Int64?
     @Published var canvasWish: Int64?
@@ -88,13 +95,16 @@ final class AppState: ObservableObject {
         didSet {
             guard oldValue != section else { return }
             hoveredFileID = nil      // rows of the screen we left never report the pointer leaving
-            navChanged(NavPlace(section: oldValue, graphPath: graphPath, libraryGroup: libraryGroup, query: oldValue == .search ? query : ""))
+            navChanged(place { $0.section = oldValue; $0.query = oldValue == .search ? query : "" })
             guard !navigating else { return }
             // Switching screens closes the file details, unless the switch is to show that file
             // (it was picked a moment ago, as "Show in Library" does).
             if Date().timeIntervalSince(selectionChangedAt) > 0.3 { selectedFileID = nil }
             // Leaving the Graph starts it from the top next time; Back still returns to where it was.
             if oldValue == .graph { graphPath = [] }
+            if oldValue == .groups { openBook = nil }
+            if oldValue == .library { openFolder = nil }
+            if oldValue == .people { openName = nil }
         }
     }
     private var selectionChangedAt = Date.distantPast
@@ -107,12 +117,60 @@ final class AppState: ObservableObject {
         var libraryGroup: Int64?
         /// What was searched for, when the place is the search results, so Back and Forward bring it back.
         var query = ""
+        var peopleKind = "person"
+        var openName: Int64?
+        var openBook: Int64?
+        var openFolder: String?
     }
     @Published private(set) var backStack: [NavPlace] = []
     @Published private(set) var forwardStack: [NavPlace] = []
     private var navBefore: NavPlace?
     private var navigating = false
-    var navCurrent: NavPlace { NavPlace(section: section, graphPath: graphPath, libraryGroup: libraryGroup, query: section == .search ? query : "") }
+    var navCurrent: NavPlace {
+        NavPlace(section: section, graphPath: graphPath, libraryGroup: libraryGroup, query: section == .search ? query : "",
+                 peopleKind: peopleKind, openName: openName, openBook: openBook, openFolder: openFolder)
+    }
+    /// Where we are, except for what has just changed.
+    private func place(_ before: (inout NavPlace) -> Void) -> NavPlace { var p = navCurrent; before(&p); return p }
+    /// For what a screen picks by itself, such as the first name in People: not a step to go back over.
+    func quietly(_ work: () -> Void) { let was = navigating; navigating = true; work(); navigating = was }
+
+    /// Sorting again makes new rows for the same collections. Whatever is open, and every place Back leads to, follows them.
+    private func followBooks(from old: [Cluster]) {
+        let now = Dictionary(clusters.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let gone = Dictionary(old.filter { now[$0.id] == nil }.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        guard !gone.isEmpty, !clusters.isEmpty else { return }
+        var known: [Int64: Int64] = [:]
+        func new(_ id: Int64) -> Int64 {
+            guard let c = gone[id] else { return id }
+            if let k = known[id] { return k }
+            let to = Cluster.successor(of: c, in: clusters)?.id ?? id
+            known[id] = to
+            return to
+        }
+        func moved(_ p: NavPlace) -> NavPlace {
+            var p = p
+            p.openBook = p.openBook.map(new); p.libraryGroup = p.libraryGroup.map(new)
+            p.graphPath = p.graphPath.map { g in
+                switch g {
+                case .group(let id): return .group(new(id))
+                case .files(let id): return .files(new(id))
+                default: return g
+                }
+            }
+            return p
+        }
+        let here = moved(navCurrent)
+        quietly {
+            if openBook != here.openBook { openBook = here.openBook }
+            if libraryGroup != here.libraryGroup { libraryGroup = here.libraryGroup }
+            if graphPath != here.graphPath { graphPath = here.graphPath }
+        }
+        let back = backStack.map(moved), forward = forwardStack.map(moved)
+        if back != backStack { backStack = back }
+        if forward != forwardStack { forwardStack = forward }
+        navBefore = navBefore.map(moved)
+    }
 
     /// Several changes made together (say, a group and the screen it opens) count as one step.
     private func navChanged(_ before: NavPlace) {
@@ -144,6 +202,7 @@ final class AppState: ObservableObject {
         navigating = true
         libraryGroup = p.libraryGroup
         graphPath = p.graphPath
+        peopleKind = p.peopleKind; openName = p.openName; openBook = p.openBook; openFolder = p.openFolder
         if p.section == .search, !p.query.isEmpty { query = p.query }
         section = p.section
         navigating = false
@@ -219,7 +278,7 @@ final class AppState: ObservableObject {
     var setupPlan: [(name: String, mb: Double)] = []
     var ollamaStepDone = false
 
-    @Published var clusters: [Cluster] = [] { didSet { clustersRevision &+= 1 } }
+    @Published var clusters: [Cluster] = [] { didSet { clustersRevision &+= 1; followBooks(from: oldValue) } }
     private(set) var allClusters: [Cluster] = []
     /// The group picked out in the graph, if any.
     @Published var highlightedGroup: Int64?
@@ -292,7 +351,7 @@ final class AppState: ObservableObject {
     @Published var focusGroup: Int64?
     /// When set, Library lists only this group's files.
     @Published var libraryGroup: Int64? {
-        didSet { if oldValue != libraryGroup { navChanged(NavPlace(section: section, graphPath: graphPath, libraryGroup: oldValue, query: section == .search ? query : "")) } }
+        didSet { if oldValue != libraryGroup { navChanged(place { $0.libraryGroup = oldValue }) } }
     }
     /// The file under the pointer, so Space can preview it without a click first.
     var hoveredFileID: Int64?
@@ -531,10 +590,13 @@ final class AppState: ObservableObject {
 
     /// Bumped when something the Graph shows changes without changing groups or relationships.
     @Published var graphRevision = 0
+    /// Goes up now and then while files are being read, so People and Radar fill in as Sheaf goes.
+    @Published private(set) var readMark = 0
+    private var readMarkAt = (files: 0, date: Date.distantPast)
 
     /// Where the Graph is: empty for the overview of all groups, then each step taken.
     @Published var graphPath: [GraphPlace] = [] {
-        didSet { if oldValue != graphPath { navChanged(NavPlace(section: section, graphPath: oldValue, libraryGroup: libraryGroup, query: section == .search ? query : "")) } }
+        didSet { if oldValue != graphPath { navChanged(place { $0.graphPath = oldValue }) } }
     }
     /// The files the Graph is listing, in order, so arrow keys in Quick Look follow it.
     var graphOrder: [Int64] = []
@@ -567,12 +629,12 @@ final class AppState: ObservableObject {
     /// Only the names that are certain (see NameChecker), for the People screen. Worked out in the background and kept.
     /// The checked names if they are already worked out for the current files, without waiting.
     func cachedConfidentNames() -> GraphNames? {
-        guard let c = namesCache, c.key == "\(files.count)-\(graphRevision)" else { return nil }
+        guard let c = namesCache, c.key == "\(files.count)-\(graphRevision)-\(readMark)" else { return nil }
         return c.names
     }
 
     func confidentNames() async -> GraphNames {
-        let key = "\(files.count)-\(graphRevision)"
+        let key = "\(files.count)-\(graphRevision)-\(readMark)"
         if let c = namesCache, c.key == key { return c.names }
         let raw = await graphBundle().names
         let store = self.store
@@ -595,7 +657,7 @@ final class AppState: ObservableObject {
     /// Insights, names and bubble layout for the folder on screen, worked out off the main thread and
     /// kept until something changes, so moving between Overview, Collections and Graph is instant the second time.
     private var graphKey: String {
-        "\(relationships.count)-\(files.count)-\(clusters.map { "\($0.id):\($0.memberIDs.count)" }.joined(separator: ","))-\(selectedRoot ?? 0)-\(graphRevision)"
+        "\(relationships.count)-\(files.count)-\(clusters.map { "\($0.id):\($0.memberIDs.count)" }.joined(separator: ","))-\(selectedRoot ?? 0)-\(graphRevision)-\(readMark)"
     }
     /// The ready bundle if nothing changed since it was made, so a screen can fill in on its first frame.
     func graphBundleIfCached() -> GraphBundle? { graphCache.flatMap { $0.key == graphKey ? $0.bundle : nil } }
@@ -647,7 +709,7 @@ final class AppState: ObservableObject {
     func dismiss(_ s: GroupSuggestion) { try? store.dismissSuggestion(fileID: s.fileID, label: s.label); reload() }
 
     /// Opens Groups with one group expanded and in view.
-    func showGroup(_ id: Int64) { focusGroup = id; section = .groups }
+    func showGroup(_ id: Int64) { focusGroup = id; openBook = id; section = .groups }
 
     /// Opens Library showing just one group's files.
     func showInLibrary(group id: Int64) { libraryGroup = id; selectedFileID = nil; section = .library }
@@ -841,7 +903,7 @@ final class AppState: ObservableObject {
             relationships = everyEdge.filter { inScope.contains($0.a) && inScope.contains($0.b) }
         }
         if let h = highlightedGroup, !clusters.contains(where: { $0.id == h }) { highlightedGroup = nil }
-        if let g = libraryGroup, !clusters.contains(where: { $0.id == g }) { libraryGroup = nil }
+        if let g = libraryGroup, !clusters.contains(where: { $0.id == g }) { quietly { libraryGroup = nil } }
         transactions = tx
         if !roots.isEmpty { finish(.folder) }
         watcher?.watch(watchFolders ? roots.map { $0.path } : [])
@@ -1668,6 +1730,7 @@ final class AppState: ObservableObject {
             busy = false
             if !cancelFlag { UserDefaults.standard.set(false, forKey: "sheafRunActive") }
             resumedRun = false
+            if !summary.touched.isEmpty { graphRevision += 1 }      // names and dates from what was just read
             reload()
             finishedReading()
             // Collections made before the writing model arrived get their names now.
@@ -1750,6 +1813,11 @@ final class AppState: ObservableObject {
             if let everything, ticket == reloadTicket {
                 allFiles = Dictionary(uniqueKeysWithValues: everything.map { ($0.id, $0) })
                 files = selectedRoot == nil ? everything : everything.filter { $0.rootID == selectedRoot }
+                let read = everything.reduce(0) { $0 + ($1.status == .indexed ? 1 : 0) }
+                if section == .people || section == .radar, read != readMarkAt.files, Date().timeIntervalSince(readMarkAt.date) > 8 {
+                    readMarkAt = (read, Date())
+                    readMark += 1
+                }
             }
             let took = Date().timeIntervalSince(started)
             nextFileRefresh = Date().addingTimeInterval(max(1, took * 10))
@@ -1897,6 +1965,9 @@ final class AppState: ObservableObject {
     }
 
     // MARK: Organise
+
+    /// Reading, sorting, naming or setting up: an empty screen will fill by itself.
+    var stillWorking: Bool { !isSample && !roots.isEmpty && (busy || settingUp) }
 
     var organiseRoot: RootFolder? { roots.first { $0.id == selectedRoot } ?? roots.first }
 
@@ -2085,9 +2156,7 @@ final class AppState: ObservableObject {
     /// Moves every duplicate copy and leftover installer to the Trash, after the usual confirmation.
     func trashQuickWins() {
         guard let q = quickWins else { return }
-        askToTrash(q.trashIDs)
-        quickWins = nil
-        findQuickWins()
+        askToTrash(q.trashIDs)          // what is left to free is worked out again once they are gone
     }
 
 
@@ -2095,24 +2164,44 @@ final class AppState: ObservableObject {
     /// or from the Trash in Finder.
     func askToTrash(_ ids: [Int64]) {
         let list = ids.compactMap { allFiles[$0] }.filter { !$0.missing }
-        guard !list.isEmpty, !busy else { return }
+        guard !list.isEmpty else { return }
         Ask.run(list.count == 1 ? "Move “\(list[0].name)” to the Trash?" : "Move \(list.count) files to the Trash?",
                       "You can put \(list.count == 1 ? "it" : "them") back with Put Back, from History, or from the Trash in Finder. Sheaf never deletes files outright.",
                       confirm: "Move to Trash", art: .files(list.prefix(2).map(\.path))) { [weak self] in
-            guard let self, !busy else { return }
+            guard let self else { return }
             guard list.allSatisfy({ self.allFiles[$0.id]?.path == $0.path && self.allFiles[$0.id]?.missing == false }) else {
                 alert = "The files changed. Please review them again"
                 return
             }
-            trashConfirmed(list)
+            // Sheaf may be reading or naming meanwhile, and that can take a while: a file goes when you say so. Only a move that is
+            // under way is let finish first.
+            Task { @MainActor in
+                while self.changingFiles { try? await Task.sleep(for: .milliseconds(100)) }
+                self.trashConfirmed(list)
+            }
         }
+    }
+
+    /// Takes files off every list at once. The library is read again right after, but that can take a moment.
+    private func takeOffLists(_ gone: Set<Int64>) {
+        guard !gone.isEmpty else { return }
+        files.removeAll { gone.contains($0.id) }
+        for id in gone { allFiles[id] = nil }
+        hits.removeAll { gone.contains($0.file.id) }
+        clusters = clusters.map { c in var c = c; c.memberIDs.removeAll(where: gone.contains); return c }
     }
 
     private func trashConfirmed(_ list: [FileRecord]) {
         let store = self.store, ids = list.map(\.id), first = list[0].name
-        changeFiles("Moving files to the Trash", { try FileOperator(store: store).trash(fileIDs: ids) }) { [weak self] r in
+        changeFiles("Moving files to the Trash", { () -> (FileOperator.TrashResult, Set<Int64>) in
+            let r = try FileOperator(store: store).trash(fileIDs: ids)
+            return (r, Set(ids.filter { (try? store.file($0))?.missing == true }))
+        }) { [weak self] outcome in
             guard let self else { return }
+            let (r, gone) = outcome
             if let s = selectedFileID, ids.contains(s) { selectedFileID = nil }
+            takeOffLists(gone)
+            if quickWins != nil { quickWins = nil; findQuickWins() }
             graphRevision += 1
             reload()
             if r.trashed > 0 {
@@ -2120,7 +2209,7 @@ final class AppState: ObservableObject {
                 offerUndo(r.trashed == 1 ? "Moved “\(first)” to the Trash" : "Moved \(r.trashed) files to the Trash", action: "Put Back") { [weak self] in
                     self?.rollback(tx)
                 }
-                status = r.trashed == 1 ? "Moved 1 file to the Trash" : "Moved \(r.trashed) files to the Trash"
+                if !busy { status = r.trashed == 1 ? "Moved 1 file to the Trash" : "Moved \(r.trashed) files to the Trash" }
             }
             if !r.problems.isEmpty { alert = r.problems.joined(separator: "\n") }
         }
@@ -2149,7 +2238,8 @@ final class AppState: ObservableObject {
             interrupted.removeAll { $0 == tx }
             planID = nil; planOps = []
             reload()
-            status = r.restored == 1 ? "Put 1 file back where it was" : "Put \(r.restored) files back where they were"
+            if section == .search, !query.isEmpty { runSearch() }     // it belongs in the results again
+            if !busy { status = r.restored == 1 ? "Put 1 file back where it was" : "Put \(r.restored) files back where they were" }
             if !r.problems.isEmpty { alert = r.problems.joined(separator: "\n") }
         }
     }

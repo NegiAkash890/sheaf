@@ -458,6 +458,8 @@ public final class Indexer: @unchecked Sendable {
                              isCancelled: @escaping () -> Bool = { false }) async -> IndexSummary {
         var summary = IndexSummary()
         let pending = store.readable((try? store.pendingFiles()) ?? [])
+        /// Moved to the Trash since the list was made. It stays as it was, so it is read if it is put back.
+        func gone(_ f: FileRecord) -> Bool { (try? store.file(f.id))?.missing == true }
         // Pictures are looked at first, all together. On a small Mac the vision model and
         // the embedding model push each other out of memory, so alternating between them
         // for every file would reload a model each time.
@@ -465,12 +467,14 @@ public final class Indexer: @unchecked Sendable {
         let steps = pending.count + pictures.count
         for (i, f) in pictures.enumerated() {
             if isCancelled() { break }
+            if gone(f) { continue }
             progress(IndexProgress(done: i, total: steps, current: "Looking at " + f.name))
             let t0 = Date()
             looked[f.id] = await look(f)
             summary.lookSeconds += Date().timeIntervalSince(t0)
         }
         func failed(_ f: FileRecord, _ error: Error) {
+            if gone(f) { return }
             summary.failed += 1
             if summary.firstError == nil { summary.firstError = "\(error)" }
             try? store.setFailed(fileID: f.id, error: "\(error)")
@@ -483,6 +487,7 @@ public final class Indexer: @unchecked Sendable {
             var waiting = 0
             while next < pending.count, waiting < Indexer.batchPassages, !isCancelled() {
                 let f = pending[next]; next += 1
+                if gone(f) { continue }
                 progress(IndexProgress(done: pictures.count + next - 1, total: steps, current: f.name))
                 let t0 = Date()
                 do {
@@ -502,6 +507,7 @@ public final class Indexer: @unchecked Sendable {
                 let n = p.texts.count
                 let range = offset..<offset + n
                 offset += n
+                if gone(f) { continue }
                 do {
                     var v: [[Float]] = []
                     if n > 0 {

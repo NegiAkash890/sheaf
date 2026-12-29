@@ -14,7 +14,10 @@ struct GroupsView: View {
     @State private var stamping: Int64?
     @State private var dropTarget: Int64?
     /// The book that is open (-1 is "Not in a collection"). Nil shows the whole bookcase.
-    @State private var opened: Int64?
+    private var opened: Int64? {
+        get { state.openBook }
+        nonmutating set { state.openBook = newValue }
+    }
     @State private var lifeAreas = false
     @State private var groupFilter = ""
     @State private var cache = GroupsCache()
@@ -78,9 +81,11 @@ struct GroupsView: View {
 
     /// Opens a book, or the first one when there are only a few and nothing is open.
     func settle() {
-        if let id = opened, id != Self.looseID, openCluster == nil { opened = nil }
-        if opened == Self.looseID, loose.isEmpty { opened = nil }
-        if opened == nil, few { opened = shownClusters.first?.id ?? (loose.isEmpty ? nil : Self.looseID) }
+        state.quietly {
+            if let id = opened, id != Self.looseID, openCluster == nil { opened = nil }
+            if opened == Self.looseID, loose.isEmpty { opened = nil }
+            if opened == nil, few { opened = shownClusters.first?.id ?? (loose.isEmpty ? nil : Self.looseID) }
+        }
     }
 
     var loose: [FileRecord] {
@@ -145,7 +150,9 @@ struct GroupsView: View {
             HSplitView {
                 VStack(spacing: 0) {
                     if !picked.isEmpty { selectionBar }
-                    if state.clusters.isEmpty && loose.isEmpty {
+                    if state.clusters.isEmpty && state.stillWorking {
+                        WhileYouWait(coming: "Your collections appear here once the files are read.")
+                    } else if state.clusters.isEmpty && loose.isEmpty {
                         ContentUnavailableView {
                             Label("No collections yet", systemImage: "square.stack.3d.up")
                         } description: {
@@ -414,7 +421,8 @@ struct GroupsView: View {
     /// Opens the collection another screen asked for.
     func focus() {
         guard let g = state.focusGroup else { return }
-        groupFilter = ""; opened = g
+        groupFilter = ""
+        if opened != g { opened = g }
         state.focusGroup = nil
     }
 

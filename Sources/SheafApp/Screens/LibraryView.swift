@@ -85,7 +85,10 @@ struct LibraryView: View {
     @AppStorage("libraryLayout") private var layout = "folders"
     var asFolders: Bool { true }
     /// A folder opened by double-clicking it, as in Finder. Nil shows the top level.
-    @State private var openFolder: String?
+    private var openFolder: String? {
+        get { state.openFolder }
+        nonmutating set { state.openFolder = newValue }
+    }
     @State private var cache = NodeCache()
 
     var group: Cluster? { state.libraryGroup.flatMap { g in state.clusters.first { $0.id == g } } }
@@ -232,7 +235,7 @@ struct LibraryView: View {
           }
         }
         .navigationTitle("Library")
-        .onChange(of: state.selectedRoot) { openFolder = nil }
+        .onChange(of: state.selectedRoot) { state.quietly { openFolder = nil } }
         .onChange(of: LibraryNode.fileOrder(rows), initial: true) { _, ids in state.libraryOrder = ids }
     }
 

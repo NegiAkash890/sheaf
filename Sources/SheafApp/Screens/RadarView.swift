@@ -30,9 +30,11 @@ struct RadarView: View {
                 ProgressView().controlSize(.small).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if items.isEmpty {
                 InkHeader("Radar")
+                if state.stillWorking { WhileYouWait(coming: "Expiry and renewal dates appear here as your files are read.") } else {
                 ContentUnavailableView("No expiry dates found", systemImage: "calendar.badge.clock",
                     description: Text("Sheaf looks for words like “valid until”, “expiry date” or “renewal due” next to a date in files it has read."))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
             } else {
                 if let next { band(next) } else { InkHeader("Nothing coming up", detail: "Every date Sheaf found has passed") }
                 ScrollViewReader { proxy in
@@ -64,7 +66,7 @@ struct RadarView: View {
             }
         }
         .navigationTitle("Radar")
-        .task(id: "\(state.files.count)-\(state.graphRevision)") {
+        .task(id: "\(state.files.count)-\(state.graphRevision)-\(state.readMark)") {
             let store = state.store
             items = await Task.detached(priority: .userInitiated) { store.radar() }.value
             loaded = true

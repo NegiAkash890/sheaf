@@ -135,7 +135,9 @@ struct CanvasView: View {
           HStack(spacing: 0) {
             sidebar
             ZStack {
-                if state.clusters.isEmpty {
+                if state.clusters.isEmpty && state.stillWorking {
+                    WhileYouWait(coming: "The Canvas opens once there are collections.")
+                } else if state.clusters.isEmpty {
                     ContentUnavailableView("No collections yet", systemImage: "rectangle.connected.to.line.below",
                         description: Text("The Canvas shows one collection at a time. Once Sheaf has read a folder and grouped its files, pick a collection here to see where its files mention the same things."))
                 } else if loading {

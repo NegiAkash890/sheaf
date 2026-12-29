@@ -1,0 +1,80 @@
+import Foundation
+import Testing
+@testable import SheafCore
+
+private func books(_ list: [(Int64, String, [Int64])]) -> [Cluster] {
+    list.map { Cluster(id: $0.0, label: $0.1, description: "", rationale: "", memberIDs: $0.2) }
+}
+
+@Test func aBookIsFoundAgainAfterSorting() {
+    let old = books([(1, "Orbit Learning", [1, 2, 3, 4])])[0]
+    // The same name wins, even when another collection took more of the files.
+    #expect(Cluster.successor(of: old, in: books([(8, "Pottery", [1, 2, 3]), (9, "Orbit Learning", [4, 7])]))?.id == 9)
+    // A new name: the one that holds at least half of the files.
+    #expect(Cluster.successor(of: old, in: books([(8, "Courses", [1, 2, 9]), (9, "Pottery", [3])]))?.id == 8)
+    // Scattered, or the same name in another folder with none of its files: gone.
+    #expect(Cluster.successor(of: old, in: books([(8, "A", [1]), (9, "B", [2]), (10, "C", [3])])) == nil)
+    #expect(Cluster.successor(of: old, in: books([(8, "Orbit Learning", [20, 21])])) == nil)
+}
+
+private struct Fact { var name: String, size: Int64 = 1000, day: Double = 0 }
+
+private func facts(_ list: [Fact], now: Double = 1_767_000_000) throws -> [String] {
+    let s = makeStore()
+    let root = try s.addRoot(path: "/virtual")
+    for f in list {
+        let t = now - f.day * 86_400
+        _ = try s.upsertScanned(rootID: root, path: "/virtual/\(f.name)", name: f.name, ext: (f.name as NSString).pathExtension,
+                                size: f.size, mtime: t, ctime: t, uti: nil)
+    }
+    var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "UTC")!
+    return LibraryFacts.make(try s.files(), now: Date(timeIntervalSince1970: now), calendar: c)
+}
+
+@Test func factsAreTrueAndOnlyWhenTheySaySomething() throws {
+    #expect(try facts([Fact(name: "a.txt"), Fact(name: "b.txt")]).isEmpty)
+    #expect(try facts([Fact(name: "a.txt"), Fact(name: "b.txt"), Fact(name: "c.txt")]).isEmpty)
+
+    let found = try facts([Fact(name: "pottery notes.pdf", day: 2000), Fact(name: "kiln film.mov", size: 3_000_000_000, day: 3),
+                           Fact(name: "poster final.png"), Fact(name: "poster final 2.png"), Fact(name: "semifinals.txt"),
+                           Fact(name: "map (1).png"), Fact(name: "map copy.png")])
+    #expect(found.contains { $0.hasPrefix("Your oldest file here is from July 2020") && $0.contains("pottery notes.pdf") })
+    #expect(found.contains { $0.contains("kiln film.mov") })
+    #expect(found.contains("2 files here are called “final”."))
+    #expect(found.contains("2 file names end in “(1)”, “(2)” or “copy”."))
+    #expect(!found.contains { $0.contains("screenshots") })
+}
+
+@Test func aFolderCopiedInOneDayHasNoBusiestDay() throws {
+    #expect(!(try facts((0..<20).map { Fact(name: "page \($0) x.txt", day: 1) })).contains { $0.contains("busiest") })
+    let spread = (0..<6).map { Fact(name: "clay \($0) x.txt", day: 10) } + (0..<10).map { Fact(name: "glaze \($0) x.txt", day: 20 + Double($0)) }
+    #expect(try facts(spread).contains { $0.contains("busiest") && $0.contains("6 files") })
+}
+
+/// A file sent to the Trash while the rest are being read is left as it was: not read from an empty place, and not a failure.
+@Test func aFileTrashedWhileReadingIsLeftAlone() async throws {
+    let sb = try Sandbox(["a.txt", "b.txt"])
+    let ids = [try sb.id("a.txt"), try sb.id("b.txt")]
+    for id in ids { try sb.store.requeue(fileID: id) }
+    let fakeTrash = tempDir(), op = FileOperator(store: sb.store)
+    op.trashItem = { url in
+        let dst = fakeTrash.appendingPathComponent(url.lastPathComponent)
+        try FileManager.default.moveItem(at: url, to: dst)
+        return dst
+    }
+    var tx: Int64?
+    _ = await Indexer(store: sb.store, ai: OllamaClient()).indexPending(progress: { p in
+        // As the first file is reached, the second one is thrown away.
+        if tx == nil, p.current == "a.txt" || p.current == "b.txt" {
+            let other = p.current == "a.txt" ? ids[1] : ids[0]
+            tx = try? op.trash(fileIDs: [other]).txID
+        }
+    })
+    let after = try ids.compactMap { try sb.store.file($0) }
+    let gone = try #require(after.first { $0.missing })
+    #expect(gone.status == .pending && gone.error == nil)
+    let done = try #require(tx)
+    _ = try op.rollback(txID: done)
+    let waiting = try sb.store.pendingFiles().map(\.id)
+    #expect(waiting.contains(gone.id))
+}

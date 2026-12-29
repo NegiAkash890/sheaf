@@ -132,6 +132,12 @@ enum Snapshotter {
             state.status = "Naming collections: 5 of 6"; state.progress = 0.9
             try? await Task.sleep(nanoseconds: 3_500_000_000)
             capture(to: dir.appendingPathComponent("progress-late.png"))
+            // An empty screen while Sheaf works: a fact instead of nothing.
+            let shelf = state.clusters
+            state.clusters = []; state.section = .groups
+            try? await Task.sleep(nanoseconds: 2_500_000_000)
+            capture(to: dir.appendingPathComponent("working-collections.png"))
+            state.clusters = shelf; state.section = .overview
             state.busy = false; state.progress = nil
             // The menu bar panel and its icon, rendered in a plain window so they can be checked.
             state.query = "flight ticket"; state.runSearch()

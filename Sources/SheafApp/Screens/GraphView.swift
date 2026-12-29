@@ -260,7 +260,9 @@ struct GraphView: View {
                 panel.frame(minWidth: 260, idealWidth: 300, maxWidth: 380)
                 VStack(spacing: 0) {
                     topBar.zIndex(1)
-                    if rereading {
+                    if rereading && state.stillWorking {
+                        WhileYouWait(coming: "The map appears once the first files are read.")
+                    } else if rereading {
                         // Every file is being read again (new search model, or Rescan Everything): the map needs
                         // the new reading, so say so instead of showing an empty canvas.
                         ContentUnavailableView {

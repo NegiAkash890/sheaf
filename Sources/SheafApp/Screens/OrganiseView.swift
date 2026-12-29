@@ -98,6 +98,8 @@ struct OrganiseView: View {
             }
             if proposed.isEmpty && !state.offersWholeFolder && !state.clusters.isEmpty {
                 FirstFolder()
+            } else if proposed.isEmpty && state.clusters.isEmpty && state.stillWorking {
+                WhileYouWait(coming: "The plan is ready as soon as your collections are.")
             } else if proposed.isEmpty {
                 ContentUnavailableView {
                     Label(state.planID == nil ? "No plan yet" : "Nothing to move", systemImage: "folder.badge.gearshape")

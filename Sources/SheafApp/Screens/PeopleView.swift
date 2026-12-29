@@ -10,7 +10,12 @@ struct PeopleView: View {
     @State private var loaded = false
     var kind: String { get { state.peopleKind } nonmutating set { state.peopleKind = newValue } }
     @State private var filter = ""
-    @State private var chosen: Int64?
+    private var chosen: Int64? {
+        get { state.openName }
+        nonmutating set { state.openName = newValue }
+    }
+    /// The first name, when none is picked. Not a step for Back.
+    private func pickFirst() { state.quietly { chosen = entries.first?.id } }
     /// The line that mentions the chosen name, for each file where it is written out.
     @State private var lines: [Int64: MentionLine] = [:]
     @State private var openGroups: Set<Int64> = []
@@ -31,7 +36,8 @@ struct PeopleView: View {
     /// Opens on the name that was asked for from the quick panel or the search field.
     func takeFocus() {
         guard let id = state.focusName, names.names[id] != nil else { return }
-        filter = ""; chosen = id
+        filter = ""
+        state.quietly { chosen = id }
         DispatchQueue.main.async { state.focusName = nil }
     }
 
@@ -43,6 +49,8 @@ struct PeopleView: View {
                 SheafField(prompt: "Filter names", text: $filter).padding(.vertical, Gap.item)
                 if !loaded {
                     ProgressView().controlSize(.small).frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if names.files.isEmpty && state.stillWorking {
+                    Color.clear          // the other side says what is going on
                 } else if entries.isEmpty {
                     ContentUnavailableView(names.files.isEmpty ? "No names yet" : "No matches", systemImage: "person.crop.circle.badge.questionmark",
                                            description: Text(names.files.isEmpty ? "Names appear once Sheaf has read your files." : "Try another spelling."))
@@ -63,11 +71,11 @@ struct PeopleView: View {
             detail.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .navigationTitle("People")
-        .task(id: "\(state.files.count)-\(state.graphRevision)") {
+        .task(id: "\(state.files.count)-\(state.graphRevision)-\(state.readMark)") {
             names = await state.confidentNames()
             loaded = true
             takeFocus()
-            if chosen == nil || names.names[chosen ?? -1] == nil { chosen = entries.first?.id }
+            if chosen == nil || names.names[chosen ?? -1] == nil { pickFirst() }
         }
         .task(id: "\(chosen ?? 0)-\(loaded)-\(state.graphRevision)") {
             lines = [:]; openGroups = []
@@ -76,12 +84,12 @@ struct PeopleView: View {
             let found = await Task.detached(priority: .userInitiated) { store.mentionLines(of: name, in: files) }.value
             if !Task.isCancelled { lines = found }
         }
-        .onChange(of: kind) { _, k in if names.types[chosen ?? -1] != k { chosen = entries.first?.id } }
+        .onChange(of: kind) { _, k in if names.types[chosen ?? -1] != k { pickFirst() } }
         .onChange(of: state.focusName) { _, _ in takeFocus() }     // after the line above, so the name asked for wins
         .onAppear {
             if !loaded, let c = state.cachedConfidentNames() { names = c; loaded = true }
             takeFocus()
-            if chosen == nil { chosen = entries.first?.id }
+            if chosen == nil { pickFirst() }
         }
     }
 
@@ -156,6 +164,8 @@ struct PeopleView: View {
             .id(id)
         } else if !loaded {
             Color.clear
+        } else if names.files.isEmpty && state.stillWorking {
+            WhileYouWait(coming: "People, organisations and places appear here as your files are read.")
         } else {
             ContentUnavailableView("Pick a name", systemImage: "person.crop.rectangle.stack",
                                    description: Text("See every file that mentions them, across all your folders."))
