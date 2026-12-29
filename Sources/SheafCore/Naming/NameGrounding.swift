@@ -28,9 +28,9 @@ enum NameGrounding {
         return letters == 0 || latin * 10 >= letters * 8
     }
 
-    static func supported(name: String, page: String, fileName: String) -> Bool {
+    static func supported(name: String, page: String, fileName: String, alsoKinds: Set<String> = []) -> Bool {
         guard enabled, mostlyLatin(page) else { return true }
-        let own = words(name).filter { !kindWords.contains($0) }
+        let own = words(name).filter { !kindWords.contains($0) && !alsoKinds.contains($0) }
         if own.isEmpty { return true }
         let have = Set(words(page + " " + fileName))
         let found = own.filter { w in

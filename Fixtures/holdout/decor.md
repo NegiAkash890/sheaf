@@ -1,0 +1,1 @@
+Wedding decor: marigold strings at the hall gate, white drapes on stage, brass lamps on each table. Florist wants 20 percent advance.

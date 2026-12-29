@@ -148,8 +148,12 @@ public final class Indexer: @unchecked Sendable {
 
     /// The free-form name for a file's text (one model call), without saving it. Your latest renames of files
     /// without a recipe go in as examples, after the built-in ones, so names follow your way of writing them.
-    public func freeFormName(text: String) async throws -> String? {
+    public func freeFormName(text: String, fileName: String = "") async throws -> String? {
         let body = text.components(separatedBy: "\n").filter { !$0.hasPrefix("Shows:") }.joined(separator: "\n")
+        if ai.chatModel == AppleModel.name, AppleNames.on {
+            let name = try await AppleNames.name(for: body.isEmpty ? text : body, fileName: fileName, yours: store.nameExamples().map(\.name), ai: ai)
+            return name.map { PathSafety.sanitizeComponent(Indexer.tidyName(PathSafety.spaced($0))) }.flatMap { $0.isEmpty ? nil : $0 }
+        }
         let yours = store.nameExamples().map { (user: "Content:\n" + $0.excerpt, assistant: "{\"name\": \"" + $0.name.replacingOccurrences(of: "\"", with: "") + "\"}") }
         let j = try await ai.generateJSON(
             system: Indexer.renameSystem, user: "Content:\n\(body.isEmpty ? text : body)",
@@ -164,28 +168,33 @@ public final class Indexer: @unchecked Sendable {
     @discardableResult
     public func suggestName(fileID: Int64) async throws -> Bool {
         guard let f = try store.file(fileID), f.status == .indexed, f.extractMethod != "metadata", f.suggestedName == nil else { return false }
-        let text = try store.excerpt(fileID: fileID, maxChars: 900)
-        guard !text.isEmpty else { return false }
+        guard let n = try await proposeName(f) else { return false }
+        if n.source == "labels" { try store.saveSuggestedName(fileID: fileID, n.name) }
+        else { try store.saveSuggestedName(fileID: fileID, n.name, source: n.source, values: n.values) }
+        return true
+    }
+
+    /// The name `suggestName` would save, without saving it. `source` says how it was made: from a picture's labels, by a recipe, or
+    /// by the writing model.
+    public func proposeName(_ f: FileRecord) async throws -> (name: String, source: String, values: String?)? {
+        let text = try store.excerpt(fileID: f.id, maxChars: 900)
+        guard !text.isEmpty else { return nil }
         switch Indexer.labelOnly(text) {
-        case .name(let n): try store.saveSuggestedName(fileID: fileID, PathSafety.sanitizeComponent(n)); return true
-        case .nothingSpecific: return false
+        case .name(let n): return (PathSafety.sanitizeComponent(n), "labels", nil)
+        case .nothingSpecific: return nil
         case .notLabels: break
         }
         // A kind of paper with a name recipe ("ITR AY 2024-25") is named from values read off the page; the
         // free-form name below is the fallback when the page does not give them.
-        let page = (try? store.excerpt(fileID: fileID, maxChars: 3000)) ?? text
-        if let r = await recipeName(fileName: f.name, page: page) {
-            try store.saveSuggestedName(fileID: fileID, r.name, source: "recipe", values: r.json)
-            return true
-        }
-        guard let name = try await freeFormName(text: text) else { return false }
+        let page = (try? store.excerpt(fileID: f.id, maxChars: 3000)) ?? text
+        if let r = await recipeName(fileName: f.name, page: page) { return (r.name, "recipe", r.json) }
+        guard let name = try await freeFormName(text: text, fileName: f.name) else { return nil }
         // A name the file does not support is dropped: the file keeps the name it has.
-        guard NameGrounding.supported(name: name, page: page, fileName: f.name) else {
+        guard NameGrounding.supported(name: name, page: page, fileName: f.name, alsoKinds: ai.chatModel == AppleModel.name && AppleNames.on ? AppleNames.kindWords : []) else {
             FileHandle.standardError.write(Data("[grounding] dropped '\(name)' for \(f.name)\n".utf8))
-            return false
+            return nil
         }
-        try store.saveSuggestedName(fileID: fileID, name, source: "model")
-        return true
+        return (name, "model", nil)
     }
 
     /// Writes a summary for a file that has already been read. Uses the stored passages,

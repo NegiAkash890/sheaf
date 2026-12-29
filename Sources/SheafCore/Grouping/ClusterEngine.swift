@@ -66,6 +66,22 @@ public final class ClusterEngine: @unchecked Sendable {
         }.joined(separator: " ")
     }
 
+    /// "GOA TRIP" -> "Goa Trip" and "FOOD Recipes" -> "Food Recipes" when the files themselves do not shout these words; "PAN Card"
+    /// and "EPFO Passbook" keep their capitals, because the files write them so.
+    static func quiet(_ label: String, text: String) -> String {
+        var count: [String: Int] = [:]
+        for w in text.split(whereSeparator: { !$0.isLetter }) { count[String(w), default: 0] += 1 }
+        return label.split(separator: " ").map { part -> String in
+            let w = String(part)
+            guard w.count >= 3, w.allSatisfy(\.isLetter), w == w.uppercased(), w != w.lowercased() else { return w }
+            let shouted = count[w] ?? 0, named = count[w.capitalized] ?? 0, plain = count[w.lowercased()] ?? 0
+            return (w.count == 3 ? named > shouted : shouted == 0 || named + plain > shouted) ? w.capitalized : w
+        }.joined(separator: " ")
+    }
+    private func ownWords(_ members: [FileRecord]) -> String {
+        members.prefix(12).map { $0.name + " " + ((try? store.excerpt(fileID: $0.id, maxChars: 500)) ?? "") }.joined(separator: " ")
+    }
+
     /// A file name is not a collection name ("play.py", "hierarchy.xml").
     static func looksLikeFileName(_ label: String) -> Bool {
         label.range(of: "\\.[A-Za-z0-9]{1,5}$", options: .regularExpression) != nil && !label.contains(" ")
@@ -217,6 +233,9 @@ public final class ClusterEngine: @unchecked Sendable {
     /// `sure` holds only the kinds there is no doubt about; `kinds` holds every guess.
     static let jobPapers = Employer.papers
     static let taxPapers: Set<String> = ["form 16", "form 130", "tax return", "payslip"]
+    /// Papers for one tax return. There is often just one of each, and one alone is no pile, so together they are.
+    static let taxShelf: Set<String> = ["form 16", "form 130", "tax return", "tax statement", "tax saving proof", "salary tax certificate",
+                                        "tax payment", "tax withholding", "tax assessment", "contractor tax", "investment tax"]
 
     static func sortByKind(_ groups: [[Int64]], kinds: [Int64: String], sure: [Int64: String]) -> (groups: [[Int64]], moved: Set<Int64>, leftOut: Set<Int64>) {
         // What a collection plainly is: six in ten of its files are of one kind.
@@ -224,6 +243,10 @@ public final class ClusterEngine: @unchecked Sendable {
             let count = Dictionary(grouping: g.compactMap { kinds[$0] }, by: { $0 }).mapValues(\.count)
             guard let top = count.max(by: { ($0.value, $1.key) < ($1.value, $0.key) }), top.value * 10 >= g.count * 6 else { return nil }
             return top.key
+        }
+        // A pile of mixed tax papers is plainly that, though no one kind makes up most of it.
+        let mixedTax: [Bool] = groups.indices.map { i in
+            main[i] == nil && groups[i].filter { f in kinds[f].map { taxShelf.contains($0) } ?? false }.count * 10 >= groups[i].count * 6
         }
         var home: [String: Int] = [:]
         for i in groups.indices {
@@ -236,22 +259,32 @@ public final class ClusterEngine: @unchecked Sendable {
             // An offer letter, its payslips and the experience letter are one job: they stay together.
             let job = g.filter { f in kinds[f].map { jobPapers.contains($0) } ?? false }.count * 2 >= g.count
             for f in g {
-                guard let k = sure[f], DocKind.ownShelf.contains(k), k != main[i], !(job && jobPapers.contains(k)) else { continue }
+                guard let k = sure[f], DocKind.ownShelf.contains(k), k != main[i], !(job && jobPapers.contains(k)),
+                      !(mixedTax[i] && taxShelf.contains(k)) else { continue }
                 strays[k, default: []].append((f, i))
             }
         }
         var out = groups
         var moved = Set<Int64>(), leftOut = Set<Int64>()
+        let loneTax = strays.keys.sorted().filter { taxShelf.contains($0) && home[$0] == nil && strays[$0]!.count < 2 }.map { strays[$0]![0] }
+        let taxHome = groups.indices.filter { mixedTax[$0] }.max { groups[$0].count < groups[$1].count }
         for kind in strays.keys.sorted() {
             let list = strays[kind]!
             if home[kind] == nil && list.count < 2 {
                 let s = list[0]
+                if taxShelf.contains(kind), taxHome != nil || loneTax.count >= 2 { continue }
                 if main[s.from] != nil || taxPapers.contains(kind) { leftOut.insert(s.file) }
                 continue
             }
             for s in list { out[s.from].removeAll { $0 == s.file } }
             let files = list.map(\.file)
             if let h = home[kind] { out[h] = (out[h] + files).sorted() } else { out.append(files.sorted()) }
+            moved.formUnion(files)
+        }
+        if taxHome != nil || loneTax.count >= 2 {
+            for s in loneTax { out[s.from].removeAll { $0 == s.file } }
+            let files = loneTax.map(\.file)
+            if let h = taxHome { out[h] = (out[h] + files).sorted() } else { out.append(files.sorted()) }
             moved.formUnion(files)
         }
         return (out.filter { $0.count >= 2 }, moved, leftOut)
@@ -339,7 +372,13 @@ public final class ClusterEngine: @unchecked Sendable {
         return g.count - odd.count >= 2 ? odd : []
     }
 
-    public static func communities(nodes: [Int64], edges: [Pair: Double]) -> [[Int64]] {
+    /// How readily two piles are kept apart while files gather. 1 is the textbook value, and in a library with a few large themes it
+    /// joins piles that only share some everyday words (a photo of a car bill and the rent papers). Measured on three made-up
+    /// folders: anything from 1.5 to 2 does better than 1, also when every link is nudged at random.
+    /// `SHEAF_FINENESS` sets it for a comparison.
+    public static var fineness: Double { ProcessInfo.processInfo.environment["SHEAF_FINENESS"].flatMap(Double.init) ?? 1.6 }
+
+    public static func communities(nodes: [Int64], edges: [Pair: Double], fineness: Double = 1) -> [[Int64]] {
         var adj: [Int64: [(Int64, Double)]] = [:]
         var degree: [Int64: Double] = [:]
         var m2 = 0.0
@@ -363,9 +402,9 @@ public final class ClusterEngine: @unchecked Sendable {
                 for (o, w) in nb where o != n { toComm[comm[o]!, default: 0] += w }
                 tot[cur, default: 0] -= k
                 var best = cur
-                var bestGain = (toComm[cur] ?? 0) - (tot[cur] ?? 0) * k / m2
+                var bestGain = (toComm[cur] ?? 0) - fineness * (tot[cur] ?? 0) * k / m2
                 for c in toComm.keys.sorted() {
-                    let gain = toComm[c]! - (tot[c] ?? 0) * k / m2
+                    let gain = toComm[c]! - fineness * (tot[c] ?? 0) * k / m2
                     if gain > bestGain + 1e-12 { best = c; bestGain = gain }
                 }
                 tot[best, default: 0] += k
@@ -601,12 +640,20 @@ public final class ClusterEngine: @unchecked Sendable {
         - description: one sentence describing what the group contains.
         - rationale: one sentence explaining what ties these files together.
         """
+        // Apple's model names a group after its first file unless it has said what they all have in common first.
+        let apple = ai.chatModel == AppleModel.name && AppleNames.on
+        var schema = ClusterEngine.schema
+        if apple {
+            schema["properties"] = ((schema["properties"] as? [String: Any]) ?? [:]).merging(["in_common": ["type": "string"]]) { a, _ in a }
+            schema["required"] = ["in_common", "label", "description", "rationale"]
+        }
         let j = try await ai.generateJSON(
             system: "You name groups of related files for a private, on-device file organiser. Be specific and literal. Reply in JSON.",
-            user: user, schema: ClusterEngine.schema, maxTokens: 200)
+            user: apple ? user + "\n- in_common: written first, a few plain words on what nearly all of these files have in common. The label says the same thing in 1 to 3 words." : user,
+            schema: schema, maxTokens: apple ? 260 : 200)
         var label = ClusterEngine.capWords(PathSafety.sanitizeComponent(PathSafety.spaced(((j["label"] as? String) ?? "").replacingOccurrences(of: "-", with: " "))))
         // People's names ("Riya Kapoor's Files", "Ramesh Singh Rao's") say nothing about a group: take them off.
-        label = tidy(label) ?? ClusterEngine.kindLabel(members.map(\.id), kinds: memberKinds(members))
+        label = tidy(label).map { ClusterEngine.quiet($0, text: ownWords(members)) } ?? ClusterEngine.kindLabel(members.map(\.id), kinds: memberKinds(members))
         let kinds = memberKinds(members)
         if ClusterEngine.looksLikeFileName(label) { label = ClusterEngine.kindLabel(members.map(\.id), kinds: kinds) }
         if !ClusterEngine.isTrue(label, ids: members.map(\.id), kinds: kinds) {
@@ -689,6 +736,9 @@ public final class ClusterEngine: @unchecked Sendable {
             }
             let label = ClusterEngine.kindLabel(members.map(\.id), kinds: kinds)
             if label != "Related Files" { return (label, "\(members.count) \(label.lowercased()).") }
+        }
+        if members.filter({ f in kinds[f.id].map { ClusterEngine.taxShelf.contains($0) } ?? false }).count * 10 >= members.count * 7 {
+            return ("Tax Papers", "\(members.count) papers for your taxes.")
         }
         // Logs are what a program wrote down, not its source.
         if members.filter({ $0.ext.lowercased() == "log" }).count * 10 >= members.count * 7 {
@@ -797,7 +847,7 @@ public final class ClusterEngine: @unchecked Sendable {
         for item in (j["groups"] as? [[String: Any]]) ?? [] {
             guard let n = (item["group"] as? NSNumber)?.intValue, n >= 1, n <= groups.count else { continue }
             var label = ClusterEngine.capWords(PathSafety.sanitizeComponent(PathSafety.spaced(((item["label"] as? String) ?? "").replacingOccurrences(of: "-", with: " "))))
-            label = tidy(label) ?? ClusterEngine.kindLabel(groups[n - 1].members.map(\.id), kinds: memberKinds(groups[n - 1].members))
+            label = tidy(label).map { ClusterEngine.quiet($0, text: ownWords(groups[n - 1].members)) } ?? ClusterEngine.kindLabel(groups[n - 1].members.map(\.id), kinds: memberKinds(groups[n - 1].members))
             if ClusterEngine.looksLikeFileName(label) { continue }
             if !ClusterEngine.isTrue(label, ids: groups[n - 1].members.map(\.id), kinds: memberKinds(groups[n - 1].members)) { continue }
             guard !label.isEmpty else { continue }
@@ -868,7 +918,7 @@ public final class ClusterEngine: @unchecked Sendable {
         let reserved = excluded.union(anchored.joined())
         let edges = reserved.isEmpty ? allEdges : allEdges.filter { !reserved.contains($0.key.a) && !reserved.contains($0.key.b) }
         let nodes = files.keys.filter { !reserved.contains($0) }
-        let communities = ClusterEngine.communities(nodes: nodes, edges: edges).filter { $0.count >= 2 }
+        let communities = ClusterEngine.communities(nodes: nodes, edges: edges, fineness: ClusterEngine.fineness).filter { $0.count >= 2 }
         let graded = ClusterEngine.refine(communities, edges: edges, splitAbove: split, thin: thin, kinds: kinds)
         let apart = ClusterEngine.sortByKind(graded.groups, kinds: kinds, sure: sure)
         var keys: [[Int64]: String] = [:]
@@ -1015,7 +1065,7 @@ public final class ClusterEngine: @unchecked Sendable {
         let unnamed = try store.clusters().filter { $0.label.isEmpty }.sorted { $0.memberIDs.count > $1.memberIDs.count }
         // Six groups per call to the writing model; a group the batch could not name is named on its own.
         var named: [Int64: (String, String, String)] = [:]
-        let batchSize = ProcessInfo.processInfo.environment["SHEAF_NAME_BATCH"].flatMap(Int.init) ?? 6
+        let batchSize = ProcessInfo.processInfo.environment["SHEAF_NAME_BATCH"].flatMap(Int.init) ?? (ai.chatModel == AppleModel.name ? 1 : 6)   // Apple's model mixes groups up when asked about several
         func inputs(_ c: Cluster) -> (members: [FileRecord], shared: [String]) {
             let set = Set(c.memberIDs)
             let shared = entityIndex.filter { Set($0.value).intersection(set).count >= max(2, set.count / 2) }

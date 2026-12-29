@@ -1,0 +1,1 @@
+Bluefin call notes: owner wants the subscription box on the home page, darker roast photos, faster checkout.

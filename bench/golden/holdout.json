@@ -1,0 +1,160 @@
+{
+ "note": "Made-up folder for checking that a grouping change works on files it was not tuned on. Sheaf never sees this file.",
+ "themes": {
+  "visa": [
+   "Untitled document (3).txt",
+   "insurance_0912.txt",
+   "checklist.md",
+   "booking-88213.txt",
+   "appt.txt"
+  ],
+  "wedding": [
+   "final list v4.csv",
+   "quote-2291.txt",
+   "menu ideas.txt",
+   "songs.txt",
+   "decor.md"
+  ],
+  "college project": [
+   "ppt outline.txt",
+   "survey responses.csv",
+   "Doc1.txt",
+   "bom.csv",
+   "guide comments.txt"
+  ],
+  "client work": [
+   "inv-014.txt",
+   "sow_signed.txt",
+   "feedback call.md",
+   "copy deck.txt"
+  ],
+  "tax": [
+   "form 16 ay26.txt",
+   "26AS.txt",
+   "elss_proof.txt",
+   "ca note.txt"
+  ],
+  "bike": [
+   "jobcard.txt",
+   "policy_bk.txt",
+   "puc.txt"
+  ],
+  "health": [
+   "report_7781.txt",
+   "rx.txt",
+   "physio plan.txt"
+  ],
+  "recipes": [
+   "asdf.txt",
+   "mom.txt",
+   "new note 7.txt"
+  ]
+ },
+ "alone": [
+  "wifi.txt",
+  "books.txt",
+  "gym.csv",
+  "scooter ad.txt",
+  "chess.txt",
+  "plants.txt"
+ ],
+ "folder": "holdout",
+ "group_names": {
+  "visa": {
+   "ideal": "Portugal Visa",
+   "ok": [
+    "Schengen Visa",
+    "Portugal Trip",
+    "Visa Papers"
+   ]
+  },
+  "wedding": {
+   "ideal": "Wedding Reception",
+   "ok": [
+    "Wedding Plans",
+    "Wedding Planning"
+   ]
+  },
+  "college project": {
+   "ideal": "Solar Pump Project",
+   "ok": [
+    "Solar Water Pump",
+    "Capstone Project"
+   ]
+  },
+  "client work": {
+   "ideal": "Bluefin Coffee Website",
+   "ok": [
+    "Bluefin Coffee",
+    "Bluefin Coffee Roasters"
+   ]
+  },
+  "tax": {
+   "ideal": "Tax Papers",
+   "ok": [
+    "Income Tax",
+    "Tax Documents"
+   ]
+  },
+  "bike": {
+   "ideal": "Bike Papers",
+   "ok": [
+    "Royal Enfield Papers",
+    "Vehicle Papers"
+   ]
+  },
+  "health": {
+   "ideal": "Medical Papers",
+   "ok": [
+    "Health Records"
+   ]
+  },
+  "recipes": {
+   "ideal": "Recipes",
+   "ok": [
+    "Family Recipes"
+   ]
+  }
+ },
+ "file_names": {
+  "Untitled document (3).txt": "Portugal Visa Cover Letter",
+  "insurance_0912.txt": "Travel Insurance Certificate",
+  "checklist.md": "Schengen Visa Checklist",
+  "booking-88213.txt": "Porto Guesthouse Booking",
+  "appt.txt": "Portugal Visa Appointment",
+  "final list v4.csv": "Wedding Guest List",
+  "quote-2291.txt": "Lotus Hall Banquet Quotation",
+  "menu ideas.txt": "Reception Dinner Menu",
+  "songs.txt": "Sangeet Night Playlist",
+  "decor.md": "Wedding Decor",
+  "ppt outline.txt": "Solar Pump Presentation Outline",
+  "survey responses.csv": "Farmer Pump Survey",
+  "Doc1.txt": "Solar Irrigation Literature Review",
+  "bom.csv": "Solar Pump Parts List",
+  "guide comments.txt": "Prof Kulkarni Comments",
+  "inv-014.txt": "Bluefin Coffee Invoice",
+  "sow_signed.txt": "Bluefin Statement Of Work",
+  "feedback call.md": "Bluefin Call Notes",
+  "copy deck.txt": "Bluefin Home Page Copy",
+  "form 16 ay26.txt": "Form 16 Harbor Systems",
+  "26AS.txt": "Form 26AS Tax Statement",
+  "elss_proof.txt": "ELSS Investment Proof",
+  "ca note.txt": "Accountant Tax Note",
+  "jobcard.txt": "Royal Enfield Service Card",
+  "policy_bk.txt": "Two Wheeler Insurance Policy",
+  "puc.txt": "Pollution Certificate",
+  "report_7781.txt": "Blood Test Report",
+  "rx.txt": "Vitamin D Prescription",
+  "physio plan.txt": "Back Pain Physiotherapy Plan",
+  "asdf.txt": "Misal Pav Recipe",
+  "mom.txt": "Puran Poli Recipe",
+  "new note 7.txt": "Cold Coffee Recipe",
+  "wifi.txt": "Router Setup",
+  "books.txt": "Reading List",
+  "gym.csv": "Gym Workout Log",
+  "scooter ad.txt": "Study Table Sale Ad",
+  "chess.txt": "Chess Opening Notes",
+  "plants.txt": "Plant Care Notes"
+ },
+ "queries": []
+}

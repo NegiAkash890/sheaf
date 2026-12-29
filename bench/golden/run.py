@@ -5,13 +5,14 @@ Writes bench/golden/runs/<label>.json with every group, name and search result, 
 import itertools, json, os, re, shutil, sqlite3, subprocess, sys, time
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 CLI = os.path.join(ROOT, ".build/debug/sheaf-cli")
-G = json.load(open(os.path.join(ROOT, "bench/golden/golden.json")))
+SET = os.environ.get("SHEAF_SET", "golden")   # "holdout" is a second made-up folder that nothing was tuned on
+G = json.load(open(os.path.join(ROOT, "bench/golden", SET + ".json")))
 label, chat = sys.argv[1], sys.argv[2]
 embed = sys.argv[3] if len(sys.argv) > 3 else "embeddinggemma-2:270m-q8_0-text"
-slug = re.sub(r"[^a-z0-9]+", "-", label.lower()).strip("-")
+slug = re.sub(r"[^a-z0-9]+", "-", label.lower()).strip("-") + ("" if SET == "golden" else "-" + SET)
 work = "/tmp/sheaf-golden-" + slug
 shutil.rmtree(work, ignore_errors=True); os.makedirs(work)
-shutil.copytree(os.path.join(ROOT, "Fixtures/golden-folder"), work + "/files")
+shutil.copytree(os.path.join(ROOT, "Fixtures/" + G.get("folder", "golden-folder")), work + "/files")
 db = work + "/g.sqlite"
 env = dict(os.environ, SHEAF_EMBED_MODEL=embed, SHEAF_CHAT_MODEL="granite3.3:2b" if chat == "keywords" else chat)
 if chat == "keywords": env["SHEAF_NAMER"] = "keywords"
@@ -86,7 +87,7 @@ for q, want, kind in G["queries"]:
     wb = {os.path.basename(w) for w in want}
     rank = next((i + 1 for i, t in enumerate(top) if t in wb), None)
     qres.append({"q": q, "kind": kind, "want": want, "top": top, "rank": rank})
-def sc(rs): return {"n": len(rs), "recall@1": round(sum(r["rank"] == 1 for r in rs) / len(rs), 3), "mrr": round(sum(1 / r["rank"] for r in rs if r["rank"]) / len(rs), 3)}
+def sc(rs): return {"n": 0} if not rs else {"n": len(rs), "recall@1": round(sum(r["rank"] == 1 for r in rs) / len(rs), 3), "mrr": round(sum(1 / r["rank"] for r in rs if r["rank"]) / len(rs), 3)}
 kinds = sorted({r["kind"] for r in qres})
 res = {"label": label, "namer": chat, "embed": embed, "index_seconds": round(t_index), "rename_seconds": round(t_rename), "chat_ram_mb": mem_mb,
        "groups_found": len(groups), "pair_precision": round(P, 3), "pair_recall": round(Rc, 3), "pair_f1": round(F1, 3), "confidence": tier_acc, "loners_grouped": noise_grouped, "ambiguous_landed": ambiguous,

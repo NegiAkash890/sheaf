@@ -3,6 +3,9 @@
 ## 0.1.9 (coming next)
 
 - Apple Intelligence can be the writing model, with nothing to download. Choose it in Settings, on a Mac with macOS 26 or later and Apple Intelligence turned on. Search still uses Sheaf's own model.
+- Collections mix fewer unrelated files: a photo of a car bill no longer lands with the rent papers.
+- Lone tax papers find each other: one Form 16, one tax return and one investment proof make a collection called Tax Papers.
+- Collection names no longer come out in capitals.
 
 ## 0.1.8 (2026-12-29)
 

@@ -1,0 +1,1 @@
+Router admin page is 192.168.1.1. Reset with a pin for ten seconds. Guest network is on the second floor.

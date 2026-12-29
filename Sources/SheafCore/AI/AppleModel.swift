@@ -59,10 +59,14 @@ public enum AppleModel {
         #endif
     }
 
-    static func text(system: String, user: String, maxTokens: Int) async throws -> String {
+    /// `relaxed` is Apple's own setting for rewording text a person already has: fewer everyday papers are turned down.
+    static func text(system: String, user: String, maxTokens: Int, relaxed: Bool = false) async throws -> String {
         #if canImport(FoundationModels)
         guard #available(macOS 26.0, *), state == .ready else { throw AIError("Apple Intelligence is not ready. \(state.advice)") }
-        do { return try await LanguageModelSession(instructions: system).respond(to: user, options: options(maxTokens)).content }
+        do {
+            let model = relaxed ? SystemLanguageModel(guardrails: .permissiveContentTransformations) : .default
+            return try await LanguageModelSession(model: model, instructions: system).respond(to: user, options: options(maxTokens)).content
+        }
         catch { throw plain(error) }
         #else
         throw AIError("Apple Intelligence is not ready. \(state.advice)")

@@ -209,3 +209,14 @@ private func read(_ store: Store, _ id: Int64, _ text: String) throws {
 @Test func aCertificateOfAchievementIsACourseCertificate() {
     #expect(DocKind.guess(name: "11.png", text: "Certificate of Achievement\nThis is awarded to Riya Kapoor") == "course certificate")
 }
+
+@Test func loneTaxPapersFindEachOther() {
+    // One of each, spread over rent papers and a job: together they are a pile, alone they are not.
+    let kinds: [Int64: String] = [1: "rent receipt", 2: "rent receipt", 3: "tax return", 4: "tax saving proof", 11: "form 16"]
+    let r = sorted([[1, 2, 3, 4], [11, 12, 13, 14]], kinds)
+    #expect(Set(r.groups) == Set([[1, 2], [12, 13, 14], [3, 4, 11]]))
+    #expect(r.moved == [3, 4, 11] && r.leftOut.isEmpty)
+    // A pile of mixed tax papers is left whole, and a stray joins it.
+    let mixed: [Int64: String] = [1: "form 16", 2: "tax statement", 3: "tax return", 21: "tax saving proof"]
+    #expect(Set(sorted([[1, 2, 3, 4], [20, 21, 22, 23]], mixed).groups) == Set([[1, 2, 3, 4, 21], [20, 22, 23]]))
+}

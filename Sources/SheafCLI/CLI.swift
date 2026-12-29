@@ -159,7 +159,7 @@ struct CLI {
             let t1 = Date()
             let files = Dictionary(uniqueKeysWithValues: try store.files().filter { $0.status == .indexed }.map { ($0.id, $0) })
             let plain = RelationshipEngine.combinedEdges(try store.allRelationships().filter { files[$0.a] != nil && files[$0.b] != nil })
-            let raw = ClusterEngine.communities(nodes: Array(files.keys), edges: plain)
+            let raw = ClusterEngine.communities(nodes: Array(files.keys), edges: plain, fineness: ClusterEngine.fineness)
             let g = ClusterEngine.refine(raw, edges: plain, splitAbove: 40)
             let t2 = Date()
             print(String(format: "files %d, pairs %d, connections %.1fs, grouping %.1fs, groups %d", files.count, plain.count, t1.timeIntervalSince(t0), t2.timeIntervalSince(t1), g.groups.count))
@@ -170,7 +170,7 @@ struct CLI {
             for f in files.values { if let k = DocKind.guess(name: f.name, text: (try? store.excerpt(fileID: f.id, maxChars: 1500)) ?? "") { kinds[f.id] = k } }
             let plain = RelationshipEngine.combinedEdges(try store.allRelationships().filter { files[$0.a] != nil && files[$0.b] != nil })
             let edges = ProcessInfo.processInfo.environment["SHEAF_KINDS"] == "0" ? plain : DocKind.adjust(plain, kinds: kinds)
-            let raw = ClusterEngine.communities(nodes: Array(files.keys), edges: edges)
+            let raw = ClusterEngine.communities(nodes: Array(files.keys), edges: edges, fineness: ClusterEngine.fineness)
             let split = ProcessInfo.processInfo.environment["SHEAF_DETAIL"] == "detailed" ? 16 : 40
             let g = ClusterEngine.refine(raw, edges: edges, splitAbove: split)
             print("kinds found: \(kinds.count) files; " + Dictionary(grouping: kinds.values, by: { $0 }).map { "\($0.key) \($0.value.count)" }.sorted().joined(separator: ", "))
@@ -231,6 +231,29 @@ struct CLI {
             guard let tid = a.first.flatMap({ Int64($0) }) else { fail("rollback <transaction id>") }
             let r = try FileOperator(store: store).rollback(txID: tid)
             print("restored \(r.restored) files\(r.problems.isEmpty ? "" : "; problems: \(r.problems)")")
+        case "name-lab":
+            // Names for a fixed sample of the library (or the given ids) with the model in use, one JSON line each. Saves nothing.
+            let ai = await AIConfig.makeClient(store: store)
+            let engine = ClusterEngine(store: store, ai: ai), indexer = Indexer(store: store, ai: ai)
+            indexer.owners = engine.ownerNames
+            indexer.ownerPeople = engine.ownerPeople
+            indexer.issuerBook = engine.issuerBook()
+            var seen = Set<String>()
+            let able = try store.files().filter { f in
+                guard !f.missing, f.status == .indexed, f.extractMethod != "metadata", DocKind.guess(name: f.name, text: "") != "software" else { return false }
+                let text = (try? store.excerpt(fileID: f.id, maxChars: 900)) ?? ""
+                // Copies count once, and a picture with nothing to read needs no model.
+                return text.count >= 60 && Indexer.labelOnly(text) == .notLabels && seen.insert(String(text.prefix(300))).inserted
+            }.sorted { $0.id < $1.id }
+            let want = a.first.flatMap(Int.init) ?? 40
+            let step = max(1, Double(able.count) / Double(max(1, want)))
+            for i in 0..<min(want, able.count) {
+                let f = able[min(able.count - 1, Int(Double(i) * step))], t0 = Date()
+                var row: [String: Any] = ["id": f.id, "file": f.name, "kind": DocKind.guess(name: f.name, text: (try? store.excerpt(fileID: f.id, maxChars: 1500)) ?? "") ?? ""]
+                do { if let n = try await indexer.proposeName(f) { row["name"] = n.name; row["by"] = n.source } } catch { row["error"] = "\(error)" }
+                row["seconds"] = Date().timeIntervalSince(t0)
+                print(String(decoding: try JSONSerialization.data(withJSONObject: row, options: [.sortedKeys]), as: UTF8.self))
+            }
         case "name-compare":
             // Read-only for the real library (run it on a copy): for every file whose kind has a name recipe, prints
             // the saved name, the recipe name and the free-form name, with how long each took and how many model
