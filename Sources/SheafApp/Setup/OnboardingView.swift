@@ -280,6 +280,12 @@ struct OnboardingView: View {
                         if !state.waitingForApple { Button("Better Names") { go(.names) }.buttonStyle(.sheafSecondary).controlSize(.small).fixedSize() }
                     }
                     .padding(Gap.item).background(Theme.board).padding(.top, Gap.inside)
+                } else {
+                    HStack(spacing: Gap.small) {
+                        Text("Names by \(Writer.allCases.first { OllamaClient.has($0.model, in: [state.chatModel]) }?.title ?? state.chatModel).").foregroundStyle(.secondary)
+                        Button("Compare with another AI") { go(.names) }.buttonStyle(.sheafLink)
+                    }
+                    .font(.line).padding(.top, Gap.inside)
                 }
                 Spacer(minLength: Gap.item)
                 HStack(spacing: Gap.small) {

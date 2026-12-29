@@ -119,12 +119,31 @@ public final class OllamaClient: @unchecked Sendable {
 
     public func installedModels() async throws -> [String] {
         let obj = try await request("api/tags", body: nil)
-        return ((obj["models"] as? [[String: Any]]) ?? []).compactMap { $0["name"] as? String }.sorted()
+        let all = ((obj["models"] as? [[String: Any]]) ?? []).compactMap { $0["name"] as? String }.sorted()
+        #if DEBUG
+        // To see Sheaf as someone without a writing model does: SHEAF_HIDE_WRITERS=1. One that is asked for shows up again.
+        if ProcessInfo.processInfo.environment["SHEAF_HIDE_WRITERS"] == "1" {
+            return all.filter { $0.contains("embed") || OllamaClient.has($0, in: OllamaClient.askedFor.names) }
+        }
+        #endif
+        return all
     }
+    #if DEBUG
+    final class Asked: @unchecked Sendable {
+        private let lock = NSLock()
+        private var list: [String] = []
+        var names: [String] { lock.lock(); defer { lock.unlock() }; return list }
+        func add(_ m: String) { lock.lock(); defer { lock.unlock() }; list.append(m) }
+    }
+    static let askedFor = Asked()
+    #endif
 
     /// Asks Ollama to download a model and reports progress (0...1, nil while unknown).
     /// Ollama resumes a partial download if this is called again.
     public func pull(_ model: String, progress: @escaping @Sendable (Double?, String) -> Void) async throws {
+        #if DEBUG
+        OllamaClient.askedFor.add(model)
+        #endif
         var req = URLRequest(url: baseURL.appendingPathComponent("api/pull"))
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
