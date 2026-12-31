@@ -5,6 +5,9 @@ import SheafCore
 struct HistoryView: View {
     @EnvironmentObject var state: AppState
 
+    /// The changes that are folded open to show their files.
+    @Remembered("history.open") private var opened: Set<Int64> = []
+
     private struct Day: Identifiable { let id: Date; let edits: [EditNote]; let txs: [FileTransaction] }
     typealias EditNote = AppState.UndoNote
 
@@ -43,7 +46,7 @@ struct HistoryView: View {
                                 .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
                                 VStack(spacing: 0) {
                                     ForEach(day.edits) { e in edit(e); Rule() }
-                                    ForEach(day.txs) { tx in LogRow(tx: tx) }
+                                    ForEach(day.txs) { tx in LogRow(tx: tx, opened: $opened) }
                                 }
                                 .frame(maxWidth: 820)
                                 .padding(.bottom, Gap.page)
@@ -58,6 +61,7 @@ struct HistoryView: View {
                     }
                     .padding(.horizontal, Gap.page)
                     .frame(maxWidth: .infinity, alignment: .topLeading)
+                    .keepsPlace("history")
                 }
             }
         }
@@ -85,7 +89,8 @@ private struct LogRow: View {
     let tx: FileTransaction
     @State private var entries: [JournalEntry] = []
     @State private var available: Set<Int64> = []
-    @State private var open = false
+    @Binding var opened: Set<Int64>
+    private var open: Bool { opened.contains(tx.id) }
 
     private var time: String { Date(timeIntervalSince1970: tx.createdAt).formatted(.dateTime.hour().minute()) }
     private var availableEntries: [JournalEntry] { entries.filter { available.contains($0.id) } }
@@ -99,7 +104,7 @@ private struct LogRow: View {
             } else if !entries.isEmpty {
                 VStack(spacing: 0) {
                     HStack(spacing: 10) {
-                        Button { withAnimation(Motion.spring) { open.toggle() } } label: {
+                        Button { withAnimation(Motion.spring) { if open { opened.remove(tx.id) } else { opened.insert(tx.id) } } } label: {
                             HStack(spacing: 10) {
                                 SheafIcons.sized("chevron.right", 16).rotationEffect(.degrees(open ? 90 : 0)).foregroundStyle(Theme.link).frame(width: 26)
                                 VStack(alignment: .leading, spacing: 2) {
@@ -153,11 +158,15 @@ private struct EntryRow: View {
 
     private var detail: String {
         let when = time.map { $0 + "  ·  " } ?? ""
-        return when + (entry.op == "trash" ? "Moved to the Trash" : "\(place(entry.src)) to \(place(entry.dst))")
+        if entry.op == "trash" { return when + "Moved to the Trash" }
+        // The same folder: only the name is another one.
+        if (entry.src as NSString).deletingLastPathComponent == (entry.dst as NSString).deletingLastPathComponent { return when + "Renamed to \((entry.dst as NSString).lastPathComponent)" }
+        return when + "\(place(entry.src)) to \(place(entry.dst))"
     }
 
     private var note: String {
         if entry.state == "undone" { return "Put back" }
+        if entry.state == "failed" { return "Did not move" }
         return entry.op == "trash" ? "No longer in the Trash" : "Moved again since"
     }
 

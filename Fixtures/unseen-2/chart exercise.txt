@@ -1,0 +1,10 @@
+Problem 7
+
+You leave the fairway buoy at 0900, speed 5 knots, course 145 true. The current sets 230 at 1.5 knots.
+
+a) Where are you at 1030 by dead reckoning?
+b) Plot the estimated position with the current.
+c) What course should you have steered to stay on 145?
+d) At 1030 the lighthouse bears 078 magnetic. Do you believe your answer to b)?
+
+My answers: a) 7.5 miles down the line b) about 2.2 off to the SW c) 128 or so d) no

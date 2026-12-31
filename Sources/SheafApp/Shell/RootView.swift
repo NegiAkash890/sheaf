@@ -95,6 +95,7 @@ struct RootView: View {
                     }
                 }
                 .animation(.easeOut(duration: 0.2), value: state.busy || gathered)
+                .overlay { MoveTrayHost() }
                 .onChange(of: state.busy) { _, busy in
                     if busy { workBegan = Date(); gathered = false; return }
                     // A real read ends with the sheaf tied for a moment. A quick check, or one you stopped, just goes away.
@@ -110,6 +111,7 @@ struct RootView: View {
                     Spacer()
                     HStack(spacing: 6) {
                         if [Section.library, .search, .groups, .people, .organise].contains(state.section) { ShortcutHint(guide: .preview) }
+                        if [Section.groups, .organise].contains(state.section) { ShortcutHint(guide: .move) }
                         ShortcutHint(guide: .search)
                         if state.quickPanelShortcut && !state.shortcutTaken { ShortcutHint(guide: .panel) }
                         ShortcutHint(guide: .collection)
@@ -131,9 +133,12 @@ struct RootView: View {
         .tint(Theme.accent)
         .progressViewStyle(.sheafRing)
         .quickLookPreview($state.previewURL)
-        .task { await state.refreshAI() }
+        .task { if state.aiChecked { await state.refreshAI() } }       // at launch AppState asks by itself
         .task(id: onboarded) { if onboarded { try? await Task.sleep(for: .seconds(5)); Updater.shared.askOnce() } }
         .sheet(isPresented: $state.choosingNames) { BetterNamesSheet().environmentObject(state).progressViewStyle(.sheafRing) }
+        .sheet(item: $state.dispatching) { DispatchSheet(start: $0).environmentObject(state).progressViewStyle(.sheafRing) }
+        .sheet(item: $state.copying) { CopiesSheet(collection: $0).environmentObject(state).progressViewStyle(.sheafRing) }
+        .sheet(item: $state.naming) { NamingSheet(start: $0).environmentObject(state).progressViewStyle(.sheafRing) }
         .sheet(item: $state.pdfJump) { PDFJumpView(jump: $0).environmentObject(state) }
         .background {
             Button("Undo Last Collection Change") { if let id = state.undoableEditID { state.undoEdit(id) } }
@@ -213,7 +218,7 @@ struct RootView: View {
         }
         .background { ZStack { ClothFill(index: 0); Theme.sidebar.opacity(look == .dark ? 0.9 : 0.72) }.allowsHitTesting(false) }
         .clipped()
-        .task(id: state.clustersRevision) { mine = state.store.madeByHand(state.clusters).sorted { $0.memberIDs.count > $1.memberIDs.count } }
+        .task(id: "\(state.clustersRevision)-\(state.graphRevision)") { mine = state.store.madeByHand(state.clusters).sorted { $0.memberIDs.count > $1.memberIDs.count } }
         .animation(Motion.spring, value: state.section)
     }
 
@@ -264,6 +269,7 @@ struct RootView: View {
             if !state.roots.isEmpty { folderMenu.padding(.leading, Gap.small) }
             if state.isSample { Text("Demo").font(.note).foregroundStyle(Theme.onInk).padding(.leading, Gap.small) }
             Spacer(minLength: Gap.inside)
+            barButton("shippingbox", "Dispatch", help: "Copies of the papers for something, in one folder (⇧⌘D)", off: state.files.isEmpty) { state.dispatch() }
             // Always just the icon. A small dot means there are new files; the count is in the tooltip and the status bar.
             barButton("arrow.clockwise", "Check for Changes",
                       help: state.pendingCount > 0 ? "Read \(state.pendingCount) new files" : "Check for new or changed files",
@@ -271,7 +277,7 @@ struct RootView: View {
                 .overlay(alignment: .topTrailing) {
                     if state.pendingCount > 0 { Circle().fill(Theme.mark).frame(width: 7, height: 7).offset(x: -3, y: 3).allowsHitTesting(false) }
                 }
-            TopSearch(state: state, look: look).padding(.leading, Gap.small)
+            TopSearch(state: state, typing: state.typing, look: look).padding(.leading, Gap.small)
         }
         .padding(.leading, Gap.page - 8).padding(.trailing, Gap.page)
         .frame(height: TopBar.height)
@@ -394,7 +400,7 @@ struct ProgressPanel: View {
 
     static let steps: [(title: String, prefixes: [String])] = [
         ("Looking for files", ["Scanning"]),
-        ("Starting the AI", ["Checking local models"]),
+        ("Getting ready", ["Getting ready"]),
         ("Reading files", ["Reading", "Looking at"]),
         ("Finding connections", ["Finding connections"]),
         ("Naming collections", ["Naming collection", "Sorting into", "Finishing", "Thinking of clearer names"]),
@@ -688,6 +694,7 @@ enum TopBar { static let height: CGFloat = 52 }
 /// The search field at the right of the top strip. Return runs the search and shows the results; ⌘F puts the cursor in it.
 struct TopSearch: View {
     @ObservedObject var state: AppState
+    @ObservedObject var typing: Typing
     /// The strip is always dark; the list under it is on paper, light or dark like the rest.
     let look: ColorScheme
     @FocusState private var focused: Bool
@@ -714,7 +721,7 @@ struct TopSearch: View {
     var body: some View {
         HStack(spacing: Gap.small) {
             SheafIcons.sized("magnifyingglass", 15).foregroundStyle(Color.white).accessibilityHidden(true)
-            TextField("", text: $state.query, prompt: Text("A person, place, thing or idea").foregroundStyle(Theme.onInk))
+            TextField("", text: $typing.query, prompt: Text("A person, place, thing or idea").foregroundStyle(Theme.onInk))
                 .textFieldStyle(.plain).font(.line).foregroundStyle(Color.white).tint(Color.white)
                 .focused($focused)
                 .accessibilityLabel("Search")
@@ -759,6 +766,14 @@ struct TopSearch: View {
             }
         }
         .onChange(of: state.query) { _, _ in chosen = 0 }
+        .onChange(of: focused) { _, on in if on { state.warmSearch() } }
+        // With the results in view they follow what is typed, a moment after a pause.
+        .task(id: typing.query) {
+            guard focused, state.section == .search, state.hitsQuery != typing.query.trimmingCharacters(in: .whitespaces), picks.isEmpty,
+                  typing.query.trimmingCharacters(in: .whitespaces).count >= 2 else { return }
+            try? await Task.sleep(for: .milliseconds(state.readsByItself ? 60 : 180))
+            if !Task.isCancelled { state.runSearch() }
+        }
         .task(id: focused && [">", "@"].contains(state.query.prefix(1))) { if focused, [">", "@"].contains(state.query.prefix(1)) { await state.prepareOffers() } }
         .onChange(of: state.searchTick) { _, _ in
             focused = false

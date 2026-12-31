@@ -34,19 +34,24 @@ public enum TextExtractor {
             // Without Launch Services a PDF can have only a dynamic type. PDFKit
             // still validates the document before reading its pages.
             if type.conforms(to: .pdf) || ((type.isDynamic || type == .data) && url.pathExtension.lowercased() == "pdf") {
-                pages = pdf(url); text = pages?.joined(separator: "\n"); method = "pdf"
+                pages = Stage.time("pdf") { pdf(url) }; text = pages?.joined(separator: "\n"); method = "pdf"
+            } else if type.identifier == "org.openxmlformats.wordprocessingml.document" {
+                text = Stage.time("word") { OfficeReader.word(url) }; method = "document"
+            } else if type.identifier == "org.openxmlformats.presentationml.presentation" {
+                pages = Stage.time("slides") { OfficeReader.slides(url) }; text = pages?.joined(separator: "\n"); method = "document"
+            } else if type.identifier == "org.openxmlformats.spreadsheetml.sheet" {
+                text = Stage.time("sheets") { OfficeReader.sheets(url) }; method = "document"
             } else if type.conforms(to: .rtf) || type.conforms(to: .rtfd)
-                        || type.identifier == "org.openxmlformats.wordprocessingml.document"
                         || type.identifier == "com.microsoft.word.doc"
                         || type.identifier == "org.oasis-open.opendocument.text" {
-                text = attributed(url); method = "document"
+                text = Stage.time("rtf and old Word") { attributed(url) }; method = "document"
             } else if type.conforms(to: .html) {
-                text = plain(url, limit: maxFullChars).map(stripTags); method = "text"
+                text = Stage.time("html") { plain(url, limit: maxFullChars).map(stripTags) }; method = "text"
             } else if type.conforms(to: .text) || type.conforms(to: .json) || type.conforms(to: .xml)
                         || type.conforms(to: .yaml) || type.conforms(to: .propertyList) {
                 text = plain(url, limit: maxFullChars); method = "text"
             } else if type.conforms(to: .image) {
-                text = ocr(url); method = "ocr"
+                text = Stage.time("words in a picture") { ocr(url) }; method = "ocr"
             } else if let t = plain(url, strictUTF8: true, limit: maxFullChars) {
                 // Unknown type that is nevertheless valid UTF-8 text.
                 text = t; method = "text"
@@ -108,15 +113,53 @@ public enum TextExtractor {
         return String(data: data, encoding: .isoLatin1)
     }
 
+    /// One at a time: macOS does not promise that its document readers can work side by side.
+    private static let documents = NSLock()
     static func attributed(_ url: URL) -> String? {
-        (try? NSAttributedString(url: url, options: [:], documentAttributes: nil))?.string
+        documents.lock(); defer { documents.unlock() }
+        return (try? NSAttributedString(url: url, options: [:], documentAttributes: nil))?.string
     }
 
+    /// The words of a page. Goes through it once: an expression that looks for the end of a tag looked again from every "<", and a page
+    /// of nothing but those held up everything.
     static func stripTags(_ html: String) -> String {
-        var s = html.replacingOccurrences(of: "<(script|style)[^>]*>[\\s\\S]*?</\\1>", with: " ", options: .regularExpression)
-        s = s.replacingOccurrences(of: "<[^>]+>", with: " ", options: .regularExpression)
-        s = s.replacingOccurrences(of: "&nbsp;", with: " ").replacingOccurrences(of: "&amp;", with: "&")
-        return s.replacingOccurrences(of: "[ \\t]{2,}", with: " ", options: .regularExpression)
+        var out: [UInt8] = []
+        var html = html
+        html.withUTF8 { b in
+            let n = b.count
+            out.reserveCapacity(n / 2)
+            var i = 0, lastClose = n - 1, endless = (script: false, style: false)
+            while lastClose >= 0, b[lastClose] != 0x3E { lastClose -= 1 }          // after the last ">" no tag ends
+            func small(_ c: UInt8) -> UInt8 { c >= 65 && c <= 90 ? c + 32 : c }
+            func says(_ w: StaticString, _ at: Int) -> Bool {
+                guard at + w.utf8CodeUnitCount <= n else { return false }
+                for k in 0..<w.utf8CodeUnitCount where small(b[at + k]) != w.utf8Start[k] { return false }
+                return true
+            }
+            func space() { if out.last != 0x20 { out.append(0x20) } }
+            while i < n {
+                let c = b[i]
+                if c == 0x3C, i < lastClose, i + 1 < n, b[i + 1] != 0x3E {
+                    let script = says("<script", i), style = says("<style", i)
+                    var end = i + 1
+                    while end < n, b[end] != 0x3E { end += 1 }
+                    i = end + 1
+                    if (script && !endless.script) || (style && !endless.style) {
+                        // Up to its end tag; without one it is an ordinary tag.
+                        var k = i
+                        while k < n, !(b[k] == 0x3C && (script ? says("</script>", k) : says("</style>", k))) { k += 1 }
+                        if k < n { i = k + (script ? 9 : 8) } else if script { endless.script = true } else { endless.style = true }
+                    }
+                    space()
+                    continue
+                }
+                if c == 0x26, says("&nbsp;", i) { space(); i += 6; continue }
+                if c == 0x26, says("&amp;", i) { out.append(0x26); i += 5; continue }
+                if c == 0x20 || c == 0x09 { space() } else { out.append(c) }
+                i += 1
+            }
+        }
+        return String(decoding: out, as: UTF8.self)
     }
 
     /// True for anything macOS considers an image.

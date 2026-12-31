@@ -1,0 +1,10 @@
+ROLE PLAY SHEET – team B
+
+Nonconformity no. 1
+Requirement: Temperature of the chilled store shall be checked and recorded every four hours (site procedure 7.3).
+Failure: Checks were missed on three night shifts.
+Evidence: Record sheets of 4, 5 and 11 June have no entries between 22:00 and 06:00. Data logger showed 9.4 C at 03:10 on 5 June.
+Grade: Major
+Signed by "site manager" (Vinod played him, very angry, refused twice)
+
+Feedback from trainer: good evidence. You apologised to the auditee two times, stop doing that.

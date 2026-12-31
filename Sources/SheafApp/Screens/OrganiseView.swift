@@ -9,34 +9,73 @@ struct OrganiseView: View {
     @State private var renaming: FolderRef?
     @State private var clashInfo: Int64?
     @State private var dropTarget: String?
-    @State private var sending: Int64?
+    /// The rows that go together when one of them is dragged or sent: ⌘ and ⇧ click add to them.
+    @Remembered("organise.picked") private var picked: Set<Int64> = []
+    @ObservedObject private var tray = TrayNews.shared
     @State private var renamingOp: PlanOp?
-    @State private var selectedOp: Int64?
+    @Remembered("organise.selected") private var selectedOp: Int64? = nil
     @State private var comparing: CompareItem?
     @FocusState private var listFocused: Bool
 
     /// The plan sorted into folders once per change, not on every redraw: hovering or scrolling used to
     /// re-sort hundreds of moves for every row and heading, which froze scrolling.
     struct Layout { var proposed: [PlanOp] = []; var folders: [String] = []; var byFolder: [String: [PlanOp]] = [:]; var existing: [String: Bool] = [:]; var clashes: [Int64: PlanClash] = [:]
-        /// Row text and lookups, worked out once per plan so scrolling and selecting only draw what is visible.
-        var captions: [Int64: String] = [:]; var byID: [Int64: PlanOp] = [:]; var firstID: Int64?
+        /// Lookups, worked out once per plan so scrolling and selecting only draw what is visible.
+        var byID: [Int64: PlanOp] = [:]; var firstID: Int64?
         /// Files that only loosely fit where the plan would put them.
-        var loose = Set<Int64>() }
-    @State private var layout = Layout()
+        var loose = Set<Int64>()
+        /// The collection most files of a folder come from. The folder takes its cloth.
+        var home: [String: Int64] = [:] }
+    @State private var drawn: Layout?
+    private var layout: Layout { drawn ?? state.planLayout.flatMap { $0.key == state.planKey ? $0.layout : nil } ?? Layout() }
+    @State private var plannedFolders: [PlanFolder] = []
     func rebuildLayout() {
         let p = state.planOps.filter { $0.status == "proposed" }
+        // A tick changes its row and the count, nothing else: which file goes where is as it was.
+        if p.count == layout.proposed.count, !p.isEmpty, state.planFolders == plannedFolders,
+           zip(p, layout.proposed).allSatisfy({ $0.id == $1.id && $0.dst == $1.dst && $0.src == $1.src }) {
+            if layout.proposed == p { return keep(layout) }
+            var l = layout
+            l.proposed = p
+            l.byFolder = Dictionary(grouping: p) { ($0.dst as NSString).deletingLastPathComponent }
+            l.byID = Dictionary(p.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+            return keep(l)
+        }
+        plannedFolders = state.planFolders
+        let known = Dictionary(plannedFolders.map { ($0.folder, $0.existing) }, uniquingKeysWith: { a, _ in a })
         let by = Dictionary(grouping: p) { ($0.dst as NSString).deletingLastPathComponent }
         var ex: [String: Bool] = [:]
-        for f in by.keys { ex[f] = meta(f)?.existing ?? FileManager.default.fileExists(atPath: f) }
-        layout = Layout(proposed: p, folders: by.keys.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }, byFolder: by, existing: ex,
+        for f in by.keys { ex[f] = known[f] ?? FileManager.default.fileExists(atPath: f) }
+        var l = Layout(proposed: p, folders: by.keys.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }, byFolder: by, existing: ex,
                         clashes: state.store.planClashes(p))
-        var caps = layout.captions
-        for op in p where caps[op.id] == nil { caps[op.id] = caption(op) }   // depends on the source and reason only, so toggling reuses it
-        layout.captions = caps
-        layout.byID = Dictionary(p.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        layout.loose = Set(state.clusters.flatMap(\.weakIDs))
-        state.organiseOrder = layout.folders.flatMap { layout.byFolder[$0] ?? [] }.map(\.fileID)
-        layout.firstID = p.first(where: { layout.clashes[$0.id] != nil })?.id ?? layout.folders.first.flatMap { layout.byFolder[$0]?.first?.id }
+        l.byID = Dictionary(p.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        l.loose = Set(state.clusters.flatMap(\.weakIDs))
+        l.firstID = p.first(where: { l.clashes[$0.id] != nil })?.id ?? l.folders.first.flatMap { l.byFolder[$0]?.first?.id }
+        // Counted from the files, in one pass, and not by going through every collection for every folder.
+        var of: [Int64: [Int]] = [:]
+        for (i, c) in state.clusters.enumerated() { for f in c.memberIDs { of[f, default: []].append(i) } }
+        for (folder, ops) in by {
+            var shared: [Int: Int] = [:]
+            for f in Set(ops.map(\.fileID)) { for i in of[f] ?? [] { shared[i, default: 0] += 1 } }
+            if let most = shared.max(by: { ($0.value, $1.key) < ($1.value, $0.key) }) { l.home[folder] = state.clusters[most.key].id }
+        }
+        keep(l)
+    }
+    private func keep(_ l: Layout) {
+        drawn = l
+        state.planLayout = (state.planKey, l)
+        state.organiseOrder = l.folders.flatMap { l.byFolder[$0] ?? [] }.map(\.fileID)
+    }
+    /// Which names are taken depends on the folders on disk, which may have changed since the list was last drawn.
+    private func checkClashes() {
+        let ops = layout.proposed, store = state.store, revision = state.planRevision
+        guard !ops.isEmpty else { return }
+        Task {
+            let now = await Task.detached(priority: .userInitiated) { store.planClashes(ops) }.value
+            guard revision == state.planRevision, var l = drawn, l.clashes != now else { return }
+            l.clashes = now
+            keep(l)
+        }
     }
     var proposed: [PlanOp] { layout.proposed }
     var approvedCount: Int { proposed.filter { $0.approved }.count }
@@ -129,6 +168,7 @@ struct OrganiseView: View {
                         }
                     }
                     .padding(.bottom, 12)
+                    .keepsPlace("organise")
                 }
                 .focusable().focused($listFocused)
                 .onKeyPress(.downArrow) { step(1) }
@@ -138,7 +178,11 @@ struct OrganiseView: View {
                 HStack(spacing: Gap.small) {
                     Button("Select All") { state.setApproved(proposed, true) }.buttonStyle(.sheafSecondary)
                     Button("Select None") { state.setApproved(proposed, false) }.buttonStyle(.sheafSecondary)
-                    Text("Drag a file onto another folder to send it there.").font(.line).lineLimit(1).padding(.leading, Gap.small)
+                    if picked.count > 1 {
+                        Button("Change Folder of \(picked.count)") { Moving.shared.ask(Array(picked)) }.buttonStyle(.sheafSecondary).help("Send them to another folder (M)")
+                    } else {
+                        Text("Pick up a file and every folder comes to you.").font(.line).lineLimit(1).padding(.leading, Gap.small)
+                    }
                     Spacer(minLength: Gap.small)
                     Button("Discard Plan") { state.discardPlan() }.buttonStyle(.sheafSecondary)
                     Button("Move \(approvedCount) Files") { confirmMove() }
@@ -149,36 +193,24 @@ struct OrganiseView: View {
             }
         }
         .navigationTitle("Organise")
-        .sheet(isPresented: Binding(get: { sending != nil }, set: { if !$0 { sending = nil } })) {
-            VStack(alignment: .leading, spacing: 0) {
-                Text("Send to folder").font(.bigTitle).tracking(-0.3).foregroundStyle(Theme.ink)
-                    .padding(.horizontal, Gap.panel).padding(.top, Gap.panel).padding(.bottom, Gap.item).accessibilityAddTraits(.isHeader)
-                ScrollView {
-                    LazyVStack(spacing: 0) {
-                        ForEach(folders, id: \.self) { f in
-                            PickRow(name: FolderTrail.tidy(rel(f)), note: "\(byFolder[f]?.count ?? 0)") { FolderIcon(path: f, size: 26) } action: {
-                                if let id = sending { state.retarget([id], to: f) }
-                                sending = nil
-                            }
-                        }
-                    }
-                    .padding(.horizontal, Gap.inside).padding(.bottom, Gap.inside)
-                }
-                HStack { Spacer(); Button("Cancel", role: .cancel) { sending = nil }.keyboardShortcut(.cancelAction).buttonStyle(.sheafSecondary) }
-                    .padding(.horizontal, Gap.panel).padding(.vertical, Gap.item).background(Theme.board)
-            }
-            .frame(width: 420, height: 460)
-            .background(Theme.page)
-        }
         .sheet(item: $comparing) { item in
             CompareSheet(item: item) { resolve(item, $0) }
         }
-        .onAppear { state.proposeIfMissing(); rebuildLayout(); listFocused = true }
+        .onAppear {
+            state.proposeIfMissing()
+            let again = state.planLayout?.key == state.planKey
+            if again { plannedFolders = state.planFolders }
+            rebuildLayout(); listFocused = true
+            picked.formIntersection(layout.byID.keys)
+            if again { checkClashes() }
+        }
         // Quick Look's arrow keys move the file selection too; keep the highlighted row in step with it.
         .onChange(of: state.selectedFileID) { _, f in
             if let f, let op = layout.proposed.first(where: { $0.fileID == f }) { selectedOp = op.id }
         }
-        .onChange(of: state.planOps) { _, _ in rebuildLayout() }
+        .onChange(of: state.planOps) { _, _ in rebuildLayout(); picked.formIntersection(layout.byID.keys) }
+        .onChange(of: picked, initial: true) { _, p in Moving.shared.chosen = Array(p) }
+        .onChange(of: tray.done) { _, _ in picked = selectedOp.map { [$0] } ?? [] }
         .onChange(of: state.planFolders) { _, _ in rebuildLayout() }
         .onChange(of: state.busy) { _, busy in if !busy { state.proposeIfMissing() } }
         .sheet(item: $renaming) { r in
@@ -218,7 +250,7 @@ struct OrganiseView: View {
     /// A folder's divider: its name lettered on a cloth tab, standing on a line of the same cloth.
     func header(_ folder: String) -> some View {
         let existing = layout.existing[folder] ?? true
-        let home = collection(of: folder), c = home.map { state.cloth($0.id) } ?? 0, ops = byFolder[folder] ?? []
+        let c = layout.home[folder].map { state.cloth($0) } ?? 0, ops = byFolder[folder] ?? []
         let all = !ops.isEmpty && ops.allSatisfy { $0.approved }
         return VStack(spacing: 0) {
             HStack(alignment: .bottom, spacing: Gap.inside) {
@@ -237,13 +269,6 @@ struct OrganiseView: View {
         .background(dropTarget == folder ? Theme.sage : .clear)
         .contentShape(Rectangle())
         .dropDestination(for: String.self) { items, _ in drop(items, on: folder) } isTargeted: { dropTarget = $0 ? folder : (dropTarget == folder ? nil : dropTarget) }
-    }
-
-    /// A folder takes the cloth of the collection most of its files come from.
-    func collection(of folder: String) -> Cluster? {
-        let ids = Set((byFolder[folder] ?? []).map(\.fileID))
-        let shared = state.clusters.map { (c: $0, n: $0.memberIDs.filter(ids.contains).count) }.filter { $0.n > 0 }
-        return shared.max { $0.n < $1.n }?.c
     }
 
     /// Two lines per file: its new name, then why it is going there and where it is now. Everything else is in the detail panel.
@@ -285,7 +310,21 @@ struct OrganiseView: View {
         return FolderTrail.tidy(dir.hasPrefix(home) ? String(dir.dropFirst(home.count)) : dir)
     }
 
-    func select(_ op: PlanOp) { selectedOp = op.id; state.selectedFileID = op.fileID; listFocused = true }
+    func select(_ op: PlanOp) { selectedOp = op.id; picked = [op.id]; state.selectedFileID = op.fileID; listFocused = true }
+    /// A click picks one row. With ⌘ held it adds or removes a row, and with ⇧ every row up to it.
+    func click(_ op: PlanOp) {
+        let keys = NSEvent.modifierFlags
+        if keys.contains(.shift), let from = selectedOp {
+            let ids = folders.flatMap { byFolder[$0] ?? [] }.map(\.id)
+            guard let a = ids.firstIndex(of: from), let b = ids.firstIndex(of: op.id) else { return select(op) }
+            picked.formUnion(ids[min(a, b)...max(a, b)])
+        } else if keys.contains(.command) {
+            if picked.remove(op.id) == nil { picked.insert(op.id); if selectedOp == nil { selectedOp = op.id; state.selectedFileID = op.fileID } }
+            else if selectedOp == op.id { selectedOp = nil }
+        } else { select(op) }
+    }
+    /// Every picked row, when this is one of them.
+    func together(_ op: PlanOp) -> [Int64] { picked.contains(op.id) ? Array(picked) : [op.id] }
 
     /// Up and down arrows move through the rows in the order shown. With Quick Look open the preview follows.
     func step(_ d: Int) -> KeyPress.Result {
@@ -330,18 +369,18 @@ struct OrganiseView: View {
             Spacer(minLength: 0)
             if selectedOp == op.id {
                 HStack(spacing: 8) {
+                    Button("Change Folder") { Moving.shared.ask(together(op)) }.buttonStyle(.sheafSecondary).controlSize(.small).help("Send it to another folder (M)")
                     if layout.clashes[op.id] != nil { Button("Compare") { compare(op) }.buttonStyle(.sheafSecondary).controlSize(.small) }
                     Menu {
                         Button("Preview") { state.togglePreview() }
                         Button("Rename") { renamingOp = op }
-                        Button("Send to Folder") { sending = op.id }
                     } label: { Text("More") }
                     .menuStyle(.borderlessButton).fixedSize().font(.system(size: 12))
                 }
             }
             if layout.loose.contains(op.fileID) {
                 Text("Loose fit").font(.noteStrong).foregroundStyle(Theme.markText).padding(.horizontal, 10).padding(.vertical, 5).background(Theme.mark)
-                    .help("Linked to only a few files here, so it stays where it is unless you tick it.")
+                    .help(op.approved ? "Linked to only a few files here. Take the tick off to leave it where it is." : "Linked to only a few files here, so it stays where it is unless you tick it.")
             }
             if let c = layout.clashes[op.id] {
                 Button { clashInfo = op.id } label: {
@@ -361,23 +400,21 @@ struct OrganiseView: View {
             }
         }
         .padding(.vertical, 7).padding(.horizontal, Gap.small)
-        .background(selectedOp == op.id ? Theme.sage.opacity(0.6) : .clear)
+        .background(selectedOp == op.id || picked.contains(op.id) ? Theme.sage.opacity(0.6) : .clear)
         if selectedOp == op.id { RowActions(id: op.fileID, leading: Gap.small) }
         }
         .overlay(alignment: .bottom) { Rule().padding(.horizontal, Gap.small) }       // in line with the tab above and the buttons below
         .padding(.horizontal, Gap.page - Gap.small)
         .contentShape(Rectangle())
         .onTapGesture(count: 2) { select(op); state.togglePreview() }
-        .onTapGesture { select(op) }
-        .help(layout.captions[op.id] ?? place(op.src))
+        .onTapGesture { click(op) }
+        .help(caption(op))
         .previewOnHover(op.fileID)
-        .draggable(String(op.id))
+        .carried({ together(op).map(String.init).joined(separator: ",") }) { CarriedFiles(path: op.src, name: newName, count: together(op).count) }
         .dropDestination(for: String.self) { items, _ in drop(items, on: folder) }
-        // The folder list lives in one shared sheet: building a submenu of every
-        // folder for each of hundreds of rows made scrolling stutter.
         .rightClickCard { done in
             StampSheet(actions: [StampAction("Rename", "pencil") { renamingOp = op },
-                                 StampAction("Send to Folder", "folder") { sending = op.id },
+                                 StampAction("Change Folder", "arrow.right.circle") { Moving.shared.ask(together(op)) },
                                  StampAction("Show in Library", "square.grid.2x2") { state.selectedFileID = op.fileID; state.section = .library }],
                        done: done).background(Theme.page)
         }

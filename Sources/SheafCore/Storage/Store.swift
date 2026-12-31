@@ -4,11 +4,34 @@ import Foundation
 /// lives here and is independent of where files physically sit on disk.
 public final class Store: @unchecked Sendable {
     public let db: Database
+    private let vectorsLock = NSLock()
+    private var vectorsKept: (key: String, table: VectorTable)?
+    private var groupingKept: (from: VectorTable, table: VectorTable)?
 
-    public init(path: String) throws {
+    /// Where the library is.
+    let path: String
+    /// `correctNames` looks at every name found in files once more. The app does that itself, after its first screen is up.
+    public init(path: String, correctNames: Bool = true) throws {
+        self.path = path
         db = try Database(path: path)
         try Schema.migrate(db)
-        correctEntityTypes()
+        if correctNames { correctEntityTypes() }
+    }
+
+    /// Checks the names found in files against the rules, when there are other names or other rules than the last time.
+    @discardableResult
+    public func correctEntityTypesIfNeeded() -> Int {
+        let r = try? db.query("SELECT (SELECT count(*) FROM entities) n, (SELECT ifnull(max(id), 0) FROM entities) m, (SELECT count(*) FROM file_entities) l").first
+        let key = "2-\(r?["n"].int ?? 0)-\(r?["m"].int ?? 0)-\(r?["l"].int ?? 0)"        // raise the 2 when the rules change
+        let was = setting("namesCorrected")
+        if was == key { return 0 }
+        // Only names in files that were read since the last time, unless the rules themselves have changed.
+        let from = was?.hasPrefix("2-") == true ? setting("namesCorrectedAt").flatMap(Double.init) : nil
+        let now = Store.now
+        let changed = correctEntityTypes(readSince: from.map { $0 - 1 })
+        setSetting("namesCorrected", key)
+        setSetting("namesCorrectedAt", String(now))
+        return changed
     }
 
     public static func defaultPath() -> String {
@@ -42,6 +65,7 @@ public final class Store: @unchecked Sendable {
         _ = try? db.run("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
                         [.text(key), .text(value)])
     }
+    func forgetSetting(_ key: String) { _ = try? db.run("DELETE FROM settings WHERE key=?", [.text(key)]) }
 
     // MARK: Roots
 
@@ -122,12 +146,42 @@ public final class Store: @unchecked Sendable {
     struct Known { let rootID: Int64, size: Int64, mtime: Double, missing: Bool, source: String? }
     func knownFiles() throws -> [String: Known] {
         var out: [String: Known] = [:]
-        for r in try db.query("SELECT root_id, path, size, mtime, missing, source FROM files") {
-            guard let path = r["path"].string else { continue }
-            out[path] = Known(rootID: r["root_id"].int ?? 0, size: r["size"].int ?? -1, mtime: r["mtime"].double ?? 0,
-                              missing: (r["missing"].int ?? 0) != 0, source: r["source"].string)
+        try db.each("SELECT root_id, path, size, mtime, missing, source FROM files") { r in
+            out[r.text(1)] = Known(rootID: r.int(0), size: r.isNull(2) ? -1 : r.int(2), mtime: r.double(3), missing: r.int(4) != 0, source: r.textOrNil(5))
         }
         return out
+    }
+
+    /// The same for a few paths.
+    func knownFiles(_ paths: [String]) throws -> [String: Known] {
+        var out: [String: Known] = [:]
+        for p in paths {
+            try db.each("SELECT root_id, path, size, mtime, missing, source FROM files WHERE path=?", [.text(p)]) { r in
+                out[r.text(1)] = Known(rootID: r.int(0), size: r.isNull(2) ? -1 : r.int(2), mtime: r.double(3), missing: r.int(4) != 0, source: r.textOrNil(5))
+            }
+        }
+        return out
+    }
+    /// The files known to be in a folder and the folders in it. A range over the paths, which are indexed: "0" is what comes after "/".
+    func paths(under folder: String) throws -> [String] {
+        var out: [String] = []
+        try db.each("SELECT path FROM files WHERE path>? AND path<? AND missing=0", [.text(folder + "/"), .text(folder + "0")]) { out.append($0.text(0)) }
+        return out
+    }
+    /// Marks files that are gone from the disk, and everything in a folder that is gone. Returns how many.
+    func markGone(_ paths: [String]) throws -> Int {
+        guard !paths.isEmpty else { return 0 }
+        var n = 0
+        try db.transaction {
+            for p in paths {
+                for r in try db.query("SELECT id FROM files WHERE (path=? OR (path>? AND path<?)) AND missing=0", [.text(p), .text(p + "/"), .text(p + "0")]) {
+                    try db.run("UPDATE files SET missing=1, missing_at=? WHERE id=?", [.double(Store.now), r["id"]])
+                    try db.run("DELETE FROM relationships WHERE a=? OR b=?", [r["id"], r["id"]])
+                    n += 1
+                }
+            }
+        }
+        return n
     }
 
     /// Files that were moved or renamed outside Sheaf: one that is new here and one that is gone, of the same size, date and
@@ -204,13 +258,27 @@ public final class Store: @unchecked Sendable {
         if let r = rootID { sql += " AND root_id=?"; p.append(.int(r)) }
         if !includeMissing { sql += " AND missing=0" }
         sql += " ORDER BY path COLLATE NOCASE"
-        return try db.query(sql, p).map(FileRecord.init(row:))
+        return try records(sql, p)
+    }
+    private func records(_ sql: String, _ p: [DBValue] = []) throws -> [FileRecord] {
+        var out: [FileRecord] = []
+        try db.each(sql, p) { out.append(FileRecord(cursor: $0)) }
+        return out
     }
     public func file(_ id: Int64) throws -> FileRecord? {
-        try db.query("SELECT \(Store.fileColumns) FROM files WHERE id=?", [.int(id)]).first.map(FileRecord.init(row:))
+        try records("SELECT \(Store.fileColumns) FROM files WHERE id=?", [.int(id)]).first
+    }
+    /// Many files at once, by id. In no particular order.
+    public func files(ids: [Int64]) throws -> [Int64: FileRecord] {
+        var out: [Int64: FileRecord] = [:]
+        for start in stride(from: 0, to: ids.count, by: 500) {
+            let list = ids[start..<min(start + 500, ids.count)].map(String.init).joined(separator: ",")
+            for f in try records("SELECT \(Store.fileColumns) FROM files WHERE id IN (\(list))") { out[f.id] = f }
+        }
+        return out
     }
     public func pendingFiles() throws -> [FileRecord] {
-        try db.query("SELECT \(Store.fileColumns) FROM files WHERE status='pending' AND missing=0 ORDER BY id").map(FileRecord.init(row:))
+        try records("SELECT \(Store.fileColumns) FROM files WHERE status='pending' AND missing=0 ORDER BY id")
     }
     /// Added folders that cannot be read now, such as one on a drive that is not connected.
     public func offlineRoots() -> Set<Int64> {
@@ -247,6 +315,9 @@ public final class Store: @unchecked Sendable {
         return db.changes
     }
 
+    /// How many files the library knows, those that are gone included.
+    public func fileCount() -> Int { Int((try? db.query("SELECT count(*) n FROM files").first?["n"].int ?? 0) ?? 0) }
+
     public func counts() throws -> (total: Int, indexed: Int, pending: Int, failed: Int) {
         var t = 0, i = 0, p = 0, f = 0
         for r in try db.query("SELECT status, COUNT(*) c FROM files WHERE missing=0 GROUP BY status") {
@@ -255,6 +326,10 @@ public final class Store: @unchecked Sendable {
         }
         return (t, i, p, f)
     }
+
+    /// The record that stands for a path now. Numbers are given out again once a folder was taken out of Sheaf, so an old number alone
+    /// may mean another file.
+    func fileID(at path: String) throws -> Int64? { try db.query("SELECT id FROM files WHERE path=?", [.text(path)]).first?["id"].int }
 
     public func updatePath(fileID: Int64, newPath: String) throws {
         let name = (newPath as NSString).lastPathComponent
@@ -292,7 +367,7 @@ public final class Store: @unchecked Sendable {
                 UPDATE files SET status='indexed', summary=?, doc_type=?, topics=?, suggested_name=?,
                   extract_method=?, error=NULL, analyzed_at=?, vector=?, content_hash=?, deep=? WHERE id=?
                 """, [.text(analysis.summary), .text(analysis.docType), .text(topics), .opt(analysis.suggestedName),
-                      .text(extractMethod), .double(Store.now), .blob(VectorMath.encode(fileVector)), .opt(contentHash),
+                      .text(extractMethod), .double(Store.now), .blob(VectorMath.pack(fileVector)), .opt(contentHash),
                       .int(analysis.summary.isEmpty ? 0 : 1), .int(fileID)])
             try db.run("DELETE FROM chunks WHERE file_id=?", [.int(fileID)])
             try db.run("DELETE FROM cluster_vectors WHERE file_id=?", [.int(fileID)])   // made again for the new content
@@ -300,7 +375,7 @@ public final class Store: @unchecked Sendable {
             try db.run("DELETE FROM picture_vectors WHERE file_id=? AND content_hash<>?", [.int(fileID), .text(contentHash ?? "")])
             for (i, c) in chunks.enumerated() {
                 try db.run("INSERT INTO chunks(file_id, idx, text, vector) VALUES(?,?,?,?)",
-                           [.int(fileID), .int(Int64(i)), .text(c.text), .blob(VectorMath.encode(c.vector))])
+                           [.int(fileID), .int(Int64(i)), .text(c.text), .blob(VectorMath.pack(c.vector))])
             }
             try db.run("DELETE FROM file_entities WHERE file_id=?", [.int(fileID)])
             for e in analysis.entities {
@@ -514,9 +589,46 @@ public final class Store: @unchecked Sendable {
     // MARK: Vectors
 
     public func fileVectors() throws -> [(id: Int64, vector: [Float])] {
-        try db.query("SELECT id, vector FROM files WHERE status='indexed' AND missing=0 AND vector IS NOT NULL ORDER BY id")
-            .compactMap { r in r["vector"].data.map { (r["id"].int!, VectorMath.decode($0)) } }
+        let t = try vectorTable()
+        return t.ids.enumerated().map { i, id in (id, t.vector(i)) }
     }
+    /// The vectors of all read files as one block. Kept in memory, and read again only when files were read, went or came back.
+    public func vectorTable() throws -> VectorTable {
+        let r = try db.query("""
+            SELECT count(*) n, total(id) ids, total(analyzed_at) read, max(analyzed_at) last FROM files
+            WHERE status='indexed' AND missing=0 AND vector IS NOT NULL
+            """).first
+        let key = "\(r?["n"].int ?? 0)-\(r?["ids"].double ?? 0)-\(r?["read"].double ?? 0)-\(r?["last"].double ?? 0)"
+        vectorsLock.lock(); defer { vectorsLock.unlock() }
+        if let kept = vectorsKept, kept.key == key { return kept.table }
+        var ids: [Int64] = [], numbers: [Float] = [], dim = 0
+        try db.each("SELECT id, vector FROM files WHERE status='indexed' AND missing=0 AND vector IS NOT NULL ORDER BY id") { row in
+            let b = row.bytes(1), d = VectorMath.dimension(b)
+            if dim == 0 { dim = d; numbers.reserveCapacity(d * Int(r?["n"].int ?? 0)) }
+            guard d == dim, d > 0 else { return }
+            let from = numbers.count
+            numbers.append(contentsOf: repeatElement(0, count: d))
+            numbers.withUnsafeMutableBufferPointer { VectorMath.unpack(b, into: $0.baseAddress! + from) }
+            ids.append(row.int(0))
+        }
+        let table = VectorTable(ids: ids, dim: dim, numbers: numbers)
+        vectorsKept = (key, table)
+        return table
+    }
+    /// The vectors by which files are compared with each other: with Sheaf's own reader, without what all files of the library share
+    /// (see VectorTable.together). A search compares words with a file, and uses the vectors as they are.
+    public func groupingTable() throws -> VectorTable {
+        let plain = try vectorTable()
+        guard let how = VectorTable.how(madeBy: setting("vectorsModel")) else { return plain }
+        vectorsLock.lock()
+        if let kept = groupingKept, kept.from === plain { vectorsLock.unlock(); return kept.table }
+        vectorsLock.unlock()
+        let made = plain.together(k: how.k, lean: how.lean, common: how.common)
+        vectorsLock.lock(); groupingKept = (plain, made); vectorsLock.unlock()
+        return made
+    }
+    /// Lets the block of vectors go. It is made again when it is next needed.
+    public func forgetVectors() { vectorsLock.lock(); vectorsKept = nil; groupingKept = nil; vectorsLock.unlock() }
     /// Grouping vectors made with the given model (and format). Files read since have none yet.
     public func clusterVectors(tag: String) throws -> [Int64: [Float]] {
         var m: [Int64: [Float]] = [:]
@@ -534,7 +646,7 @@ public final class Store: @unchecked Sendable {
     }
     public func saveClusterVector(fileID: Int64, tag: String, vector: [Float]) throws {
         try db.run("INSERT OR REPLACE INTO cluster_vectors(file_id, tag, vector) VALUES(?,?,?)",
-                   [.int(fileID), .text(tag), .blob(VectorMath.encode(vector))])
+                   [.int(fileID), .text(tag), .blob(VectorMath.pack(vector))])
     }
     // MARK: Pictures
 
@@ -558,7 +670,7 @@ public final class Store: @unchecked Sendable {
     }
     public func savePictureVector(fileID: Int64, tag: String, hash: String, vector: [Float]) throws {
         try db.run("INSERT OR REPLACE INTO picture_vectors(file_id, tag, content_hash, vector, made_at) VALUES(?,?,?,?,?)",
-                   [.int(fileID), .text(tag), .text(hash), .blob(VectorMath.encode(vector)), .double(Store.now)])
+                   [.int(fileID), .text(tag), .text(hash), .blob(VectorMath.pack(vector)), .double(Store.now)])
     }
     /// Changes whenever the set of searchable photos changes, so an in-memory copy knows when to reload.
     func pictureKey(tag: String) -> String {
@@ -606,12 +718,60 @@ public final class Store: @unchecked Sendable {
             WHERE f.missing=0 AND f.status='indexed' ORDER BY c.id
             """).compactMap { r in r["vector"].data.map { (r["id"].int!, r["file_id"].int!, r["text"].string ?? "", $0) } }
     }
+    func passageIndex(key: String) throws -> SemanticSearch.PassageIndex {
+        let room = Int((try? db.query("SELECT count(*) n FROM chunks").first?["n"].int ?? 0) ?? 0)
+        return try SemanticSearch.PassageIndex(key: key, room: room) { add in
+            try db.each("""
+                SELECT c.id, c.file_id, c.vector, length(c.text)<60, substr(c.text, 1, 7)='Shows: ' AND instr(c.text, char(10))=0
+                FROM chunks c JOIN files f ON f.id=c.file_id WHERE f.missing=0 AND f.status='indexed' AND c.vector IS NOT NULL ORDER BY c.id
+                """) { add($0.int(0), $0.int(1), $0.bytes(2), $0.int(3) != 0, $0.int(4) != 0) }
+        }
+    }
+    func pictureIndex(tag: String, key: String) throws -> SemanticSearch.PassageIndex {
+        try SemanticSearch.PassageIndex(key: key, room: 0) { add in
+            try db.each("""
+                SELECT p.file_id, p.vector FROM picture_vectors p JOIN files f ON f.id=p.file_id
+                WHERE p.tag=? AND f.status='indexed' AND f.missing=0 AND length(p.vector)>0 ORDER BY p.file_id
+                """, [.text(tag)]) { add($0.int(0), $0.int(0), $0.bytes(1), false, false) }
+        }
+    }
+    /// The words of some passages, by their id.
+    func passageTexts(_ ids: [Int64]) -> [Int64: String] {
+        guard !ids.isEmpty else { return [:] }
+        var out: [Int64: String] = [:]
+        let list = ids.map(String.init).joined(separator: ",")
+        try? db.each("SELECT id, text FROM chunks WHERE id IN (\(list))") { out[$0.int(0)] = $0.text(1) }
+        return out
+    }
+    /// The first page of each file whose text was saved, whether or not it has been read with the AI since.
+    func firstPages(maxChars: Int) -> [Int64: String] {
+        var out: [Int64: String] = [:]
+        try? db.each("SELECT file_id, substr(text, 1, \(maxChars)) FROM pages ORDER BY file_id, page") { r in
+            let f = r.int(0)
+            if out[f] == nil { out[f] = r.text(1) }
+        }
+        return out
+    }
+    /// The start of every file's text at once, up to `maxChars` each, as `excerpt` gives it for one.
+    func excerpts(maxChars: Int) -> [Int64: String] {
+        var out: [Int64: String] = [:], full = Set<Int64>()
+        try? db.each("SELECT file_id, text FROM chunks ORDER BY file_id, idx") { r in
+            let f = r.int(0)
+            if full.contains(f) { return }
+            var t = out[f] ?? ""
+            t += (t.isEmpty ? "" : "\n") + r.text(1)
+            if t.count >= maxChars { full.insert(f); t = String(t.prefix(maxChars)) }
+            out[f] = t
+        }
+        return out
+    }
     /// Passages that contain a word or phrase, from the full-text index. Matching is by whole words
     /// with English stemming ("invoices" finds "invoice"), not by substring.
     public func chunkIDs(containing term: String) -> Set<Int64> {
         let phrase = "\"" + term.replacingOccurrences(of: "\"", with: "") + "\""
-        let rows = (try? db.query("SELECT rowid FROM chunks_fts WHERE chunks_fts MATCH ?", [.text(phrase)])) ?? []
-        return Set(rows.compactMap { $0["rowid"].int })
+        var out = Set<Int64>()
+        try? db.each("SELECT rowid FROM chunks_fts WHERE chunks_fts MATCH ?", [.text(phrase)]) { out.insert($0.int(0)) }
+        return out
     }
     // MARK: Full text (for exact words and pages)
 
@@ -671,11 +831,11 @@ public final class Store: @unchecked Sendable {
 
     /// Files whose text has not been read since they last changed, files still waiting to be indexed first.
     public func unreadFiles() throws -> [FileRecord] {
-        try db.query("""
-            SELECT * FROM files WHERE missing=0 AND (read_mtime IS NULL OR read_mtime<>mtime)
+        try records("""
+            SELECT \(Store.fileColumns) FROM files WHERE missing=0 AND (read_mtime IS NULL OR read_mtime<>mtime)
               AND (status<>'indexed' OR extract_method IN ('pdf', 'document', 'text'))
             ORDER BY status='indexed', id
-            """).map(FileRecord.init(row:))
+            """)
     }
 
     static func ftsPhrase(_ term: String) -> String { "\"" + term.replacingOccurrences(of: "\"", with: "") + "\"" }
@@ -754,10 +914,10 @@ public final class Store: @unchecked Sendable {
     /// entity id -> ids of live files mentioning it.
     public func entityIndex() throws -> [Int64: [Int64]] {
         var m: [Int64: [Int64]] = [:]
-        for r in try db.query("""
+        try db.each("""
             SELECT fe.entity_id e, fe.file_id f FROM file_entities fe JOIN files x ON x.id=fe.file_id
             WHERE x.missing=0 AND x.status='indexed'
-            """) { m[r["e"].int!, default: []].append(r["f"].int!) }
+            """) { m[$0.int(0), default: []].append($0.int(1)) }
         return m
     }
     /// "fileID|label" for files Sheaf graded as not fitting a collection (kept on record, not shown), so the
@@ -836,7 +996,13 @@ public final class Store: @unchecked Sendable {
         try db.query("SELECT * FROM relationships WHERE a=? OR b=? ORDER BY weight DESC", [.int(fileID), .int(fileID)]).map(rel)
     }
     public func allRelationships() throws -> [Relationship] {
-        try db.query("SELECT * FROM relationships ORDER BY id").map(rel)
+        var out: [Relationship] = []
+        // The same few sentences are there tens of thousands of times ("Their content is 81% similar in meaning."). Each is kept once.
+        var said = Set<String>()
+        try db.each("SELECT id, a, b, kind, weight, explanation FROM relationships ORDER BY id") { r in
+            out.append(Relationship(id: r.int(0), a: r.int(1), b: r.int(2), kind: r.text(3), weight: r.double(4), explanation: said.insert(r.text(5)).memberAfterInsert))
+        }
+        return out
     }
     public func setExplanation(relationshipID: Int64, _ text: String) throws {
         try db.run("UPDATE relationships SET explanation=? WHERE id=?", [.text(text), .int(relationshipID)])
@@ -847,12 +1013,13 @@ public final class Store: @unchecked Sendable {
     public func clusters() throws -> [Cluster] {
         var members: [Int64: [Int64]] = [:], weak: [Int64: Set<Int64>] = [:]
         // Very weak members (tier 2) are kept on record but not shown.
-        for r in try db.query("""
+        try db.each("""
             SELECT cm.cluster_id c, cm.file_id f, cm.tier t FROM cluster_members cm JOIN files x ON x.id=cm.file_id
             WHERE x.missing=0 AND cm.tier < 2 ORDER BY cm.tier, cm.score DESC
-            """) {
-            members[r["c"].int!, default: []].append(r["f"].int!)
-            if r["t"].int == 1 { weak[r["c"].int!, default: []].insert(r["f"].int!) }
+            """) { r in
+            let c = r.int(0), f = r.int(1)
+            members[c, default: []].append(f)
+            if r.int(2) == 1 { weak[c, default: Set<Int64>()].insert(f) }
         }
         // A collection of one file is not a collection: it stays a loose file, unless the person made it by hand.
         var made = Set(((try? pins()) ?? [:]).values.map { $0.lowercased() }); made.remove("")
@@ -906,6 +1073,12 @@ public final class Store: @unchecked Sendable {
         for r in try db.query("SELECT file_id, label FROM pins") { m[r["file_id"].int!] = r["label"].string ?? "" }
         return m
     }
+    /// The ones the person chose one by one, without those that are held by the folder they were organised into.
+    func pinsByHand() throws -> [Int64: String] {
+        var m: [Int64: String] = [:]
+        for r in try db.query("SELECT file_id, label FROM pins WHERE folder=0") { m[r["file_id"].int!] = r["label"].string ?? "" }
+        return m
+    }
     /// Files whose place the user chose, also those in a collection that has no name yet.
     func placedByHand() throws -> Set<Int64> {
         Set(try pins().keys).union(try db.query("SELECT file_id f FROM pins_waiting").compactMap { $0["f"].int })
@@ -915,7 +1088,7 @@ public final class Store: @unchecked Sendable {
     }
     static let groupTables = ["clusters", "cluster_members", "pins"]
     /// What is kept by a collection's name and changes with it: undoing a change to a collection brings these back too.
-    static let groupSettings = ["chapters", "userLabels", "keptTogether"]
+    static let groupSettings = ["chapters", "userLabels", "keptTogether", keptFoldersKey]
     private func snapSettings() -> [Int64: [String: String]] {
         guard let d = setting("snapSettings")?.data(using: .utf8) else { return [:] }
         return (try? JSONDecoder().decode([Int64: [String: String]].self, from: d)) ?? [:]
@@ -978,6 +1151,7 @@ public final class Store: @unchecked Sendable {
         if let name, !name.trimmingCharacters(in: .whitespaces).isEmpty { try renameCluster(target, to: name) }
         // The chapters of both go on in the one that is left.
         saveChapterBook(ChapterBook(), for: from)
+        relabelKeptFolders(from: from, to: try label(target))
         saveChapterBook(book, for: try label(target))
     }
 
@@ -993,7 +1167,7 @@ public final class Store: @unchecked Sendable {
                     try db.run("DELETE FROM pins WHERE file_id=?", [.int(f)])
                     try db.run("INSERT INTO pins_waiting(file_id, cluster_id) VALUES(?,?)", [.int(f), .int(id)])
                 } else {
-                    try db.run("INSERT INTO pins(file_id, label) VALUES(?,?) ON CONFLICT(file_id) DO UPDATE SET label=excluded.label", [.int(f), .text(label)])
+                    try db.run("INSERT INTO pins(file_id, label) VALUES(?,?) ON CONFLICT(file_id) DO UPDATE SET label=excluded.label, folder=0", [.int(f), .text(label)])
                 }
             }
             try dropEmptyClusters()
@@ -1010,7 +1184,7 @@ public final class Store: @unchecked Sendable {
             for f in fileIDs {
                 try db.run("DELETE FROM pins_waiting WHERE file_id=?", [.int(f)])
                 try db.run("DELETE FROM cluster_members WHERE file_id=?", [.int(f)])
-                try db.run("INSERT INTO pins(file_id, label) VALUES(?, '') ON CONFLICT(file_id) DO UPDATE SET label=''", [.int(f)])
+                try db.run("INSERT INTO pins(file_id, label) VALUES(?, '') ON CONFLICT(file_id) DO UPDATE SET label='', folder=0", [.int(f)])
             }
             try dropEmptyClusters()
         }
@@ -1041,6 +1215,13 @@ public final class Store: @unchecked Sendable {
         var mine = Set((setting("userLabels") ?? "").split(separator: "\n").map(String.init))
         mine.insert(label.lowercased())
         setSetting("userLabels", mine.sorted().joined(separator: "\n"))
+    }
+
+    /// The names of the other collections, in small letters.
+    func labelsInUse(besides id: Int64) -> Set<String> {
+        var out = Set<String>()
+        try? db.each("SELECT label FROM clusters WHERE id<>? AND label<>''", [.int(id)]) { out.insert($0.text(0).lowercased()) }
+        return out
     }
 
     public func renameCluster(_ id: Int64, to raw: String) throws {
@@ -1078,6 +1259,7 @@ public final class Store: @unchecked Sendable {
     /// A renamed collection keeps its cloth and its chosen logo. The old name keeps them too, so undoing the rename brings them back.
     func carryLook(from old: String, to new: String) {
         carryChapters(from: old, to: new)
+        relabelKeptFolders(from: old, to: new)
         var c = savedCloths()
         if let cloth = c[old.lowercased()] { c[new.lowercased()] = cloth; saveCloths(c) }
         var m = stamps()
@@ -1164,12 +1346,15 @@ public final class Store: @unchecked Sendable {
     func freeDestination(planID: Int64, folder: String, name: String, ignoringOp: Int64) throws -> String {
         let taken = Set(try db.query("SELECT dst FROM plan_ops WHERE plan_id=? AND id<>?", [.int(planID), .int(ignoringOp)])
             .compactMap { $0["dst"].string?.lowercased() })
+        return Store.free(folder: folder, name: name) { taken.contains($0) }
+    }
+    private static func free(folder: String, name: String, taken: (String) -> Bool) -> String {
         let stem = (name as NSString).deletingPathExtension, ext = (name as NSString).pathExtension
         var n = 1
         while true {
             let file = (n == 1 ? stem : "\(stem) \(n)") + (ext.isEmpty ? "" : "." + ext)
             let path = folder + "/" + file
-            if !taken.contains(path.lowercased()) && !FileManager.default.fileExists(atPath: path) { return path }
+            if !taken(path.lowercased()) && !FileManager.default.fileExists(atPath: path) { return path }
             n += 1
         }
     }
@@ -1184,10 +1369,15 @@ public final class Store: @unchecked Sendable {
         var renamedLabel: String?
         var renamedFrom = ""
         try db.transaction {
+            // How many moves have each place, so a long plan is not read again for every file in it.
+            var taken: [String: Int] = [:]
+            for r in try db.query("SELECT dst FROM plan_ops WHERE plan_id=?", [.int(planID)]) { if let d = r["dst"].string { taken[d.lowercased(), default: 0] += 1 } }
             for r in try db.query("SELECT id, dst FROM plan_ops WHERE plan_id=? AND status='proposed'", [.int(planID)]) {
                 // The files right in it, and those in the folders of its chapters.
                 guard let dst = r["dst"].string, case let dir = (dst as NSString).deletingLastPathComponent, dir == folder || dir.hasPrefix(folder + "/") else { continue }
-                let fresh = try freeDestination(planID: planID, folder: newFolder + dir.dropFirst(folder.count), name: (dst as NSString).lastPathComponent, ignoringOp: r["id"].int!)
+                taken[dst.lowercased(), default: 1] -= 1
+                let fresh = Store.free(folder: newFolder + dir.dropFirst(folder.count), name: (dst as NSString).lastPathComponent) { (taken[$0] ?? 0) > 0 }
+                taken[fresh.lowercased(), default: 0] += 1
                 try db.run("UPDATE plan_ops SET dst=? WHERE id=?", [.text(fresh), r["id"]])
             }
             let old = try planFolders(planID).first { $0.folder == folder }
@@ -1227,22 +1417,7 @@ public final class Store: @unchecked Sendable {
 
     /// Sends one proposed move to a different destination folder of the same plan. The file
     /// also joins that folder's group, and the choice is remembered like any manual move.
-    public func retarget(opID: Int64, toFolder folder: String) throws {
-        guard let r = try db.query("SELECT plan_id, file_id, dst FROM plan_ops WHERE id=?", [.int(opID)]).first,
-              let planID = r["plan_id"].int, let dst = r["dst"].string, (dst as NSString).deletingLastPathComponent != folder else { return }
-        let fresh = try freeDestination(planID: planID, folder: folder, name: (dst as NSString).lastPathComponent, ignoringOp: opID)
-        try db.run("UPDATE plan_ops SET dst=? WHERE id=?", [.text(fresh), .int(opID)])
-        guard let file = r["file_id"].int else { return }
-        let chapter = chapterPlace(folder)
-        if let label = try chapter?.label ?? planFolders(planID).first(where: { $0.folder == folder })?.groupLabel, !label.isEmpty,
-           let cid = try db.query("SELECT id FROM clusters WHERE label=?", [.text(label)]).first?["id"].int {
-            try move(fileIDs: [file], toCluster: cid)
-            var book = chapterBook(label)
-            if let chapter { book.placed[file] = chapter.path }
-            else if !book.isEmpty { book.placed[file] = [] }           // right in the folder of the collection
-            saveChapterBook(book, for: label)
-        }
-    }
+    public func retarget(opID: Int64, toFolder folder: String) throws { try retarget(opIDs: [opID], toFolder: folder) }
 
     // MARK: Learning from manual moves
 
@@ -1297,20 +1472,22 @@ public final class Store: @unchecked Sendable {
     public func suggestions(limitPerGroup: Int = 5) throws -> [GroupSuggestion] {
         let pinned = try pins()
         guard !pinned.isEmpty else { return [] }
-        let vectors = Dictionary(uniqueKeysWithValues: try fileVectors().map { ($0.id, $0.vector) })
-        let groups = try clusters()
+        let groups = try clusters().filter { g in !g.label.isEmpty && g.memberIDs.contains { pinned[$0] == g.label } }
+        guard !groups.isEmpty else { return [] }
+        let table = try groupingTable()
         let dismissed = Set(try db.query("SELECT file_id, label FROM dismissed_suggestions").map { "\($0["file_id"].int!)|\($0["label"].string ?? "")" })
-        let bar = Double(setting("similarityThreshold").flatMap(Float.init) ?? 0.75) + 0.02
+        let bar = Float(setting("similarityThreshold").flatMap(Float.init) ?? 0.75) + 0.02
         var out: [GroupSuggestion] = []
-        for g in groups where !g.label.isEmpty {
-            let examples = g.memberIDs.filter { pinned[$0] == g.label }.compactMap { vectors[$0] }
+        for g in groups {
+            let examples = g.memberIDs.filter { pinned[$0] == g.label }.compactMap { table.row[$0] }.map(table.vector)
             guard !examples.isEmpty else { continue }
-            let centre = VectorMath.mean(examples)
+            let near = table.similarities(to: VectorMath.mean(examples))
             let members = Set(g.memberIDs)
-            let found = vectors.compactMap { (id, v) -> GroupSuggestion? in
-                guard !members.contains(id), pinned[id] == nil, !dismissed.contains("\(id)|\(g.label)") else { return nil }
-                let s = Double(VectorMath.dot(centre, v))
-                return s >= bar ? GroupSuggestion(fileID: id, clusterID: g.id, label: g.label, similarity: s) : nil
+            var found: [GroupSuggestion] = []
+            for (i, s) in near.enumerated() where s >= bar {
+                let id = table.ids[i]
+                guard !members.contains(id), pinned[id] == nil, !dismissed.contains("\(id)|\(g.label)") else { continue }
+                found.append(GroupSuggestion(fileID: id, clusterID: g.id, label: g.label, similarity: Double(s)))
             }
             out += found.sorted { ($0.similarity, $1.fileID) > ($1.similarity, $0.fileID) }.prefix(limitPerGroup)
         }
@@ -1357,7 +1534,7 @@ public final class Store: @unchecked Sendable {
     }
     public func transactions() throws -> [FileTransaction] {
         try db.query("""
-            SELECT t.*, (SELECT COUNT(*) FROM journal j WHERE j.tx_id=t.id AND j.op='move' AND j.state<>'pending') n,
+            SELECT t.*, (SELECT COUNT(*) FROM journal j WHERE j.tx_id=t.id AND j.op='move' AND j.state NOT IN ('pending','failed')) n,
                    (SELECT COUNT(*) FROM journal j WHERE j.tx_id=t.id AND j.op='trash' AND j.state IN ('done','undone')) tn
             FROM transactions t ORDER BY t.id DESC
             """).map {
@@ -1366,9 +1543,9 @@ public final class Store: @unchecked Sendable {
         }
     }
     public func transaction(_ id: Int64) throws -> FileTransaction? { try transactions().first { $0.id == id } }
-    public func appendJournal(txID: Int64, seq: Int, op: String, fileID: Int64?, src: String, dst: String) throws -> Int64 {
-        try db.run("INSERT INTO journal(tx_id, seq, op, file_id, src, dst, state, ts) VALUES(?,?,?,?,?,?, 'pending', ?)",
-                   [.int(txID), .int(Int64(seq)), .text(op), .opt(fileID), .text(src), .text(dst), .double(Store.now)])
+    public func appendJournal(txID: Int64, seq: Int, op: String, fileID: Int64?, src: String, dst: String, mark: String? = nil) throws -> Int64 {
+        try db.run("INSERT INTO journal(tx_id, seq, op, file_id, src, dst, state, ts, mark) VALUES(?,?,?,?,?,?, 'pending', ?, ?)",
+                   [.int(txID), .int(Int64(seq)), .text(op), .opt(fileID), .text(src), .text(dst), .double(Store.now), .opt(mark)])
     }
     /// A file Sheaf moved to the Trash is kept, marked as missing, so it can come back with its groups.
     public func setTrashed(fileID: Int64, _ on: Bool) throws {
@@ -1425,7 +1602,7 @@ public final class Store: @unchecked Sendable {
         try db.query("SELECT * FROM journal WHERE tx_id=? ORDER BY seq", [.int(txID)]).map {
             JournalEntry(id: $0["id"].int!, txID: txID, seq: Int($0["seq"].int ?? 0), op: $0["op"].string ?? "",
                          fileID: $0["file_id"].int, src: $0["src"].string ?? "", dst: $0["dst"].string ?? "",
-                         state: $0["state"].string ?? "")
+                         state: $0["state"].string ?? "", mark: $0["mark"].string)
         }
     }
 }

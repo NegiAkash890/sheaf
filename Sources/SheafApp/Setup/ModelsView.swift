@@ -9,7 +9,7 @@ struct ModelsView: View {
     /// The two forms of the default model are one choice: whichever is doing the work is the one listed.
     var embedChoices: [String] {
         let other = state.embedModel == OllamaClient.pictureModel ? OllamaClient.defaultEmbedModel : OllamaClient.pictureModel
-        return state.installedModels.filter { $0.contains("embed") && !OllamaClient.has(other, in: [$0]) }
+        return (WordReader.shared == nil ? [] : [WordReader.name]) + state.installedModels.filter { $0.contains("embed") && !OllamaClient.has(other, in: [$0]) }
     }
     @State private var other = ""
     /// One model of the person's own choosing, on top of the two Sheaf needs.
@@ -17,7 +17,7 @@ struct ModelsView: View {
 
     /// Only the models Sheaf needs and does not have yet. Nothing else is offered.
     var missingRequired: [ModelChoice] {
-        [OllamaClient.embedChoices[0]].filter { !OllamaClient.has($0.name, in: state.installedModels) && !state.pictureModelInstalled }
+        state.readsByItself ? [] : [OllamaClient.embedChoices[0]].filter { !OllamaClient.has($0.name, in: state.installedModels) && !state.pictureModelInstalled }
     }
     var customInstalled: Bool { OllamaClient.has(customModel, in: state.installedModels) }
 
@@ -63,8 +63,15 @@ struct ModelsView: View {
         SettingRow("Search model") {
             Picker("", selection: Binding(get: { state.embedModel }, set: { state.setEmbedModel($0) })) {
                 if !embedChoices.contains(where: { $0.hasPrefix(state.embedModel) }) { Text("\(state.embedModel) (not installed)").tag(state.embedModel) }
-                ForEach(embedChoices, id: \.self) { Text($0).tag($0.replacingOccurrences(of: ":latest", with: "")) }
-            }.labelsHidden().fixedSize()
+                ForEach(embedChoices, id: \.self) { Text(WordReader.isBuiltIn($0) ? "Built in" : $0).tag($0.replacingOccurrences(of: ":latest", with: "")) }
+            }.labelsHidden().fixedSize().disabled(state.busy || state.settingUp)
+        }
+        if state.readsByItself, embedChoices.count == 1 {
+            SettingRow("A bigger search model") {
+                Button("Get It, \(Writer.size(AppState.sizeMB(of: OllamaClient.defaultEmbedModel) + state.ollamaMB))") { state.startSetup(reader: OllamaClient.defaultEmbedModel) }
+                    .disabled(state.busy || state.settingUp)
+                    .help("It understands more ways of saying the same thing. Reading a folder then takes minutes instead of seconds.")
+            }
         }
         SettingRow("Writing model") {
             Picker("", selection: Binding(get: { state.chatModel }, set: { state.setChatModel($0) })) {
@@ -115,13 +122,14 @@ struct ModelsView: View {
         if state.pictureModelInstalled || !state.visionModels.isEmpty {
             SettingSwitch("Search photos by what is in them", isOn: Binding(get: { state.describePhotos }, set: { state.describePhotos = $0 }))
         }
-        if !state.pictureModelInstalled && state.canSearchPhotos {
+        if !state.pictureModelInstalled && (state.canSearchPhotos || state.readsByItself) {
             SettingRow(state.visionModels.isEmpty ? "Search photos by what is in them" : "Find photos by how they look") {
                 if let p = state.pulls[OllamaClient.pictureModel] {
                     if let p { ProgressView(value: p).progressViewStyle(.sheafBar).frame(width: 90); Text("\(Int(p * 100))%").font(.note).monospacedDigit() }
                     else { ProgressView().controlSize(.small) }
                 } else {
-                    Button("Get It, \(OllamaClient.pictureChoice.size)") { state.getPhotoSearch() }.disabled(!state.ollamaRunning)
+                    Button("Get It, \(Writer.size(AppState.sizeMB(of: OllamaClient.pictureModel) + state.ollamaMB))") { state.getPhotoSearch() }
+                        .disabled(!(state.ollamaRunning || state.readsByItself) || state.settingUp || state.busy)
                         .help("One download. Then “a dog on the beach” finds the photo, whatever its name. Photos never leave this Mac.")
                 }
             }
@@ -138,7 +146,7 @@ struct ModelsView: View {
         }
     }
 
-    @State private var advancedOpen = false
+    @Remembered("settings.advanced") private var advancedOpen = false
     @State private var editingLeftOut = false
 
     var body: some View {
@@ -154,7 +162,7 @@ struct ModelsView: View {
                         Text("Your files never leave this Mac.").font(.line).foregroundStyle(Theme.soft)
                     }
                     // Only shown when something needs attention.
-                    if !state.ollamaRunning {
+                    if state.needsOllama, !state.ollamaRunning {
                         HStack {
                             Text("Sheaf’s models are not running").font(.lineStrong)
                             Spacer()
@@ -224,6 +232,7 @@ struct ModelsView: View {
             .font(.line)
             .padding(.horizontal, Gap.page).padding(.top, Gap.panel).padding(.bottom, Gap.section)
             .frame(maxWidth: .infinity, alignment: .topLeading)
+            .keepsPlace("settings")
         }
         .navigationTitle("Settings")
         .task { await state.refreshAI() }

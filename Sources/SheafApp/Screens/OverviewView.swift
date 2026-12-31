@@ -11,12 +11,10 @@ struct OverviewView: View {
     @State private var bubbles: [Int64: BubbleLayout.Bubble] = [:]
     @AppStorage("hideNextSteps") private var hideSteps = false
 
-    var files: [FileRecord] { state.files.filter { !$0.missing } }
-    var read: [FileRecord] { files.filter { $0.status == .indexed } }
-    var pending: Int { files.filter { $0.status == .pending }.count }
-    var failed: Int { files.filter { $0.status == .failed }.count }
+    var files: [FileRecord] { state.glance.present }
+    var pending: Int { state.glance.pending }
+    var failed: Int { state.glance.failed }
     var proposed: Int { state.planOps.filter { $0.status == "proposed" }.count }
-    var grouped: Int { Set(state.clusters.flatMap(\.memberIDs)).intersection(read.map(\.id)).count }
 
     @State private var metrics = LibraryMetrics()
 
@@ -38,7 +36,7 @@ struct OverviewView: View {
                             WishlistCard()
                             if !hideSteps && (state.firstSteps.next != nil || state.lastStep != nil) { FirstStepsCard() }
                             ValueTiles(m: metrics)
-                                .task(id: state.files.count &+ state.clusters.count &* 7919 &+ state.graphRevision) { metrics = state.store.metrics() }
+                                .task(id: state.metricsKey) { metrics = await state.metrics() }
                             if !state.clusters.isEmpty { shelf }
                             NounsCard(m: metrics)
                             HStack(alignment: .top, spacing: Gap.panel) {
@@ -47,7 +45,7 @@ struct OverviewView: View {
                             }
                             .fixedSize(horizontal: false, vertical: true)
                             HStack(alignment: .top, spacing: Gap.section) { kinds; recent }
-                            if timelineIsUseful { timeline }
+                            if state.glance.spans { timeline }
                             Label("Everything here was worked out on this Mac. No file content has left it.", systemImage: "lock.shield")
                                 .font(.note).foregroundStyle(Theme.soft)
                         }
@@ -55,10 +53,14 @@ struct OverviewView: View {
                         .frame(maxWidth: 1240, alignment: .leading)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .keepsPlace("overview")
                 }
             }
         }
-        .onAppear { if let b = state.graphBundleIfCached() { insights = b.insights; bubbles = b.bubbles } }
+        .onAppear {
+            if let m = state.metricsIfKnown { metrics = m }
+            if let b = state.graphBundleIfCached() { insights = b.insights; bubbles = b.bubbles }
+        }
         .navigationTitle("Overview")
         .task(id: "\(state.files.count)-\(state.relationships.count)-\(state.clusters.count)-\(state.selectedRoot ?? 0)-\(state.graphRevision)") {
             let b = await state.graphBundle()
@@ -130,6 +132,7 @@ struct OverviewView: View {
                     }
                 }
                 .padding(.top, 8).padding(.bottom, 4)
+                .keepsPlace("overview-shelf")
             }
             .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
         }
@@ -137,28 +140,11 @@ struct OverviewView: View {
 
     // MARK: Kinds of files
 
-    enum Kind: String, CaseIterable { case documents = "Documents", images = "Images", data = "Spreadsheets and data",
-                                      media = "Audio and video", archives = "Archives and installers", other = "Other" }
-
-    static func kind(_ f: FileRecord) -> Kind {
-        let t = f.uti.flatMap { UTType($0) } ?? UTType(filenameExtension: f.ext) ?? .data
-        if t.conforms(to: .image) { return .images }
-        if t.conforms(to: .audiovisualContent) || t.conforms(to: .audio) { return .media }
-        if t.conforms(to: .archive) || t.conforms(to: .diskImage) || t.identifier.contains("installer") || ["pkg", "dmg", "zip", "rar", "7z"].contains(f.ext.lowercased()) { return .archives }
-        if t.conforms(to: .commaSeparatedText) || t.conforms(to: .spreadsheet) || t.conforms(to: .json) || ["xlsx", "xls", "numbers", "csv", "tsv"].contains(f.ext.lowercased()) { return .data }
-        if t.conforms(to: .pdf) || t.conforms(to: .text) || t.conforms(to: .presentation) || t.conforms(to: .rtf)
-            || ["doc", "docx", "pages", "key", "pptx", "odt", "md"].contains(f.ext.lowercased()) { return .documents }
-        return .other
-    }
-
-    /// The cloth each kind of file is shown in.
-    static let kindCloth: [Kind: Int] = [.documents: 0, .images: 4, .data: 2, .media: 5, .archives: 1, .other: 8]
-
     /// What the folder holds, as a stack of cloths with the numbers beside them.
     var kinds: some View {
         VStack(alignment: .leading, spacing: Gap.inside) {
             BlockTitle(title: "What’s in this folder", note: "\(files.count) files")
-            KindBreakdown(files: files)
+            KindBreakdown(slices: state.glance.slices)
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
     }
@@ -199,33 +185,16 @@ struct OverviewView: View {
     /// Files per collection, with the loose ones under their own number.
     var mapSizes: [Int64: Int] {
         var out = insights?.groupSize ?? [:]
-        let loose = read.count - grouped
+        let loose = state.looseCount
         if loose > 0, bubbles[GraphView.looseID] != nil { out[GraphView.looseID] = loose }
         return out
-    }
-
-    /// A month chart only says something when files span more than one month.
-    var timelineIsUseful: Bool {
-        let cal = Calendar.current
-        let months = Set(files.map { cal.dateComponents([.year, .month], from: Date(timeIntervalSince1970: $0.mtime)) })
-        return months.count > 1
     }
 
     struct Month: Identifiable { let start: Date; let count: Int; var id: Date { start } }
 
     /// How many files were changed each month over the last year.
     var timeline: some View {
-        let cal = Calendar.current
-        let now = Date()
-        let first = cal.date(byAdding: .month, value: -11, to: cal.date(from: cal.dateComponents([.year, .month], from: now))!)!
-        var counts: [Date: Int] = [:]
-        for f in files {
-            let d = Date(timeIntervalSince1970: f.mtime)
-            guard d >= first, let m = cal.date(from: cal.dateComponents([.year, .month], from: d)) else { continue }
-            counts[m, default: 0] += 1
-        }
-        let months = (0..<12).compactMap { cal.date(byAdding: .month, value: $0, to: first) }.map { Month(start: $0, count: counts[$0] ?? 0) }
-        let older = files.filter { Date(timeIntervalSince1970: $0.mtime) < first }.count
+        let months = state.glance.months.map { Month(start: $0.start, count: $0.count) }, older = state.glance.older
         let busy = months.filter { $0.count > 0 }
         return VStack(alignment: .leading, spacing: Gap.inside) {
           BlockTitle(title: "Files by month", note: older > 0 ? "\(older) older" : nil)
@@ -253,12 +222,10 @@ struct OverviewView: View {
     // MARK: Recent files
 
     var recent: some View {
-        let week = Date().timeIntervalSince1970 - 7 * 86_400
-        let newest = files.sorted { max($0.ctime, $0.mtime) > max($1.ctime, $1.mtime) }
-        let thisWeek = files.filter { max($0.ctime, $0.mtime) >= week }.count
+        let newest = state.glance.newest, thisWeek = state.glance.thisWeek
         return VStack(alignment: .leading, spacing: 0) {
             BlockTitle(title: "Recently added", note: thisWeek > 0 ? "\(thisWeek) this week" : nil).padding(.bottom, Gap.item)
-            ForEach(newest.prefix(5), id: \.id) { f in
+            ForEach(newest, id: \.id) { f in
                 Rule()
                 Button { state.selectedFileID = f.id; state.section = .library } label: {
                     HStack(spacing: Gap.item) {
@@ -338,7 +305,7 @@ struct ValueTiles: View {
     @EnvironmentObject var state: AppState
     @ObservedObject var usage = UsageTracker.shared
     let m: LibraryMetrics
-    var sorted: Int { Set(state.clusters.flatMap(\.memberIDs)).count }
+    var sorted: Int { state.placedCount }
     var body: some View {
         VStack(alignment: .leading, spacing: Gap.item) {
             HStack(alignment: .top, spacing: Gap.panel) {
@@ -363,7 +330,7 @@ struct Hero: View {
     var headline: String {
         if !state.clusters.isEmpty {
             let n = state.clusters.count
-            return "\(Set(state.clusters.flatMap(\.memberIDs)).count) of \(m.total) files,\nin \(n) \(n == 1 ? "collection" : "collections")."
+            return "\(state.placedCount) of \(m.total) files,\nin \(n) \(n == 1 ? "collection" : "collections")."
         }
         if m.searchable >= m.total && m.total > 0 { return "\(m.total) files, read\nand ready to search." }
         if m.searchable > 0 { return "\(m.total) files found.\n\(m.searchable) searchable so far." }

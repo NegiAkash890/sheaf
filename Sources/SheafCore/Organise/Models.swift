@@ -34,6 +34,22 @@ public struct FileRecord: Identifiable, Hashable {
     /// Where it was downloaded from, when macOS recorded that.
     public var source: String?
 
+    /// Straight from the columns of `Store.fileColumns`, in that order.
+    init(cursor r: Cursor) {
+        id = r.int(0); rootID = r.int(1); path = r.text(2); name = r.text(3); ext = r.text(4)
+        size = r.int(5); mtime = r.double(6); ctime = r.double(7); uti = r.textOrNil(8)
+        status = FileStatus(rawValue: r.text(9)) ?? .pending
+        let said = r.text(10), kind = r.text(11), about = r.text(12)
+        summary = said.isEmpty ? nil : said
+        docType = kind.isEmpty ? nil : kind
+        // Nearly every file has an empty list here, and taking JSON apart is slow.
+        if about.isEmpty || about == "[]" { topics = [] }
+        else { topics = ((try? JSONSerialization.jsonObject(with: Data(about.utf8))) as? [String]) ?? [] }
+        suggestedName = r.textOrNil(13); extractMethod = r.textOrNil(14); error = r.textOrNil(15)
+        analyzedAt = r.isNull(16) ? nil : r.double(16)
+        missing = r.int(17) != 0; deep = r.int(18) != 0; source = r.textOrNil(19)
+    }
+
     init(row: Row) {
         id = row["id"].int ?? 0
         rootID = row["root_id"].int ?? 0
@@ -155,7 +171,9 @@ public struct JournalEntry: Identifiable, Hashable {
     public var fileID: Int64?
     public var src: String
     public var dst: String
-    public var state: String     // pending | done | undone
+    public var state: String     // pending | done | undone | failed
+    /// Which file it was, as text (see FileMark). Nil for changes made before 0.2.0.
+    public var mark: String? = nil
 }
 
 public struct ScanSummary: Equatable {
@@ -168,8 +186,12 @@ public struct ScanSummary: Equatable {
     public var offlineRoots: [Int64] = []
     /// Files moved or renamed outside Sheaf that kept their record.
     public var followed = 0
+    /// Files that were gone and are back, as they were.
+    public var returned = 0
     /// Files whose content is only in the cloud, so they were not read.
     public var onlyInCloud = 0
+    /// Files that were still being written when they were looked at.
+    public var growing: [String] = []
     public init(added: Int = 0, changed: Int = 0, unchanged: Int = 0, removed: Int = 0) {
         self.added = added; self.changed = changed; self.unchanged = unchanged; self.removed = removed
     }

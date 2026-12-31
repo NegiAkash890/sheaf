@@ -30,6 +30,25 @@ public final class Indexer: @unchecked Sendable {
 
     /// Pictures already read and described in this run, waiting to be embedded.
     private var looked: [Int64: (ExtractedText, String?)] = [:]
+    private let lookedLock = NSLock()
+    private func takeLook(_ id: Int64) -> (ExtractedText, String?)? {
+        lookedLock.lock(); defer { lookedLock.unlock() }
+        return looked.removeValue(forKey: id)
+    }
+
+    /// How many files are read at the same time, and how many of them may be pictures. More of either was no quicker on an M2.
+    static let readers = asked("SHEAF_READERS") ?? max(2, min(4, ProcessInfo.processInfo.activeProcessorCount / 2))
+    private let lanes = Lanes(Indexer.readers), pictureLanes = Lanes(Indexer.asked("SHEAF_PICTURE_READERS") ?? Indexer.readers)
+    /// For the benchmarks: how many at a time, when it is not to be Sheaf's own choice.
+    private static func asked(_ name: String) -> Int? { ProcessInfo.processInfo.environment[name].flatMap { Int($0) }.map { max(1, $0) } }
+    /// Runs work for one file when there is room for it.
+    private func whenFree<T>(_ f: FileRecord, _ work: () async throws -> T) async rethrows -> T {
+        let isPicture = TextExtractor.isImage(path: f.path, uti: f.uti)
+        if isPicture { await pictureLanes.enter() }
+        await lanes.enter()
+        defer { lanes.leave(); if isPicture { pictureLanes.leave() } }
+        return try await work()
+    }
 
     /// An image with at least this much readable text is treated as a screenshot or scan:
     /// its text already says what it is, so it is not sent to the vision model.
@@ -38,6 +57,7 @@ public final class Indexer: @unchecked Sendable {
     public init(store: Store, ai: OllamaClient) {
         self.store = store
         self.ai = ai
+        describes = !ai.readsByItself
     }
 
     /// When true, every file is summarised by the reasoning model as it is read (slow).
@@ -193,7 +213,10 @@ public final class Indexer: @unchecked Sendable {
         if let r = await recipeName(fileName: f.name, page: page) { return (r.name, "recipe", r.json) }
         // A name that already says what the file is stays as it is.
         if clear { return nil }
-        guard let name = try await freeFormName(text: text, fileName: f.name) else { return nil }
+        guard let said = try await freeFormName(text: text, fileName: f.name) else { return nil }
+        let name = NameGrounding.withoutInventedYears(said, page: page, fileName: f.name)
+        // Only a year and nothing else, or what the file is called already.
+        guard name.contains(where: \.isLetter), name.lowercased() != (f.name as NSString).deletingPathExtension.lowercased() else { return nil }
         // A name the file does not support is dropped: the file keeps the name it has.
         guard NameGrounding.supported(name: name, page: page, fileName: f.name) else {
             FileHandle.standardError.write(Data("[grounding] dropped '\(name)' for \(f.name)\n".utf8))
@@ -241,6 +264,13 @@ public final class Indexer: @unchecked Sendable {
             case .passages(let ps, _, _, _, _): return ps
             }
         }
+        var hash: String? {
+            switch self {
+            case .reused: return nil
+            case .nameOnly(_, let h): return h
+            case .passages(_, _, _, let h, _): return h
+            }
+        }
         var titles: [String?] {
             switch self {
             case .passages(let ps, _, _, _, let t): return Array(repeating: t, count: ps.count)
@@ -273,47 +303,65 @@ public final class Indexer: @unchecked Sendable {
         return telling ? words.joined(separator: " ") : nil
     }
 
-    /// A short title given to the embedding model with each passage: the file's name and, for a file
-    /// inside a subfolder, the folder it sits in. A file named "Rent receipts" in "Flat/2024" is then
-    /// found by those words even when its text is thin.
-    func title(for f: FileRecord) -> String? {
-        // Off by default: on the benchmark folder (flat, messy names) titles changed nothing for the
-        // better, and turning them on means every library is read again. Kept for testing on real folders.
-        guard ProcessInfo.processInfo.environment["SHEAF_FILE_TITLES"] == "1" else { return nil }
+    /// A short title given to the reader with each passage: the file's name and, for a file inside a subfolder, the folder it sits in.
+    /// A file named "Rent receipts" in "Flat/2024" is then found by those words even when its text is thin. Only passages, which is what
+    /// a search looks at, get it: when files are compared with each other, names led astray more often than they helped.
+    func title(for f: FileRecord) -> String? { title(name: f.name, path: f.path, rootID: f.rootID) }
+    func title(name: String, path: String, rootID: Int64) -> String? {
+        // Not with a language model: there titles changed nothing for the better on the benchmark folder, and turning them on would mean
+        // that every library is read again.
+        guard Indexer.titles ?? ai.readsByItself else { return nil }
         var parts: [String] = []
-        if let t = Indexer.meaningfulName((f.name as NSString).deletingPathExtension) { parts.append(t) }
-        let folder = (f.path as NSString).deletingLastPathComponent
-        if let root = rootPaths[f.rootID], folder.hasPrefix(root + "/") {
+        if let t = Indexer.meaningfulName((name as NSString).deletingPathExtension) { parts.append(t) }
+        let folder = (path as NSString).deletingLastPathComponent
+        if let root = rootPaths[rootID], folder.hasPrefix(root + "/") {
             let names = folder.dropFirst(root.count + 1).split(separator: "/").compactMap { Indexer.meaningfulName(String($0)) }
             if !names.isEmpty { parts.append("(in " + names.joined(separator: " / ") + ")") }
         }
         return parts.isEmpty ? nil : parts.joined(separator: " ")
     }
 
+    /// For the benchmarks: SHEAF_FILE_TITLES=1 or 0.
+    private static let titles: Bool? = ProcessInfo.processInfo.environment["SHEAF_FILE_TITLES"].map { $0 == "1" }
+
+    /// What a whole file is about: the mean of its passages, without the title.
+    func whole(_ passages: [String], _ vectors: [[Float]], title: String?) -> [Float] {
+        guard title != nil, ai.readsByItself, let reader = WordReader.shared else { return VectorMath.mean(vectors) }
+        return VectorMath.mean(reader.read(passages))
+    }
+
+    /// The file, its folder or its drive went away while it was being read. It waits, and is read when it is back.
+    struct Vanished: Error {}
+
     /// Reads one file and splits it into passages. No embedding happens here.
     func prepare(_ f: FileRecord) async throws -> Prepared {
         // An identical copy that is already understood costs nothing to "read" again.
-        let hash = Indexer.contentHash(path: f.path, size: f.size)
+        let hash = await aside { Stage.time("hash") { Indexer.contentHash(path: f.path, size: f.size) } }
         if let hash, let twin = try store.indexedTwin(hash: hash, excluding: f.id) {
             try store.copyIndexed(from: twin, to: f.id)
             return .reused
         }
         let (ex, seen): (ExtractedText, String?)
-        if let ready = looked.removeValue(forKey: f.id) { (ex, seen) = ready } else { (ex, seen) = await look(f) }
+        if let ready = takeLook(f.id) { (ex, seen) = ready } else { (ex, seen) = await look(f, hash: hash) }
+        guard !ex.text.isEmpty || FileManager.default.fileExists(atPath: f.path) else { throw Vanished() }
         // Nothing readable inside (archives, audio, installers…): only the name is embedded.
         if ex.text.isEmpty {
-            let label = (f.name as NSString).deletingPathExtension
-                .replacingOccurrences(of: "[_\\-.]+", with: " ", options: .regularExpression)
-            return .nameOnly(label: label.isEmpty ? f.name : label, hash: hash)
+            return .nameOnly(label: Indexer.label(for: f.name), hash: hash)
         }
         // Names are found with Apple's on-device recogniser. No reasoning-model call happens here.
-        let analysis = Store.Analysis(summary: seen ?? "", docType: seen == nil ? "" : "Photo", topics: [], suggestedName: nil,
-                                      entities: EntityRecognizer.recognize(ex.text))
-        return .passages(Chunker.chunk(ex.text), analysis: analysis, method: ex.method, hash: hash, title: title(for: f))
+        let (names, passages) = await aside { (Stage.time("names") { EntityRecognizer.recognize(ex.text) }, Stage.time("passages") { Chunker.chunk(ex.text) }) }
+        let analysis = Store.Analysis(summary: seen ?? "", docType: seen == nil ? "" : "Photo", topics: [], suggestedName: nil, entities: names)
+        return .passages(passages, analysis: analysis, method: ex.method, hash: hash, title: title(for: f))
     }
 
-    /// Stores a prepared file with its passage vectors.
+    /// Stores a prepared file with its passage vectors, and has it summarised at once where that is wanted.
     func save(_ f: FileRecord, _ p: Prepared, vectors: [[Float]]) async throws -> Outcome {
+        let o = try keep(f, p, vectors: vectors)
+        if thorough, o == .understood { do { try await deepen(fileID: f.id) } catch { if !ai.readsByItself { throw error } } }       // read all the same
+        return o
+    }
+
+    private func keep(_ f: FileRecord, _ p: Prepared, vectors: [[Float]]) throws -> Outcome {
         switch p {
         case .reused:
             return .reusedCopy
@@ -322,11 +370,10 @@ public final class Indexer: @unchecked Sendable {
             try store.saveIndexed(fileID: f.id, analysis: empty, extractMethod: "metadata",
                                   chunks: [(text: f.name, vector: vectors[0])], fileVector: vectors[0], contentHash: hash)
             return .nameOnly
-        case .passages(let ps, let analysis, let method, let hash, _):
+        case .passages(let ps, let analysis, let method, let hash, let title):
             try store.saveIndexed(fileID: f.id, analysis: analysis, extractMethod: method,
                                   chunks: Array(zip(ps, vectors)).map { (text: $0.0, vector: $0.1) },
-                                  fileVector: VectorMath.mean(vectors), contentHash: hash)
-            if thorough { try await deepen(fileID: f.id) }
+                                  fileVector: whole(ps, vectors, title: title), contentHash: hash)
             return .understood
         }
     }
@@ -371,42 +418,84 @@ public final class Indexer: @unchecked Sendable {
     func read(_ f: FileRecord) -> ExtractedText {
         if let saved = store.readText(fileID: f.id, mtime: f.mtime) { return saved }
         let ex = TextExtractor.extract(path: f.path, uti: f.uti, size: f.size)
-        try? store.savePages(fileID: f.id, pages: ex.text.isEmpty ? [] : ex.pages, method: ex.method, mtime: f.mtime)
+        // Gone while it was being read: that it has no text would be remembered as true.
+        if ex.text.isEmpty, !FileManager.default.fileExists(atPath: f.path) { return ex }
+        Stage.time("save the text") { try? store.savePages(fileID: f.id, pages: ex.text.isEmpty ? [] : ex.pages, method: ex.method, mtime: f.mtime) }
         return ex
+    }
+
+    /// The same, but no file holds up the others: one that macOS cannot get through in a minute and a half is known by its name only.
+    func readInTime(_ f: FileRecord, seconds: Double = 90) async -> ExtractedText {
+        if let ex = await aside(atMost: seconds, { self.read(f) }) { return ex }
+        FileHandle.standardError.write(Data("[reading] gave up on \(f.name)\n".utf8))
+        try? store.savePages(fileID: f.id, pages: [], method: "metadata", mtime: f.mtime)
+        return ExtractedText(text: "", method: "metadata")
     }
 
     /// Reads every file whose text is not saved yet, with no model involved: text layers, documents,
     /// and text in scans and screenshots (OCR, the slow part). Run while models download, it makes
     /// words searchable at once and leaves indexing with only the embedding to do.
     @discardableResult
-    public func readAhead(progress: @escaping (Int, Int, String) -> Void = { _, _, _ in },
+    public func readAhead(only wanted: (FileRecord) -> Bool = { _ in true },
+                          progress: @escaping (Int, Int, String) -> Void = { _, _, _ in },
                           isCancelled: @escaping () -> Bool = { false }) async -> Int {
-        let todo = store.readable((try? store.unreadFiles()) ?? [])
-        var done = 0
-        for f in todo {
-            if isCancelled() { break }
-            progress(done, todo.count, f.name)
-            _ = read(f)
-            done += 1
-            await Task.yield()
+        // The newest first: those are the ones looked for first.
+        let todo = store.readable((try? store.unreadFiles()) ?? []).filter(wanted).sorted { (max($0.ctime, $0.mtime), $1.id) > (max($1.ctime, $1.mtime), $0.id) }
+        var done = 0, next = 0
+        await withTaskGroup(of: Void.self) { group in
+            func add() {
+                guard next < todo.count, !isCancelled() else { return }
+                let f = todo[next]; next += 1
+                group.addTask { await self.whenFree(f) { _ = await self.readInTime(f) } }
+            }
+            for _ in 0..<Indexer.readers { add() }
+            while await group.next() != nil {
+                done += 1
+                progress(done, todo.count, "")
+                add()
+            }
         }
-        progress(done, todo.count, "")
+        if !isCancelled() { progress(todo.count, todo.count, "") }
+        return done
+    }
+
+    /// Whether a photo is described by the picture model while it is read. It takes seconds a photo, so with Sheaf's own reader, which
+    /// takes none, that comes afterwards (see describePhotos).
+    private var describes: Bool
+
+    /// Has the picture model describe the photos that are known by Apple's labels only. Runs when everything has been read, one photo at
+    /// a time; each is saved as it is done. Returns how many were described.
+    @discardableResult
+    public func describePhotos(progress: @escaping (Int, Int) -> Void = { _, _ in }, isCancelled: @escaping () -> Bool = { false }) async -> Int {
+        guard ai.visionModel != nil, let ids = try? store.undescribedImages(), !ids.isEmpty else { return 0 }
+        describes = true
+        defer { describes = !ai.readsByItself }
+        var done = 0, failures = 0
+        for (i, id) in ids.enumerated() where !isCancelled() && failures < 3 {
+            progress(i, ids.count)
+            guard let f = try? store.file(id), !f.missing, !store.readable([f]).isEmpty else { continue }
+            guard let o = try? await index(file: f), o == .understood, (try? store.file(id))?.extractMethod == "vision" else { failures += 1; continue }
+            done += 1; failures = 0
+        }
+        progress(ids.count, ids.count)
         return done
     }
 
     /// Reads one file. A picture with little or no text in it (a photo, not a screenshot) is also
     /// labelled by Apple's on-device classifier and, when a vision model is installed, described by it,
     /// so it can be found by what it shows.
-    func look(_ f: FileRecord) async -> (ExtractedText, String?) {
-        let ex = read(f)
+    func look(_ f: FileRecord, hash known: String? = nil) async -> (ExtractedText, String?) {
+        let ex = await readInTime(f)
         guard ex.text.count < Indexer.screenshotText, f.size <= TextExtractor.maxBytes,
               TextExtractor.isImage(path: f.path, uti: f.uti) else { return (ex, nil) }
         // A photo that was already described, and has not changed, keeps its description: re-reading
         // after a model change should not cost another trip through the slow vision model.
         var described: String?
-        if let h = Indexer.contentHash(path: f.path, size: f.size) { described = store.storedPhotoDescription(fileID: f.id, hash: h) }
-        if described == nil, ai.visionModel != nil, let jpeg = TextExtractor.smallJPEG(path: f.path) { described = try? await ai.describeImage(jpeg: jpeg) }
-        let labels = ProcessInfo.processInfo.environment["SHEAF_NO_PHOTO_LABELS"] == "1" ? "" : TextExtractor.imageLabels(path: f.path)
+        var hash = known
+        if hash == nil { hash = await aside { Indexer.contentHash(path: f.path, size: f.size) } }
+        if let h = hash { described = store.storedPhotoDescription(fileID: f.id, hash: h) }
+        if described == nil, describes, ai.visionModel != nil, let jpeg = TextExtractor.smallJPEG(path: f.path) { described = try? await ai.describeImage(jpeg: jpeg) }
+        let labels = ProcessInfo.processInfo.environment["SHEAF_NO_PHOTO_LABELS"] == "1" ? "" : await aside { Stage.time("what a photo shows") { TextExtractor.imageLabels(path: f.path) } }
         // Text recognition on a photo often yields stray marks. Keep it only when it reads like words.
         let words = ex.text.split(whereSeparator: { !$0.isLetter }).filter { $0.count >= 4 }
         let parts = [described, labels.isEmpty ? nil : "Shows: " + labels, words.count >= 3 ? ex.text : nil].compactMap { $0 }
@@ -454,55 +543,123 @@ public final class Indexer: @unchecked Sendable {
         return made
     }
 
-    public func indexPending(progress: @escaping (IndexProgress) -> Void = { _ in },
+    /// Files are read several at a time and ahead of the embedding, which takes them in order. `newestFirst` puts the files changed
+    /// last in front. `pause` is called between two calls to the model with what has been read so far, for work that wants to be done early.
+    public func indexPending(newestFirst: Bool = false, progress: @escaping (IndexProgress) -> Void = { _ in },
+                             pause: ((IndexSummary) async -> Void)? = nil,
                              isCancelled: @escaping () -> Bool = { false }) async -> IndexSummary {
         var summary = IndexSummary()
-        let pending = store.readable((try? store.pendingFiles()) ?? [])
+        // Who makes the vectors is written down with the first of them.
+        if ((try? store.counts().indexed) ?? 1) == 0 { store.setSetting("vectorsModel", OllamaClient.vectorsTag(ai.embedModel)) }
+        var pending = store.readable((try? store.pendingFiles()) ?? [])
+        if newestFirst { pending.sort { (max($0.ctime, $0.mtime), $1.id) > (max($1.ctime, $1.mtime), $0.id) } }
+        // Sheaf's own reader waits for nothing but the files, and one picture takes as long as a hundred letters. Those come after.
+        let quick = ai.readsByItself
+        if quick { pending = pending.filter(EarlyBooks.isQuick) + pending.filter { !EarlyBooks.isQuick($0) } }
+        let perCall = quick ? 600 : Indexer.batchPassages, ahead = Indexer.readers * (quick ? 12 : 4)
         /// Moved to the Trash since the list was made. It stays as it was, so it is read if it is put back.
         func gone(_ f: FileRecord) -> Bool { (try? store.file(f.id))?.missing == true }
         // Pictures are looked at first, all together. On a small Mac the vision model and
         // the embedding model push each other out of memory, so alternating between them
         // for every file would reload a model each time.
-        let pictures = ai.visionModel == nil ? [] : pending.filter { TextExtractor.isImage(path: $0.path, uti: $0.uti) }
+        let pictures = ai.visionModel == nil || !describes ? [] : pending.filter { TextExtractor.isImage(path: $0.path, uti: $0.uti) }
         let steps = pending.count + pictures.count
         for (i, f) in pictures.enumerated() {
             if isCancelled() { break }
             if gone(f) { continue }
             progress(IndexProgress(done: i, total: steps, current: "Looking at " + f.name))
             let t0 = Date()
-            looked[f.id] = await look(f)
+            let seen = await look(f)
+            lookedLock.withLock { looked[f.id] = seen }
             summary.lookSeconds += Date().timeIntervalSince(t0)
         }
         func failed(_ f: FileRecord, _ error: Error) {
             if gone(f) { return }
+            if error is Vanished { try? store.requeue(fileID: f.id); return }
             summary.failed += 1
             if summary.firstError == nil { summary.firstError = "\(error)" }
             try? store.setFailed(fileID: f.id, error: "\(error)")
         }
+        func count(_ o: Outcome, _ f: FileRecord) {
+            switch o {
+            case .reusedCopy: summary.reusedCopies += 1
+            case .nameOnly: summary.nameOnly += 1
+            case .understood: break
+            }
+            summary.indexed += 1
+            summary.touched.append(f.id)
+        }
+        let wantsSummaries = thorough
+        _ = rootPaths           // made before several files ask for it at once
+        typealias Read = (p: Prepared, seconds: Double)
         var next = 0
         var stopped = false
-        while next < pending.count, !stopped, !isCancelled() {
-            // 1. Read files until enough passages are waiting for one call to the embedding model.
-            var batch: [(f: FileRecord, p: Prepared)] = []
-            var waiting = 0
-            while next < pending.count, waiting < Indexer.batchPassages, !isCancelled() {
+        // Files on their way: being read, or read and waiting for their turn.
+        var line: [(f: FileRecord, work: Task<Read, Error>)] = []
+        func fill() {
+            while line.count < ahead, next < pending.count, !isCancelled() {
                 let f = pending[next]; next += 1
+                line.append((f, Task {
+                    try await self.whenFree(f) {
+                        let t0 = Date()
+                        let p = try await self.prepare(f)
+                        return (p: p, seconds: Date().timeIntervalSince(t0))
+                    }
+                }))
+            }
+        }
+        var taken = 0
+        // Copies of a file in the same batch: once that one is saved, they cost nothing.
+        var copies: [FileRecord] = []
+        fill()
+        while !line.isEmpty || !copies.isEmpty, !stopped, !isCancelled() {
+            // 1. Take files until enough passages are waiting for one call to the embedding model.
+            var batch: [(f: FileRecord, p: Prepared)] = []
+            var waiting = 0, hashes = Set<String>()
+            for f in copies { do { let p = try await prepare(f); batch.append((f, p)); waiting += p.texts.count } catch { failed(f, error) } }
+            copies = []
+            let since = Date()
+            while !line.isEmpty, waiting < perCall, !(quick && !batch.isEmpty && Date().timeIntervalSince(since) > 0.6), !isCancelled() {
+                let (f, work) = line.removeFirst()
+                fill()
+                taken += 1
+                progress(IndexProgress(done: pictures.count + taken - 1, total: steps, current: f.name))
+                let result = await work.result
                 if gone(f) { continue }
-                progress(IndexProgress(done: pictures.count + next - 1, total: steps, current: f.name))
-                let t0 = Date()
-                do {
-                    let p = try await prepare(f)
-                    let dt = Date().timeIntervalSince(t0)
+                switch result {
+                case .success(let read):
+                    let p = read.p, dt = read.seconds
                     summary.readSeconds += dt
                     summary.slowest.append((f.name, dt))
+                    if let h = p.hash, !hashes.insert(h).inserted { copies.append(f); continue }
+                    // One that was saved while this one was being read ahead.
+                    if let h = p.hash, let twin = try? store.indexedTwin(hash: h, excluding: f.id), (try? store.copyIndexed(from: twin, to: f.id)) != nil {
+                        batch.append((f, .reused)); continue
+                    }
                     batch.append((f, p)); waiting += p.texts.count
-                } catch { failed(f, error) }
+                case .failure(let error): failed(f, error)
+                }
             }
             // 2. Embed them together, then store each file.
             let t1 = Date()
             let texts = batch.flatMap { $0.p.texts }
             let shared: [[Float]]? = texts.isEmpty ? nil : try? await ai.embed(texts, kind: .document, titles: batch.flatMap { $0.p.titles })
             var offset = 0
+            // All of them in one change to the library, which costs little more than one file does.
+            if let shared, shared.count == texts.count, !wantsSummaries {
+                let before = summary
+                do {
+                    try store.db.transaction {
+                        for (f, p) in batch {
+                            let v = Array(shared[offset..<offset + p.texts.count])
+                            offset += p.texts.count
+                            if gone(f) { continue }
+                            do { count(try keep(f, p, vectors: v), f) } catch { failed(f, error) }
+                        }
+                    }
+                    batch = []
+                } catch { summary = before; offset = 0 }          // none of it was kept: one file at a time, below
+            }
             for (f, p) in batch {
                 let n = p.texts.count
                 let range = offset..<offset + n
@@ -514,17 +671,11 @@ public final class Indexer: @unchecked Sendable {
                         if let shared, shared.count == texts.count { v = Array(shared[range]) }
                         else { v = try await ai.embed(p.texts, kind: .document, titles: p.titles) }  // the shared call failed: this file alone
                     }
-                    switch try await save(f, p, vectors: v) {
-                    case .reusedCopy: summary.reusedCopies += 1
-                    case .nameOnly: summary.nameOnly += 1
-                    case .understood: break
-                    }
-                    summary.indexed += 1
-                    summary.touched.append(f.id)
+                    count(try await save(f, p, vectors: v), f)
                 } catch {
                     failed(f, error)
                     // If the model server is down, stop instead of failing every file.
-                    if !(await ai.isRunning()) {
+                    if !ai.readsByItself, !(await ai.isRunning()) {
                         try? store.requeue(fileID: f.id)
                         stopped = true
                         break
@@ -532,10 +683,55 @@ public final class Indexer: @unchecked Sendable {
                 }
             }
             summary.embedSeconds += Date().timeIntervalSince(t1)
+            Stage.add("vectors and saving", Date().timeIntervalSince(t1) * 1000)
+            if let pause, !stopped, !isCancelled() { await pause(summary) }
             if summary.slowest.count > 40 { summary.slowest = Array(summary.slowest.sorted { $0.seconds > $1.seconds }.prefix(8)) }
         }
-        looked = [:]
+        // Stopped early: those still being read are let finish. A copy among them is in the library already.
+        for (f, work) in line { if let r = try? await work.value, case .reused = r.p { summary.touched.append(f.id) } }
+        lookedLock.withLock { looked = [:] }
         progress(IndexProgress(done: steps, total: steps, current: ""))
         return summary
+    }
+}
+
+private let readingThreads = DispatchQueue(label: "app.sheaf.reading", qos: .userInitiated, attributes: .concurrent)
+/// Runs work that keeps its thread waiting on a thread of its own. Swift gives all tasks together only as many threads as the Mac has
+/// cores; macOS reads text off pictures with tasks of its own, and several files read at once could take every thread it needs.
+func aside<T>(_ work: @escaping () -> T) async -> T {
+    await withCheckedContinuation { c in readingThreads.async { c.resume(returning: work()) } }
+}
+
+/// The same with an end to the waiting: nil when it is not done by then. The work itself cannot be stopped and is left to itself.
+func aside<T>(atMost seconds: Double, _ work: @escaping () -> T) async -> T? {
+    await withCheckedContinuation { (c: CheckedContinuation<T?, Never>) in
+        let first = Once()
+        readingThreads.async { let r = work(); if first.take() { c.resume(returning: r) } }
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + seconds) { if first.take() { c.resume(returning: nil) } }
+    }
+}
+/// True for the first who asks.
+final class Once: @unchecked Sendable {
+    private let lock = NSLock()
+    private var taken = false
+    func take() -> Bool { lock.lock(); defer { lock.unlock() }; if taken { return false }; taken = true; return true }
+}
+
+/// Lets a set number through at a time. The others wait their turn, in order.
+final class Lanes: @unchecked Sendable {
+    private let lock = NSLock()
+    private var free: Int
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+    init(_ n: Int) { free = n }
+
+    func enter() async {
+        await withCheckedContinuation { c in
+            lock.lock()
+            if free > 0 { free -= 1; lock.unlock(); c.resume() } else { waiting.append(c); lock.unlock() }
+        }
+    }
+    func leave() {
+        lock.lock()
+        if waiting.isEmpty { free += 1; lock.unlock() } else { let c = waiting.removeFirst(); lock.unlock(); c.resume() }
     }
 }

@@ -1,0 +1,9 @@
+Agent: How can I help you today?
+You: Bill is 94 dollars. It was 55
+Agent: I see your promotional credit ended in May.
+You: I didn't promote anything
+Agent: I can offer 60 per month with 20 GB for 24 months.
+You: I use about none GB
+Agent: There is a talk and text plan for 29.
+You: Why was that not the first thing you said
+Agent: Is there anything else I can help you with?

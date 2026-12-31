@@ -9,7 +9,7 @@ struct PeopleView: View {
     /// False until the names have been worked out once, so "No names yet" is never shown while they load.
     @State private var loaded = false
     var kind: String { get { state.peopleKind } nonmutating set { state.peopleKind = newValue } }
-    @State private var filter = ""
+    @Remembered("people.filter") private var filter = ""
     private var chosen: Int64? {
         get { state.openName }
         nonmutating set { state.openName = newValue }
@@ -18,7 +18,8 @@ struct PeopleView: View {
     private func pickFirst() { state.quietly { chosen = entries.first?.id } }
     /// The line that mentions the chosen name, for each file where it is written out.
     @State private var lines: [Int64: MentionLine] = [:]
-    @State private var openGroups: Set<Int64> = []
+    /// The books that show all their files, each as the name and the collection.
+    @Remembered("people.open") private var openGroups: Set<[Int64]> = []
 
     static let kinds: [(id: String, label: String, icon: String)] = [
         ("person", "People", "person.2"), ("organisation", "Organisations", "building.2"), ("place", "Places", "mappin.and.ellipse")]
@@ -57,7 +58,7 @@ struct PeopleView: View {
                 } else {
                     ScrollViewReader { proxy in
                         ScrollView {
-                            LazyVStack(spacing: 2) { ForEach(entries, id: \.id) { e in nameRow(e).id(e.id) } }.padding(.bottom, Gap.inside)
+                            LazyVStack(spacing: 2) { ForEach(entries, id: \.id) { e in nameRow(e).id(e.id) } }.padding(.bottom, Gap.inside).keepsPlace("people-" + kind)
                         }
                         .focusable().focusEffectDisabled()
                         .onKeyPress(.downArrow) { step(1, proxy) }
@@ -71,14 +72,14 @@ struct PeopleView: View {
             detail.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .navigationTitle("People")
-        .task(id: "\(state.files.count)-\(state.graphRevision)-\(state.readMark)") {
+        .task(id: state.namesKey) {
             names = await state.confidentNames()
             loaded = true
             takeFocus()
             if chosen == nil || names.names[chosen ?? -1] == nil { pickFirst() }
         }
-        .task(id: "\(chosen ?? 0)-\(loaded)-\(state.graphRevision)") {
-            lines = [:]; openGroups = []
+        .task(id: "\(chosen ?? 0)-\(loaded)-\(state.namesRevision)") {
+            lines = [:]
             guard let id = chosen, let name = names.names[id], let files = names.files[id] else { return }
             let store = state.store
             let found = await Task.detached(priority: .userInitiated) { store.mentionLines(of: name, in: files) }.value
@@ -139,6 +140,7 @@ struct PeopleView: View {
             let files = ids.compactMap { state.allFiles[$0] }.sorted { max($0.ctime, $0.mtime) > max($1.ctime, $1.mtime) }
             let together = alongside(id, files: Set(ids))
             let type = names.types[id] ?? kind
+            let order = byCollection(files).flatMap { p in openGroups.contains([id, p.group?.id ?? 0]) ? p.files : Array(p.files.prefix(6)) }.map(\.id)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: Gap.page) {
                     HStack(spacing: Gap.inside) {
@@ -160,7 +162,9 @@ struct PeopleView: View {
                 .padding(Gap.page)
                 .frame(maxWidth: 1100, alignment: .topLeading)
                 .frame(maxWidth: .infinity, alignment: .topLeading)
+                .keepsPlace("name-\(id)")
             }
+            .onChange(of: order, initial: true) { _, o in state.shownOrder[.people] = o }
             .id(id)
         } else if !loaded {
             Color.clear
@@ -175,7 +179,7 @@ struct PeopleView: View {
 
     /// One collection as a book, with its files and the words that mention the name beside it.
     func section(_ c: Cluster?, _ files: [FileRecord]) -> some View {
-        let key = c?.id ?? 0
+        let key = [chosen ?? 0, c?.id ?? 0]
         let shown = openGroups.contains(key) ? files : Array(files.prefix(6))
         return HStack(alignment: .top, spacing: Gap.panel) {
             if let c {

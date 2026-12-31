@@ -2,10 +2,10 @@ import SwiftUI
 import AppKit
 import SheafCore
 
-/// "Report a Problem": builds a GitHub issue from what the person writes, plus basic facts about the
-/// app and Mac and, if Sheaf crashed, the crash report. Nothing is sent from Sheaf: the issue opens in
-/// the browser for the person to read, edit and submit. Home folder paths and the user name are
-/// blanked out, and no file names or file contents are included.
+/// "Report a Problem": writes a report from what the person says, plus basic facts about the
+/// app and Mac and, if Sheaf crashed, the crash report. Nothing is sent from Sheaf: the report goes on the
+/// clipboard and an empty issue opens in the browser, so GitHub sees it only once the person pastes it there.
+/// Paths and the user name are blanked out.
 @MainActor
 enum ProblemReport {
     static let repo = "https://github.com/NegiAkash890/sheaf"
@@ -39,10 +39,13 @@ enum ProblemReport {
         UserDefaults.standard.set((u.map(modified) ?? Date()).timeIntervalSince1970, forKey: "lastSeenCrash")
     }
 
-    /// Replaces the home folder and user name everywhere, so no personal paths leave the Mac.
+    /// Takes out the user name and every path in a home folder or on another disk, so nothing personal is in a report by accident.
     static func redact(_ s: String) -> String {
         let home = FileManager.default.homeDirectoryForCurrentUser.path, user = NSUserName()
-        return s.replacingOccurrences(of: home, with: "~").replacingOccurrences(of: user, with: "<user>")
+        var t = s.replacingOccurrences(of: "(?:\\\\?/)(?:Users|Volumes)(?:\\\\?/)[^\"\n,;)]*", with: "<path>", options: .regularExpression)
+        t = t.replacingOccurrences(of: home, with: "~")
+        // A name of one or two letters is in too many other words.
+        return user.count < 3 ? t : t.replacingOccurrences(of: user, with: "<user>")
     }
 
     /// The useful part of a crash report: the header and the crashed thread, at most ~80 lines.
@@ -69,15 +72,12 @@ enum ProblemReport {
         return redact(b)
     }
 
-    /// Opens a prefilled issue. Very long reports go on the clipboard instead, with a note to paste them.
+    /// Puts the report on the clipboard and opens an empty issue. An address with the report in it would reach GitHub before the
+    /// person has pressed Submit.
     static func openIssue(title: String, body: String) {
+        NSPasteboard.general.clearContents(); NSPasteboard.general.setString("**\(redact(title))**\n\n" + body, forType: .string)
         var c = URLComponents(string: repo + "/issues/new")!
-        var text = body
-        if text.count > 6000 {
-            NSPasteboard.general.clearContents(); NSPasteboard.general.setString(body, forType: .string)
-            text = String(body.prefix(1500)) + "\n\n(The full report is on your clipboard: paste it here.)"
-        }
-        c.queryItems = [URLQueryItem(name: "title", value: title), URLQueryItem(name: "body", value: text), URLQueryItem(name: "labels", value: "bug")]
+        c.queryItems = [URLQueryItem(name: "body", value: "Press Command-V here to paste the report. Read it before you submit it."), URLQueryItem(name: "labels", value: "bug")]
         if let u = c.url { NSWorkspace.shared.open(u) }
     }
 }
@@ -97,7 +97,7 @@ struct ReportProblemSheet: View {
             HStack(alignment: .top, spacing: 0) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(crash != nil ? "Report the crash" : "Report a problem").font(.bigTitle).tracking(-0.3).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
-                    Text("This opens an issue on GitHub for you to read and submit. Nothing is sent from Sheaf. Your files, file names and folder paths are not included.")
+                    Text("Sheaf copies the report and opens GitHub. Paste it there, read it, and submit it. Nothing is sent before that. Your files are not included.")
                         .font(.line).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(Gap.panel)
@@ -109,8 +109,8 @@ struct ReportProblemSheet: View {
                 Text("What happened?").font(.lineStrong).foregroundStyle(Theme.ink).padding(.top, Gap.hair)
                 TextEditor(text: $what).font(.line).scrollContentBackground(.hidden).padding(Gap.small).frame(height: 100)
                     .background(Theme.card).overlay(Rectangle().strokeBorder(Theme.hairline))
-                if crash != nil { Toggle("Include the crash report (paths and user name blanked out)", isOn: $includeCrash).font(.line) }
-                DisclosureGroup("See exactly what will be shared") {
+                if crash != nil { Toggle("Include the crash report (paths and user name taken out)", isOn: $includeCrash).font(.line) }
+                DisclosureGroup("See the report") {
                     ScrollView { Text(preview).font(.caption.monospaced()).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(Gap.small) }
                         .frame(height: 140).background(Theme.card).overlay(Rectangle().strokeBorder(Theme.hairline))
                 }
@@ -124,7 +124,7 @@ struct ReportProblemSheet: View {
                 .buttonStyle(.sheafSecondary)
                 Spacer()
                 Button("Cancel", role: .cancel) { ProblemReport.markSeen(crash); dismiss() }.keyboardShortcut(.cancelAction).buttonStyle(.sheafSecondary)
-                Button("Open on GitHub") {
+                Button("Copy and Open GitHub") {
                     ProblemReport.openIssue(title: title.isEmpty ? (crash != nil ? "Sheaf crashed" : "Problem report") : title, body: preview)
                     ProblemReport.markSeen(crash); dismiss()
                 }

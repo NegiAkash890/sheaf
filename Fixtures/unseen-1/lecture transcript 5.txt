@@ -1,0 +1,17 @@
+[auto-generated, session 5]
+
+00:00 okay can everybody hear me, please type yes in the chat. Good. So last time we stopped at grouping and many of you had the doubt why the database shouts at you when you select a column that is not in the group by.
+
+01:10 Think of it like this. I have a big basket of bills. I ask you, make small heaps, one heap for each city. Now I ask, tell me the total of each heap. You can tell. I ask, tell me the city of each heap. You can tell, because the whole heap has one city. Now I ask, tell me the customer name of the heap. Which customer? There are two hundred. That is why it shouts. It is not being rude, it is honestly confused.
+
+03:45 So the rule is, whatever you select is either the thing you made heaps by, or something you calculated over the heap, like sum, count, average, minimum, maximum.
+
+05:20 Now where and having. This comes in every interview, please write it down. Where is the watchman at the gate. He checks each bill before it goes to any heap. Having is the supervisor who comes after the heaps are made and says, this heap is too small, throw it. So if I want cities with sale more than one lakh, watchman cannot do it, because he sees only one bill at a time.
+
+08:02 Somebody is asking can we use both. Yes. Where, then group, then having, then order by. The machine does it in this order even though you write select first.
+
+10:30 Let us open the notebook. I have a table with forty thousand rows, taxi rides, made-up data. We want the average fare for each hour of the day but only for rides longer than two kilometres. Try for three minutes, I will be quiet.
+
+13:50 Okay, Tanmay has put having distance greater than two. Why is that wrong? Because the distance belongs to one ride, not to the heap. So it goes to the watchman. Very good.
+
+16:15 Next week is window functions. It is the same heaps idea, but you do not lose the individual rows. Bring your doubts, and please, please finish the third assignment, only nine people have submitted.

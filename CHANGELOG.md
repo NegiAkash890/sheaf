@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.2.0
+
+- Nothing to download. Sheaf comes with a reader of its own, so your first books are there half a second after you pick a folder, with the Wi-Fi off too. Before, it was a 0.5 GB download and minutes of reading.
+- A thousand files, PDFs, scans and photos among them, are read and sorted in about 20 seconds on an M2 Air.
+- Dispatch: say what it is for, “visa application” or “passport, Form 16, last 3 payslips”, and copies of those papers go in one folder, ready to send. It shows what is missing and what has expired. Your files stay where they are.
+- Already using Sheaf? Nothing changes unless you say so. Settings changes between Sheaf's own reader and the bigger search model, and no file is read again for it.
+- PowerPoint and Excel files are read now, not just known by name. Word files are read many times faster.
+- Every collection has a name from the start: "Recipes", "Home Loan", "Wedding". A writing model can still give better ones.
+- Pick up a file, and the places it can go come to you.
+- Copies: a collection tells you when files in it are saved twice or are nearly the same. Look at them side by side, keep the one you want, and the rest goes to the Trash.
+- Rename files right in Sheaf. "Screenshot 2026-12-30 at 11.02" gets a name from what is on it, one file or a whole collection at once. You see every name first, and History puts the old ones back.
+- Make a Folder takes everything in the collection. Files that fit only loosely are marked, and you can still untick them.
+- The arrow keys in Quick Look go through the collection you are in, up, down, left and right.
+- Divide a collection another way at any time. What you organised into a folder is a collection as it stands on the disk.
+- Quicker everywhere: search as you type, books and the graph open at once, a new download is sorted in about a second, and Check for Changes ends right away when there are none.
+- The library takes 40 percent less room. It is made smaller once, in the background, and the old one is kept beside it for a month.
+- One broken file can no longer hold up the rest. After a crash, a full disk or a drive pulled out halfway, Sheaf carries on where it was.
+- Undo and the Trash touch only the file you meant. If another one has taken its name or its folder became a link, it stays where it is and Sheaf tells you.
+- Only models that run on your Mac are used. Ollama can also list cloud models; Sheaf leaves those out.
+- Come back to a screen and it is as you left it: the scroll position, the filter, the folders and chapters you opened, the zoom in the Graph and the Canvas.
+- Long collection names end in … and the buttons beside them stay where they are.
+
 ## 0.1.9 (2026-12-30)
 
 - Your first books after a 0.5 GB download, not 2.6 GB. Their first names come from words in your files.

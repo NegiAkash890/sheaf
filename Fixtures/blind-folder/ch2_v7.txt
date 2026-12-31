@@ -1,0 +1,2 @@
+2. Related work
+Early studies of urban heat islands relied on sparse weather stations. Satellite land surface temperature made it possible to compare wards, but at the cost of time resolution (Oke, 1982).

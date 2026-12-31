@@ -321,8 +321,13 @@ public enum StudyLevel: String, CaseIterable, Sendable {
     ]
     private static let signs = patterns.map { ($0.0, try! NSRegularExpression(pattern: "\\b" + $0.1 + "\\b")) }
 
+    private static let known = Memo<StudyLevel?>()
     public static func of(name: String, text: String) -> StudyLevel? {
-        for source in [(name as NSString).deletingPathExtension, String(text.prefix(800))] {
+        let top = String(text.prefix(800))
+        return known.get(name, top) { judge(name: name, text: top) }
+    }
+    private static func judge(name: String, text: String) -> StudyLevel? {
+        for source in [(name as NSString).deletingPathExtension, text] {
             let s = source.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en_US_POSIX"))
                 .split(whereSeparator: { !$0.isLetter && !$0.isNumber }).joined(separator: " ")
             let range = NSRange(s.startIndex..., in: s)
@@ -361,33 +366,47 @@ public enum Employer {
     private static let before: Set<String> = ["with", "for", "in", "at", "the", "to", "from", "by", "will", "entitle", "i", "working", "of", "and", "ms", "m/s", "opportunities", "is", "as", "your", "our", "that", "between", "join", "joining"]
 
     /// "…working with Orbit Learning Education Pvt. Ltd." → "Orbit Learning". Read from the company's legal name, which every work paper prints.
-    public static func name(in text: String) -> String? {
+    public static func name(in text: String) -> String? { known.get("", text) { find(in: text) } }
+    private static let known = Memo<String?>()
+    private static let ends = ["limited", "ltd", "pvtltd", "llp", "inc", "gmbh", "plc", "llc", "sarl", "sas", "bv", "ag"]
+    private static func find(in text: String) -> String? {
         let fields = PaperFields(text)
         if fields.hasEmployerField {
             guard let value = fields.employer, value.contains(where: { $0.isLetter }) else { return nil }
             let stem = value.replacingOccurrences(of: #"(?i)\s+(?:(?:pvt|pty|pte|private)\.?\s+)?(?:limited|ltd|llc|llp|gmbh|plc|inc|sarl|sas|bv|ag)\.?$"#, with: "", options: .regularExpression)
             return stem
         }
-        let page = String(text.prefix(1500)).replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
+        let page = text.prefix(1500).split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        // Most pages have no company's full name on them, and finding that out word by word is a hundred times quicker.
+        let words = WordFinder(page.lowercased())
+        guard ends.contains(where: words.has) else { return nil }
         // The full endings first: "Inc" is also how a payslip shortens income.
         let word = "(?:[\\p{L}0-9&.'/-]+ ){1,6}"
         let endings = ["(?:private limited|pvt\\.? ?ltd)\\b", "(?:limited|ltd|llp)\\b", "(?:inc|gmbh|plc|llc|sarl|sas|bv|ag|pte ltd|pty ltd)\\b"]
-        guard let r = endings.lazy.compactMap({ page.range(of: word + $0, options: [.regularExpression, .caseInsensitive]) }).first else { return nil }
+        // Looking for the words in front takes long, so first whether there is such an ending at all.
+        func find(_ ending: String) -> Range<String.Index>? {
+            guard let at = page.range(of: ending, options: [.regularExpression, .caseInsensitive]) else { return nil }
+            // The words are the ones just in front of it. Only when there are none is the rest of the page looked at.
+            let near = (page.index(at.lowerBound, offsetBy: -240, limitedBy: page.startIndex) ?? page.startIndex)..<at.upperBound
+            return page.range(of: word + ending, options: [.regularExpression, .caseInsensitive], range: near)
+                ?? page.range(of: word + ending, options: [.regularExpression, .caseInsensitive], range: at.upperBound..<page.endIndex)
+        }
+        guard let r = endings.lazy.compactMap(find).first else { return nil }
         let ending: Set<String> = ["private", "pvt", "limited", "ltd", "llp", "inc", "gmbh", "plc", "llc", "sarl", "sas", "bv", "ag", "pte", "pty"]
-        var words: [String] = []
+        var kept: [String] = []
         for w in page[r].split(separator: " ").map(String.init).reversed() {
             let bare = w.lowercased().trimmingCharacters(in: .punctuationCharacters)
-            if ending.contains(bare) { if words.isEmpty { continue } else { break } }
+            if ending.contains(bare) { if kept.isEmpty { continue } else { break } }
             // "Steel Corporation of India": an "of" inside a name stays, one at its start does not.
-            if before.contains(bare), !(bare == "of" && !words.isEmpty) { break }
+            if before.contains(bare), !(bare == "of" && !kept.isEmpty) { break }
             if w.hasSuffix(".") && w.count > 3 { break }
             // A date or a number just before the name is the end of another field on a payslip.
             if w.filter(\.isNumber).count >= 4 || w.allSatisfy(\.isNumber) { break }
-            words.insert(w.trimmingCharacters(in: CharacterSet(charactersIn: ".,")), at: 0)
+            kept.insert(w.trimmingCharacters(in: CharacterSet(charactersIn: ".,")), at: 0)
         }
-        while let f = words.first, before.contains(f.lowercased()) { words.removeFirst() }
-        guard !words.isEmpty else { return nil }
-        let joined = words.joined(separator: " ").replacingOccurrences(of: " of India", with: "", options: .caseInsensitive)
+        while let f = kept.first, before.contains(f.lowercased()) { kept.removeFirst() }
+        guard !kept.isEmpty else { return nil }
+        let joined = kept.joined(separator: " ").replacingOccurrences(of: " of India", with: "", options: .caseInsensitive)
         return NameTemplate.issuerName(joined)
     }
 }

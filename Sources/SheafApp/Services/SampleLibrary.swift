@@ -21,7 +21,11 @@ enum SampleLibrary {
         // Each opening gets its own folder. Reusing one folder broke when an earlier window still had the
         // old library open: the folder could not be cleared, the copy failed, and an empty library opened.
         // Earlier sessions' folders are removed first, as far as they can be.
-        for old in (try? fm.contentsOfDirectory(at: base, includingPropertiesForKeys: nil)) ?? [] { try? fm.removeItem(at: old) }
+        // Only those: a folder called "s-" and a number, with the demo's own library in it.
+        for old in (try? fm.contentsOfDirectory(at: base, includingPropertiesForKeys: nil)) ?? []
+        where old.lastPathComponent.range(of: "^s-[0-9]+$", options: .regularExpression) != nil && fm.fileExists(atPath: old.appendingPathComponent("sample.sqlite").path) {
+            try? fm.removeItem(at: old)
+        }
         let dest = base.appendingPathComponent("s-\(Int(Date().timeIntervalSince1970 * 1000))", isDirectory: true)
         try? fm.createDirectory(at: base, withIntermediateDirectories: true)
         guard let src = source, (try? fm.copyItem(at: src, to: dest)) != nil,

@@ -9,10 +9,14 @@ public enum DocKind {
     private struct Rule: Sendable { let kind: String; let names: [[UInt8]]; let cues: [[UInt8]] }
     private static let rules: [Rule] = PaperCatalogue.papers.dropFirst(PaperCatalogue.headingCount).dropLast(PaperCatalogue.aliasCount).map { Rule(kind: $0.kind, names: $0.names.map { Array($0.utf8) }, cues: $0.cues.map { Array($0.utf8) }) }
 
+    private static let nameFinder = Finder(rules.map(\.names)), cueFinder = Finder(rules.map(\.cues))
+    private static let plain = Locale(identifier: "en_US_POSIX")
+    private static let guessed = Memo<String?>(), certain = Memo<String?>()
+
     // Index phrases by first word so adding another country does not require
     // scanning every pattern for every token. Prefer longer, more specific titles.
     private static func tokens(_ text: String) -> [String] {
-        text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+        text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: plain)
             .split { !$0.isLetter && !$0.isNumber }.map(String.init)
     }
     private struct Phrase { let words: [String]; let kind: String }
@@ -68,10 +72,17 @@ public enum DocKind {
     }
     /// The top of a page in small letters with single spaces, so words split over two lines are still found.
     private static func page(_ text: String) -> String {
-        String(text.prefix(1500)).lowercased().replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
+        var out = "", space = false
+        out.reserveCapacity(1600)
+        for u in text.prefix(1500).lowercased().unicodeScalars {
+            if u.value == 32 || (9...13).contains(u.value) || (u.value > 127 && u.properties.isWhitespace) {
+                if !space { out.unicodeScalars.append(" "); space = true }
+            } else { out.unicodeScalars.append(u); space = false }
+        }
+        return out
     }
     private static func kind(ofPage t: [UInt8]) -> String? {
-        rules.first { r in r.cues.contains { position($0, in: t) != nil } }?.kind
+        cueFinder.firstRow(in: t).map { rules[$0].kind }
     }
 
     static let broadKinds: Set<String> = ["photo", "software"]
@@ -95,6 +106,8 @@ public enum DocKind {
     /// One mention of an "e-ticket" or a PNR does not make a page a ticket (support tickets, booking policies, app screens). A
     /// boarding pass says so; anything else needs a second sign of a journey.
     static func looksLikeTicket(_ page: String) -> Bool {
+        let bytes = Array(page.utf8)
+        guard position(Array("pnr".utf8), in: bytes) != nil || position(Array("ticket".utf8), in: bytes) != nil else { return false }
         let words = Set(page.split(whereSeparator: { !$0.isLetter && $0 != "-" }).map(String.init))
         guard !words.isDisjoint(with: ["pnr", "e-ticket", "eticket"]) else { return false }
         let signs: Set<String> = ["pnr", "e-ticket", "eticket", "onward", "passenger", "passengers", "departure", "depart", "arrival", "gate", "seat", "berth", "coach", "flight", "train", "boarding"]
@@ -113,7 +126,8 @@ public enum DocKind {
 
     /// The kind, only when there is no doubt: the file's name says it, or its page does near the top or in two ways. A kind
     /// mentioned once further down (an Aadhaar number on a vaccination certificate) is not enough to move a file.
-    public static func sure(name: String, text: String) -> String? {
+    public static func sure(name: String, text: String) -> String? { certain.get(name, text) { decide(name: name, text: text) } }
+    private static func decide(name: String, text: String) -> String? {
         guard let kind = guess(name: name, text: text) else { return nil }
         if guess(name: name, text: "") == kind { return kind }
         if heading(text) == kind { return kind }
@@ -123,16 +137,21 @@ public enum DocKind {
         return found.count >= 2 || first < 300 ? kind : nil
     }
 
-    public static func guess(name: String, text: String) -> String? {
+    public static func guess(name: String, text: String) -> String? { guessed.get(name, text) { judge(name: name, text: text) } }
+    private static func judge(name: String, text: String) -> String? {
         let base = (name as NSString).lastPathComponent
         let ext = (base as NSString).pathExtension.lowercased()
-        let n = " " + base.lowercased().replacingOccurrences(of: "[_\\-.]+", with: " ", options: .regularExpression) + " "
         // "transcript.json" is a program's output, not a marksheet.
         if codeExtensions.contains(ext) { return "software" }
         let stem = (base as NSString).deletingPathExtension
         if let kind = titleKind(stem) { return kind }
-        let nameBytes = Array(n.utf8)
-        if let r = rules.first(where: { r in r.names.contains { position($0, in: nameBytes) != nil } }) { return r.kind }
+        // Small letters, with one space for any run of _ - and full stops.
+        var letters: [UInt8] = [32], gap = false
+        for b in base.lowercased().utf8 {
+            if b == 95 || b == 45 || b == 46 { if !gap { letters.append(32); gap = true } } else { letters.append(b); gap = false }
+        }
+        letters.append(32)
+        if let r = nameFinder.firstRow(in: letters) { return rules[r].kind }
         let t = page(text)
         if let k = heading(text) ?? kind(ofPage: Array(t.utf8)) { return k }
         if looksLikeTicket(t) { return "ticket" }

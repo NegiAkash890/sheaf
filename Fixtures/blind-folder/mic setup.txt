@@ -1,0 +1,2 @@
+Record at 48 kHz, 24 bit. Gain so that peaks touch -12 dB. Pop filter a hand away.
+Room tone for 30 seconds before the guest speaks. Export mp3 128k mono.

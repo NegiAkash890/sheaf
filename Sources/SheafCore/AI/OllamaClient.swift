@@ -45,7 +45,7 @@ public final class OllamaClient: @unchecked Sendable {
     /// The reasoning model offered first when nothing is installed.
     public static let recommendedChatModel = ModelTier.bigger.model
     public static let embedChoice = ModelChoice(name: "embeddinggemma-2:270m-q8_0-text", title: "EmbeddingGemma 2", size: "303 MB", licence: "Apache 2.0",
-                                                note: "Understands what your files mean, for search and grouping. Required.")
+                                                note: "Understands more ways of saying the same thing, for search and grouping. Reading takes minutes instead of seconds.")
     /// The same search model with sight: it reads text exactly as `defaultEmbedModel` does (the vectors are
     /// identical) and also turns a picture into a vector that can be compared with a written search.
     public static let pictureModel = "embeddinggemma-2:440m-q8_0-text-vision"
@@ -71,17 +71,25 @@ public final class OllamaClient: @unchecked Sendable {
     ]
 
     public let baseURL = URL(string: "http://127.0.0.1:11434")!
-    public var embedModel: String
-    public var chatModel: String
+    /// Settings can change these while a question is being answered, so every look at them and every change goes through one lock.
+    private struct Chosen { var embed: String, chat: String, picture: String? = nil, vision: String? = nil, thinking = Set<String>(), seeing: [String] = [] }
+    private let lock = NSLock()
+    private var chosen: Chosen
+    private func look<T>(_ k: KeyPath<Chosen, T>) -> T { lock.lock(); defer { lock.unlock() }; return chosen[keyPath: k] }
+    private func set<T>(_ k: WritableKeyPath<Chosen, T>, _ v: T) { lock.lock(); defer { lock.unlock() }; chosen[keyPath: k] = v }
+    public var embedModel: String { get { look(\.embed) } set { set(\.embed, newValue) } }
+    /// Whether files are read by Sheaf itself, with no model server.
+    public var readsByItself: Bool { WordReader.isBuiltIn(embedModel) }
+    public var chatModel: String { get { look(\.chat) } set { set(\.chat, newValue) } }
     /// Set when photos can be found by what they show: the picture model is installed, photo search is on,
     /// and the search model in use shares its vectors.
-    public var pictureModel: String?
+    public var pictureModel: String? { get { look(\.picture) } set { set(\.picture, newValue) } }
     /// A model that can look at images, if one is installed and photo descriptions are on.
-    public var visionModel: String?
+    public var visionModel: String? { get { look(\.vision) } set { set(\.vision, newValue) } }
     /// Models that "think" before answering are told not to: Sheaf wants the answer only.
-    public var thinkingModels: Set<String> = []
+    public var thinkingModels: Set<String> { get { look(\.thinking) } set { set(\.thinking, newValue) } }
     /// Every installed model that can look at images.
-    public var visionModels: [String] = []
+    public var visionModels: [String] { get { look(\.seeing) } set { set(\.seeing, newValue) } }
     /// How long Ollama keeps a model in memory after use. Short, to respect 8 GB machines.
     public var keepAlive = "3m"
     /// The writing model is the big one (about 2.3 GB), and it is only needed in bursts: it is let go 15 seconds
@@ -90,15 +98,45 @@ public final class OllamaClient: @unchecked Sendable {
     private let session: URLSession
 
     public init(embedModel: String = OllamaClient.defaultEmbedModel, chatModel: String = OllamaClient.recommendedChatModel) {
-        self.embedModel = embedModel
-        self.chatModel = chatModel
+        chosen = Chosen(embed: embedModel, chat: chatModel)
         let cfg = URLSessionConfiguration.ephemeral
+        cfg.connectionProxyDictionary = [:]            // straight to this Mac, never by way of a proxy
         cfg.timeoutIntervalForRequest = 300
         cfg.timeoutIntervalForResource = 600
         session = URLSession(configuration: cfg)
     }
 
+    /// What is meant for this Mac is never sent on: an answer that points elsewhere is not followed.
+    private final class NoDetours: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+        static let shared = NoDetours()
+        func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
+                        completionHandler: @escaping (URLRequest?) -> Void) { completionHandler(nil) }
+    }
+
+    /// Ollama can also pass questions on to its own servers: a "cloud" model looks installed but answers from there. Sheaf never uses
+    /// one. They are known by where Ollama says they run, by their name, and by their size, as there is nothing of them on the disk.
+    static func isLocal(_ m: [String: Any]) -> Bool {
+        guard let name = m["name"] as? String, !namedCloud(name) else { return false }
+        for k in ["remote_host", "remote_model"] where !((m[k] as? String) ?? "").isEmpty { return false }
+        return ((m["size"] as? NSNumber)?.int64Value ?? 0) > 1_000_000
+    }
+    static func namedCloud(_ name: String) -> Bool {
+        let tag = name.lowercased().split(separator: ":").dropFirst().last.map(String.init) ?? ""
+        return tag == "cloud" || tag.hasSuffix("-cloud")
+    }
+    /// Models that Ollama listed as running elsewhere, whatever they are called.
+    private final class Elsewhere: @unchecked Sendable {
+        private let lock = NSLock(); private var names = Set<String>()
+        func note(_ s: Set<String>) { lock.lock(); names = s; lock.unlock() }
+        func has(_ m: String) -> Bool { lock.lock(); defer { lock.unlock() }; return names.contains(m) || names.contains(m + ":latest") }
+    }
+    private static let elsewhere = Elsewhere()
+
     private func request(_ path: String, body: [String: Any]?, method: String = "POST") async throws -> [String: Any] {
+        // The last gate before anything from a file is sent: whatever chose the model, it has to be one on this Mac.
+        if let m = body?["model"] as? String, method == "POST", path != "api/show", OllamaClient.namedCloud(m) || OllamaClient.elsewhere.has(m) {
+            throw AIError("\(m) runs on Ollama’s servers, not on this Mac, so Sheaf does not use it. Choose another model in Settings.")
+        }
         var req = URLRequest(url: baseURL.appendingPathComponent(path))
         if let body {
             req.httpMethod = method
@@ -106,7 +144,7 @@ public final class OllamaClient: @unchecked Sendable {
             req.httpBody = try JSONSerialization.data(withJSONObject: body)
         }
         let (data, resp): (Data, URLResponse)
-        do { (data, resp) = try await session.data(for: req) }
+        do { (data, resp) = try await session.data(for: req, delegate: NoDetours.shared) }
         catch { throw AIError("Ollama is not reachable on 127.0.0.1:11434 (\(error.localizedDescription))") }
         let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
         guard let http = resp as? HTTPURLResponse, http.statusCode == 200 else {
@@ -119,7 +157,9 @@ public final class OllamaClient: @unchecked Sendable {
 
     public func installedModels() async throws -> [String] {
         let obj = try await request("api/tags", body: nil)
-        let all = ((obj["models"] as? [[String: Any]]) ?? []).compactMap { $0["name"] as? String }.sorted()
+        let models = (obj["models"] as? [[String: Any]]) ?? []
+        OllamaClient.elsewhere.note(Set(models.filter { !OllamaClient.isLocal($0) }.compactMap { $0["name"] as? String }))
+        let all = models.filter(OllamaClient.isLocal).compactMap { $0["name"] as? String }.sorted()
         #if DEBUG
         // To see Sheaf as someone without a writing model does: SHEAF_HIDE_WRITERS=1. One that is asked for shows up again.
         if ProcessInfo.processInfo.environment["SHEAF_HIDE_WRITERS"] == "1" {
@@ -151,8 +191,9 @@ public final class OllamaClient: @unchecked Sendable {
         let cfg = URLSessionConfiguration.ephemeral
         cfg.timeoutIntervalForRequest = 600            // a stalled connection, not the whole download
         cfg.timeoutIntervalForResource = 6 * 3600
+        cfg.connectionProxyDictionary = [:]
         let (bytes, resp): (URLSession.AsyncBytes, URLResponse)
-        do { (bytes, resp) = try await URLSession(configuration: cfg).bytes(for: req) }
+        do { (bytes, resp) = try await URLSession(configuration: cfg).bytes(for: req, delegate: NoDetours.shared) }
         catch { throw AIError("Ollama is not reachable on 127.0.0.1:11434 (\(error.localizedDescription))") }
         guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw AIError("Ollama could not start the download of \(model)") }
         var totals: [String: Double] = [:], done: [String: Double] = [:]
@@ -248,6 +289,10 @@ public final class OllamaClient: @unchecked Sendable {
     /// Returns one L2-normalised vector per input.
     public func embed(_ texts: [String], kind: EmbedKind, titles: [String?]? = nil) async throws -> [[Float]] {
         guard !texts.isEmpty else { return [] }
+        if readsByItself {
+            guard let reader = WordReader.shared else { throw AIError("Sheaf’s own reader is missing. Install Sheaf again.") }
+            return reader.read(texts, titles: titles)
+        }
         let obj = try await request("api/embed", body: [
             "model": embedModel, "input": texts.enumerated().map { i, t in
                 OllamaClient.embedPrompt(t, model: embedModel, kind: kind, title: titles.flatMap { i < $0.count ? $0[i] : nil }) },
@@ -282,6 +327,7 @@ public final class OllamaClient: @unchecked Sendable {
     /// `shots` are worked examples sent as earlier chat turns: (what the user sent, the JSON the model should answer with).
     public func generateJSON(system: String, user: String, schema: [String: Any], maxTokens: Int = 500,
                              shots: [(user: String, assistant: String)] = []) async throws -> [String: Any] {
+        let chatModel = self.chatModel          // one and the same for the whole answer
         if chatModel == AppleModel.name { return try await AppleModel.json(system: system, user: user, schema: schema, maxTokens: maxTokens, shots: shots) }
         var turns: [[String: Any]] = [["role": "system", "content": system]]
         for shot in shots { turns.append(["role": "user", "content": shot.user]); turns.append(["role": "assistant", "content": shot.assistant]) }
@@ -326,6 +372,7 @@ public final class OllamaClient: @unchecked Sendable {
     /// A plain written answer (no JSON), for questions about the person's files. It carries several passages,
     /// so it gets a longer context when they need one.
     public func generateText(system: String, user: String, maxTokens: Int = 220) async throws -> String {
+        let chatModel = self.chatModel          // one and the same for the whole answer
         if chatModel == AppleModel.name { return try await AppleModel.text(system: system, user: user, maxTokens: maxTokens) }
         var body: [String: Any] = [
             "model": chatModel,

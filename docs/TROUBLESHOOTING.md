@@ -3,31 +3,30 @@
 ## macOS says Sheaf cannot be opened
 Expected for unsigned builds. Open Sheaf once and choose **Done**. Then open **System Settings > Privacy & Security**, scroll to **Security**, choose **Open Anyway** next to the Sheaf message and confirm with your password. See [Installing Sheaf](INSTALL.md).
 
-## Sheaf says Ollama is not running
-Choose **Start Ollama** in Settings (or **Start It** in first-launch setup). If Ollama is not installed yet, get it from [ollama.com/download](https://ollama.com/download). In Terminal, this starts it as a background service:
+## Sheaf says its models are not running
+This is only about a bigger AI you added. Sheaf's own reader is always there.
+
+Choose **Start** in Settings. If Ollama is not installed yet, get it from [ollama.com/download](https://ollama.com/download). In Terminal, this starts it as a background service:
 
 ```
 brew services start ollama
 ```
-To check that it answers, run `curl http://127.0.0.1:11434/api/tags`. It should print a list of installed models. Then choose **Check Again** in Sheaf.
+To check that it answers, run `curl http://127.0.0.1:11434/api/tags`. It should print a list of installed models.
 
 ## A model is missing
-Sheaf offers **Download Both** in setup and **Download** in Settings. If you would rather use Terminal, run these once and then choose **Check Again**:
-
-Choose **Download** in Settings (or **Download Both** in setup) to fetch what is missing, then choose **Check Again**.
-`ollama list` shows what is installed.
+Choose it again in **Settings**; what is there already is not downloaded twice. `ollama list` in Terminal shows what is installed.
 
 ## Sheaf cannot read my Desktop, Documents or Downloads
 macOS asks for permission the first time. If you declined, choose **Open Privacy Settings** in Sheaf, or open **System Settings > Privacy & Security > Files & Folders** and allow Sheaf to access the folder.
 
 ## Reading is slow
-On a Mac with less memory, first-time reading takes 6 to 22 seconds per short document, and longer when other apps are busy. Close memory-heavy apps, leave the Mac plugged in, and let the first run finish: later runs read only what changed. The reasoning model is released from memory three minutes after it was last used. You can press **Stop** at any time and continue later.
+Documents take moments. Scans, screenshots and photos take longer, because the text in them has to be found first, so Sheaf leaves them for last. If you chose a bigger search model, reading takes minutes: go back to **Built in** under **Settings > Search model**. You can press **Stop** at any time and continue later.
 
 ## Collections look wrong
 - Untick any move you disagree with before applying a plan.
 - Rename a collection, or drag a file into another one.
 - Orange marks in Collections show files that may be in the wrong group.
-- Changing the embedding model re-reads every file and can change the groups.
+- Changing the search model sorts your files anew and can change the groups.
 - Open a **Grouping or naming feedback** issue so the grouping can be improved. Describe the files instead of attaching them.
 
 ## I want to undo a move

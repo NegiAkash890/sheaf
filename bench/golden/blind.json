@@ -1,0 +1,420 @@
+{
+ "note": "Made-up folder written before the built-in reader was finished. Used once, to compare finished readers; nothing may be tuned on it. Sheaf never sees this file.",
+ "folder": "blind-folder",
+ "themes": {
+  "greenhouse": [
+   "GH-notes.txt",
+   "sowing.csv",
+   "drip.txt",
+   "receipt 8821.txt",
+   "pests.md"
+  ],
+  "adoption": [
+   "milo.txt",
+   "vaccination card.txt",
+   "IMG_scan_22.txt",
+   "food.txt",
+   "trainer.txt"
+  ],
+  "loan": [
+   "sanction.txt",
+   "emi.csv",
+   "docs needed.txt",
+   "valuation_r2.txt",
+   "call notes 3 may.txt"
+  ],
+  "podcast": [
+   "ep12 script.txt",
+   "shownotes12.md",
+   "sponsors.csv",
+   "mic setup.txt",
+   "guest mail.txt"
+  ],
+  "thesis": [
+   "ch2_v7.txt",
+   "supervisor 9 June.txt",
+   "wards.csv",
+   "abstract draft.txt",
+   "viva qs.txt"
+  ],
+  "school": [
+   "circular 14.txt",
+   "fees term2.txt",
+   "spellings.txt",
+   "ptm.txt",
+   "timetable.csv"
+  ],
+  "bakery": [
+   "orders dec.csv",
+   "pricing.txt",
+   "fssai reg.txt",
+   "insta captions.txt",
+   "costing.txt"
+  ],
+  "visa japan": [
+   "itin.txt",
+   "jr pass.txt",
+   "ryokan.txt",
+   "form.txt",
+   "phrases.txt"
+  ],
+  "band": [
+   "setlist.txt",
+   "rider.txt",
+   "gig money.csv",
+   "chords monsoon.txt",
+   "rehearse.txt"
+  ],
+  "flat repair": [
+   "quote plumb.txt",
+   "paint.txt",
+   "electric pts.txt",
+   "contractor chat.txt",
+   "snag list.md"
+  ],
+  "job hunt": [
+   "cv_new_FINAL2.txt",
+   "cover studio.txt",
+   "apps tracker.csv",
+   "int prep.txt",
+   "ref.txt"
+  ],
+  "marathon": [
+   "wk plan.csv",
+   "bib mail.txt",
+   "shoes.txt",
+   "fuel.txt",
+   "knee.txt"
+  ]
+ },
+ "alone": [
+  "untitled 4.txt",
+  "combo.txt",
+  "lens.txt",
+  "chess club.txt",
+  "tele.txt",
+  "lost umbrella.txt",
+  "quote.txt",
+  "spam rules.txt"
+ ],
+ "group_names": {
+  "greenhouse": {
+   "ideal": "Greenhouse",
+   "ok": [
+    "Vegetable Garden",
+    "Polytunnel",
+    "Gardening"
+   ]
+  },
+  "adoption": {
+   "ideal": "Milo",
+   "ok": [
+    "Pet Papers",
+    "Dog Care",
+    "Milo The Dog"
+   ]
+  },
+  "loan": {
+   "ideal": "Home Loan",
+   "ok": [
+    "Harbour Housing",
+    "Loan Papers"
+   ]
+  },
+  "podcast": {
+   "ideal": "Slow Kitchens Podcast",
+   "ok": [
+    "Slow Kitchens",
+    "Podcast"
+   ]
+  },
+  "thesis": {
+   "ideal": "Urban Heat Thesis",
+   "ok": [
+    "Dissertation",
+    "Thesis",
+    "Tree Cover Thesis"
+   ]
+  },
+  "school": {
+   "ideal": "Little Oaks School",
+   "ok": [
+    "School Papers",
+    "Tara School"
+   ]
+  },
+  "bakery": {
+   "ideal": "Crumb & Co Bakery",
+   "ok": [
+    "Home Bakery",
+    "Cake Orders"
+   ]
+  },
+  "visa japan": {
+   "ideal": "Japan Trip",
+   "ok": [
+    "Japan Visa",
+    "Trip To Japan"
+   ]
+  },
+  "band": {
+   "ideal": "Band Gigs",
+   "ok": [
+    "Blue Lantern Gig",
+    "Monsoon Radio"
+   ]
+  },
+  "flat repair": {
+   "ideal": "Flat Renovation",
+   "ok": [
+    "Bathroom Repair",
+    "Home Repairs"
+   ]
+  },
+  "job hunt": {
+   "ideal": "Job Applications",
+   "ok": [
+    "Studio Halden",
+    "Job Search"
+   ]
+  },
+  "marathon": {
+   "ideal": "Harbour City Marathon",
+   "ok": [
+    "Marathon Training",
+    "Running"
+   ]
+  }
+ },
+ "file_names": {},
+ "queries": [
+  [
+   "how do I stop the dog pulling on walks",
+   [
+    "trainer.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "what can the puppy not eat",
+   [
+    "food.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "interest rate the lender offered",
+   [
+    "sanction.txt",
+    "call notes 3 may.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "how much is the flat worth",
+   [
+    "valuation_r2.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "when is the school show",
+   [
+    "circular 14.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "which subject does she struggle with",
+   [
+    "ptm.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "watering schedule for the beds",
+   [
+    "drip.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "insects on the vegetables",
+   [
+    "pests.md"
+   ],
+   "paraphrase"
+  ],
+  [
+   "should we buy the train pass",
+   [
+    "jr pass.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "hot spring inn reservation",
+   [
+    "ryokan.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "useful Japanese sentences",
+   [
+    "phrases.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "profit on one cake",
+   [
+    "costing.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "permit to sell food from home",
+   [
+    "fssai reg.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "what time does the race begin",
+   [
+    "bib mail.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "what to eat while running",
+   [
+    "fuel.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "leg pain after jogging",
+   [
+    "knee.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "list of songs for the show",
+   [
+    "setlist.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "sound equipment the venue must provide",
+   [
+    "rider.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "microphone levels for recording",
+   [
+    "mic setup.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "who is paying for ads on the show",
+   [
+    "sponsors.csv"
+   ],
+   "paraphrase"
+  ],
+  [
+   "professor's criticism",
+   [
+    "supervisor 9 June.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "do trees cool the city",
+   [
+    "abstract draft.txt",
+    "ch2_v7.txt",
+    "wards.csv"
+   ],
+   "paraphrase"
+  ],
+  [
+   "wall colours",
+   [
+    "paint.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "things the builder still has to fix",
+   [
+    "snag list.md"
+   ],
+   "paraphrase"
+  ],
+  [
+   "letter of recommendation",
+   [
+    "ref.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "companies I have applied to",
+   [
+    "apps tracker.csv"
+   ],
+   "paraphrase"
+  ],
+  [
+   "AgroMart",
+   [
+    "receipt 8821.txt"
+   ],
+   "exact"
+  ],
+  [
+   "LO22981",
+   [
+    "fees term2.txt"
+   ],
+   "exact"
+  ],
+  [
+   "Studio Halden",
+   [
+    "cover studio.txt",
+    "apps tracker.csv"
+   ],
+   "exact"
+  ],
+  [
+   "bib 4417",
+   [
+    "bib mail.txt"
+   ],
+   "exact"
+  ],
+  [
+   "glasses prescription",
+   [
+    "lens.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "open the locker",
+   [
+    "combo.txt"
+   ],
+   "paraphrase"
+  ]
+ ]
+}

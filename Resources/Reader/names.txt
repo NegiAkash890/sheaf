@@ -1,0 +1,266 @@
+Recipes|a recipe: ingredients, tablespoons, flour, oven, simmer, serve with rice; how to cook a dish
+Meal Plans|what to eat this week, breakfast lunch dinner plan, grocery list, calories|Recipes
+Restaurants|places to eat, menu, table booking, reviews of restaurants and cafes
+Running|marathon training plan, long run, pace per kilometre, race day, running shoes
+Gym And Fitness|workout, sets and reps, squats, gym membership, exercise routine
+Yoga|yoga poses, stretching, breathing, morning practice
+Cycling|bicycle rides, bike route, gears, helmet, cycling club
+Swimming|swimming lessons, laps in the pool, freestyle, backstroke
+Football|football match, team line-up, training, fixtures, league table
+Cricket|cricket match, overs, batting, bowling, innings, score
+Tennis|tennis lessons, court booking, racket, doubles, badminton
+Hiking|trek, trail, mountain, tent, camping gear, summit
+Climbing|climbing routes, bouldering, rope, harness
+Fishing|fishing trip, rod, bait, catch, river
+Sailing|sailing boat, harbour, wind, knots, crew
+Skiing|ski trip, slopes, lift pass, snowboard
+Martial Arts|karate, judo, belt grading, sparring
+Dance|dance class, choreography, steps, recital
+Music Practice|practice a musical instrument, scales, chords, sheet music, lesson
+Guitar|guitar chords, strings, tabs, amplifier|Music Practice
+Piano|piano pieces, scales, sheet music, recital|Music Practice
+Singing|choir, vocal warm up, song list, rehearsal
+Band|band rehearsal, gig, set list, sound check
+Music Production|audio recording, mixing, microphone, tracks, mastering
+Podcast|podcast episode, show notes, guest, recording, intro
+Video Projects|video editing, script, storyboard, footage, export settings
+Photography|camera settings, lens, photo shoot, portfolio, editing pictures
+Drawing And Painting|drawing, sketch, watercolour, canvas, brushes, art class
+Pottery|clay, kiln, glaze, wheel throwing, ceramics studio
+Knitting And Sewing|knitting pattern, yarn, sewing machine, fabric, stitches
+Woodworking|wood, saw, workshop, joints, varnish, build a table
+Model Building|model trains, scale kit, miniatures, paint
+Gardening|garden, seeds, soil, planting, watering, compost
+House Plants|indoor plants, pots, light, watering schedule|Gardening
+Birdwatching|birds seen, binoculars, species, feeder
+Astronomy|telescope, planets, stars, night sky, moon
+Beekeeping|beehive, honey, queen, frames, swarm
+Aquarium|fish tank, filter, water change, tropical fish
+Chess|chess openings, tournament, moves, club
+Board Games|board game rules, players, dice, cards, scoring
+Role Playing Games|dungeon, character sheet, campaign, game master
+Video Games|video game, levels, console, save files, walkthrough
+Book Club|book club, reading list, chapter discussion, next book
+Reading Notes|notes on a book, quotes, chapter summary, author
+Creative Writing|short story, novel draft, chapter, characters, plot
+Poems|poems, verses, poetry
+Blog|blog post, article draft, headline, readers
+Newsletter|newsletter issue, subscribers, editorial, send date
+Film Club|films to watch, cinema, reviews, screening
+Theatre|play, stage, rehearsal, actors, costumes, script
+Language Learning|learning a language, vocabulary, grammar, verbs, phrases, exercises
+Spanish|Spanish vocabulary, verbs, Spanish lesson|Language Learning
+French|French vocabulary, grammar, French lesson|Language Learning
+German|German vocabulary, grammar, German course|Language Learning
+Japanese|Japanese kanji, kana, grammar, JLPT|Language Learning
+Hindi|Hindi lessons, Devanagari, vocabulary|Language Learning
+English Course|English grammar, essay, IELTS, speaking practice
+Travel Plans|itinerary, day by day plan of a trip, places to see, packing list
+Flights|flight ticket, boarding pass, departure, gate, baggage|Travel Plans
+Hotels|hotel booking, check-in, room, guest house, confirmation|Travel Plans
+Train Tickets|train ticket, seat, coach, platform, railway|Travel Plans
+Visa Papers|visa application, embassy appointment, invitation letter, supporting papers
+Road Trip|road trip, route, fuel, stops, car rental|Travel Plans
+Beach Holiday|beach, sea, resort, sunscreen, snorkelling|Travel Plans
+City Trip|museum, old town, metro, walking tour, sightseeing|Travel Plans
+Work Trip|business travel, conference hotel, travel expenses, per diem
+Study Abroad|exchange semester, host university, housing abroad, learning agreement
+Moving House|moving, boxes, removal company, change of address, keys
+Flat Hunting|flats to view, rent, deposit, broker, location, viewing
+Rent And Lease|rent agreement, tenant, landlord, deposit, monthly rent
+House Purchase|buying a house, sale deed, home loan, valuation, registration
+Home Loan|home loan, interest rate, instalment, sanction letter, repayment
+Renovation|renovation, kitchen, bathroom, contractor, tiles, quote, paint
+Interior Design|furniture, sofa, colours, floor plan, room layout
+Home Repairs|plumber, electrician, leak, repair, service visit
+Housing Society|society maintenance, residents, meeting, parking, notice
+Household Bills|electricity bill, water bill, gas, internet, amount due
+Internet And Phone|broadband plan, router, SIM, mobile bill, data plan
+Appliances|washing machine, fridge, manual, warranty, model number
+Manuals|user manual, instructions, setup guide, troubleshooting
+Warranties|warranty card, purchase date, serial number, claim
+Shopping|order confirmation, delivery, cart, return, online shop
+Receipts|receipt, paid, total, cash, card, shop
+Wish List|things to buy, gift ideas, prices, links
+Furniture|desk, chair, shelf, assembly instructions, delivery
+Gadgets|phone, laptop, headphones, specifications, comparison
+Vehicle Papers|vehicle registration, insurance, service bill, mileage, engine oil, tyre, pollution check
+Car Papers|car service, insurance, registration, tyre, oil change, mileage|Vehicle Papers
+Motorbike Papers|motorcycle, service, insurance, registration, helmet|Vehicle Papers
+Car Purchase|buying a car, test drive, dealer, on-road price, loan
+Driving Lessons|driving school, learner licence, theory test, road signs
+Parking And Fines|parking permit, fine, traffic challan, penalty|Vehicle Papers
+Tax Papers|income tax return, tax deducted, assessment year, deductions
+Bank Papers|bank statement, account, transactions, balance
+Budget|monthly budget, income, expenses, savings plan
+Investments|shares, mutual fund, portfolio, dividend, SIP
+Pension|pension, retirement, provident fund, contribution
+Insurance Papers|insurance policy, premium, cover, claim, nominee
+Health Insurance|health insurance, hospital cover, cashless claim, policy|Insurance Papers
+Loans|loan agreement, instalment, interest, repayment schedule
+Credit Cards|credit card statement, minimum due, reward points
+Donations|donation receipt, charity, fund raising, cause
+Legal Papers|contract, notice, lawyer, court, agreement, clause
+Will And Estate|will, inheritance, executor, estate, heirs
+Power Of Attorney|power of attorney, authorise, attorney, deed
+Company Papers|company registration, incorporation, directors, shareholders
+Identity Papers|passport, licence, identity card, date of birth
+Medical Papers|doctor, prescription, blood test, diagnosis, hospital, tablets
+Dental Care|dentist, tooth, root canal, cleaning, crown
+Eye Care|eye test, glasses, lenses, optician
+Physiotherapy|physiotherapy, exercises for back or knee, recovery
+Pregnancy|pregnancy, scan, midwife, due date, antenatal
+Baby|baby, feeding, vaccination, sleep, nappies
+Vaccinations|vaccine, dose, booster, certificate
+Mental Health|therapy, mindfulness, journal, stress, sleep
+Diet|diet plan, nutrition, protein, weight, calories
+Pet Papers|dog, cat, vet, vaccination, pet food, microchip
+Dog Training|dog training, sit, leash, treats, walk|Pet Papers
+Horse Riding|horse, riding lesson, stable, saddle
+Wedding|wedding, venue, guests, caterer, bride, invitation
+Birthday Party|birthday, cake, party, invitations, decorations|Party Plans
+Party Plans|party, guest list, drinks, playlist, decorations
+Funeral|funeral, memorial, condolence, eulogy
+Family Tree|ancestors, born, married, genealogy, grandparents
+Family Letters|letters to family, dear, love, news from home
+Kids' School|school circular, parents, class teacher, homework, uniform
+Kids' Activities|children, craft, summer camp, activity, games
+Childcare|nanny, nursery, day care, pick up, routine
+Homework|homework, exercise sheet, answers, class
+Maths|mathematics, algebra, geometry, equations, calculus
+Physics|physics, force, energy, motion, experiment
+Chemistry|chemistry, reaction, molecules, titration, lab
+Biology|biology, cells, plants, animals, genetics
+History|history, war, empire, century, dates
+Geography|geography, maps, rivers, climate, population
+Literature|literature, novel, poem analysis, author, essay
+Economics|economics, demand and supply, inflation, GDP, market
+Accounting|accounting, balance sheet, ledger, journal entries, debit
+Finance Course|corporate finance, valuation, cash flow, NPV, ratios
+Marketing Course|marketing, segmentation, brand, consumer behaviour, campaign
+Statistics|statistics, probability, regression, sample, hypothesis test
+Psychology|psychology, behaviour, memory, experiment, cognitive
+Philosophy|philosophy, ethics, argument, Kant, logic
+Sociology|society, inequality, interviews, culture, class
+Political Science|politics, state, elections, constitution, policy
+Law Studies|law, case, judgment, contract law, statute, tort
+Medicine Studies|anatomy, physiology, pathology, medical student
+Nursing|nursing, ward, patient care, shift, handover
+Engineering Course|engineering, circuit, mechanics, design, lab report
+Electronics|circuit, resistor, Arduino, sensor, soldering, microcontroller
+Robotics|robot, motor, sensor, controller, robotics club
+Computer Science|algorithms, data structures, operating systems, complexity
+Machine Learning|machine learning, neural network, training data, model accuracy
+Data Analysis|dataset, analysis, charts, columns, pandas, dashboard
+Web Development|website, HTML, CSS, JavaScript, pages, deploy
+App Development|app, API, release notes, bug, feature, database schema
+Code|source code, function, script, repository, import
+Server Setup|server, deployment, configuration, backup, network, logs
+Security|passwords, security audit, vulnerabilities, access, encryption
+Game Development|game design, levels, sprites, engine, player
+Design Projects|logo, colours, typography, wireframe, mockup, brand
+Architecture|building plan, floor plan, elevation, site, architect
+Civil Engineering|concrete, bridge, structural load, site survey, construction
+Agriculture|farm, crop, harvest, irrigation, fertiliser, yield
+Environment|climate, recycling, pollution, sustainability, energy
+Solar Power|solar panels, inverter, installation, kilowatt, subsidy
+Energy Use|electricity consumption, meter readings, heating, insulation
+Research|research paper, method, literature review, findings, abstract
+Thesis|thesis, dissertation, chapter draft, supervisor, references
+Survey|survey, questionnaire, respondents, responses, results
+Field Work|field notes, samples, site visit, observations
+Lab Reports|lab report, experiment, apparatus, results, error
+Lecture Notes|lecture notes, slides, week, topic, professor
+Exam Preparation|exam, revision, past papers, syllabus, mock test
+Group Project|group project, team members, presentation, tasks, deadline
+Certificates|certificate of completion, awarded to, course completed
+Mark Sheets|marks, grades, semester result, transcript
+Scholarships|scholarship application, eligibility, award, statement of purpose
+University Applications|university application, statement of purpose, recommendation, admission
+Job Applications|CV, cover letter, application for the position, interview
+Interview Preparation|interview questions, answers, tell me about yourself, company research
+Freelance Work|freelance, client brief, hourly rate, project scope, invoice
+Client Work|client, proposal, scope, deliverables, feedback
+Invoices|invoice number, bill to, amount due, payment terms
+Salary Papers|payslip, salary, deductions, net pay
+Work Contracts|employment contract, notice period, probation, employer
+Expenses|expense claim, reimbursement, taxi, meals, receipts
+Meeting Notes|meeting, attendees, action items, agenda, next steps
+Team Work|team, roster, shift plan, tasks, weekly update
+Performance Reviews|performance review, goals, feedback, appraisal
+Hiring|candidates, job description, interview feedback, hiring plan
+Training Material|training, workshop, slides, exercises, participants
+Conference|conference, talk, speakers, registration, schedule
+Business Plan|business plan, market, revenue, costs, investors
+Startup Ideas|startup idea, customers, problem, solution, pitch
+Pitch Deck|pitch deck, investors, traction, funding round
+Product Management|product roadmap, user stories, requirements, launch plan
+Marketing Campaign|campaign, social media posts, audience, ads, budget
+Sales|sales pipeline, leads, targets, customers, quarterly numbers
+Market Research|competitors, market size, survey, pricing, trends
+Strategy|strategy, objectives, analysis, plan for the year
+Operations|process, inventory, supply, schedule, checklist
+Inventory|stock list, quantities, items, reorder
+Suppliers|supplier, purchase order, delivery terms, price list
+Shop|shop opening, products, price list, customers, orders
+Online Shop|online store, listings, shipping, orders, product photos
+Café Business|café, menu, coffee beans, barista, opening hours
+Events|event, venue, schedule, tickets, volunteers
+Fundraising|fundraiser, pledges, sponsors, target, charity run
+Volunteering|volunteers, community, rota, food bank, help
+Community Group|neighbours, association, minutes, local park, petition
+Church And Faith|prayer, service, sermon, parish, worship
+Festival|festival, lights, sweets, stage, crowd, celebration
+Politics|petition, council, vote, campaign, candidate
+News Articles|news article, reported, journalist, newspaper
+Magazines|magazine issue, cover, features, interview
+Presentations|slides, presentation, outline, speaker notes
+Templates|template, fill in, placeholder, form
+Checklists|checklist, tick, to do, steps
+To Do|to do list, tasks for this week, reminders
+Diary|diary, today I, dear diary, thoughts, journal
+Letters|letter, dear sir or madam, yours sincerely
+Contacts|names and phone numbers, address list, contacts
+Passwords And Accounts|login, account, recovery codes, subscription
+Subscriptions|subscription, renewal, plan, monthly fee, cancel
+Software|installer, licence key, version, setup
+Fonts|font, typeface, weights, glyphs
+Maps|map, directions, route, legend
+Weather|weather, temperature, rainfall, forecast
+Weather Station|weather station readings, sensor, wind, humidity|Weather
+3D Printing|3D print, filament, nozzle, layer height, model
+Drones|drone, propeller, battery, flight log
+Cars|cars, engine, horsepower, restoration, parts
+Car Restoration|restoring an old car, rust, engine rebuild, spare parts
+Boats|boat, engine, mooring, repairs
+Antiques|antique, auction, valuation, collection
+Coins And Stamps|coins, stamps, album, year, mint
+Wine|wine, vineyard, tasting notes, bottle
+Coffee|coffee, beans, brew, grind, espresso|Recipes
+Baking|bread, sourdough, cake, dough, yeast, bake|Recipes
+Brewing|beer, hops, fermentation, homebrew, batch|Recipes
+Tea|tea, leaves, steep, blend|Recipes
+Perfume And Beauty|skincare, perfume, make-up, routine
+Clothes|clothes, sizes, outfits, tailoring, measurements
+Jewellery|ring, gold, necklace, design, carat
+Magic|magic tricks, cards, performance
+Comedy|jokes, stand-up set, sketch
+Comics|comic, panels, characters, issue
+Animation|animation, frames, keyframes, character
+Film Making|film shoot, scenes, call sheet, actors, camera
+Radio|radio, broadcast, frequency, amateur radio
+Aviation|flying lessons, pilot, cockpit, logbook
+Trains|railway, locomotive, timetable, model railway
+Military Service|service record, regiment, deployment
+Police And Courts|police report, statement, hearing, complaint
+Complaints|complaint, refund request, unsatisfied, customer service
+Refunds|refund, returned item, cancelled order, credit
+Lost And Found|lost item, found, reward, description
+Emergency|emergency numbers, first aid, evacuation, kit
+First Aid|first aid, bandage, CPR, burns
+Care For Parents|care home, elderly parent, carer, medication plan
+Disability Support|support plan, assistive, benefits, accessibility
+Immigration Papers|residence permit, work permit, immigration office, petition
+Citizenship|citizenship application, naturalisation, test, oath
+Government Forms|application form, department, reference number, signature
+Public Notices|notice, tender, municipal, public hearing

@@ -6,6 +6,83 @@ import SheafCore
 /// and exits. It captures only Sheaf's window contents, never the screen.
 @MainActor
 enum Snapshotter {
+    /// Scrolls every screen, goes somewhere else and comes back, and writes down where the list is then. Numbers only, no names.
+    static func checkPlaces(_ state: AppState, to file: URL) async {
+        var out: [String] = []
+        func wait(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1_000_000_000)) }
+        /// The list with the most below its edge.
+        func list() -> NSScrollView? {
+            guard let root = NSApp.windows.first(where: { $0.isVisible && $0.canBecomeMain })?.contentView else { return nil }
+            var all: [NSScrollView] = []
+            func walk(_ v: NSView) { if let sv = v as? NSScrollView, !sv.isHiddenOrHasHiddenAncestor, sv.bounds.width > 250 { all.append(sv) }; v.subviews.forEach(walk) }
+            walk(root)
+            return all.max { ($0.documentView?.frame.height ?? 0) - $0.bounds.height < ($1.documentView?.frame.height ?? 0) - $1.bounds.height }
+        }
+        func y() -> Int { Int(list()?.contentView.bounds.origin.y ?? -1) }
+        func scroll(_ to: CGFloat) async {
+            guard let sv = list(), let doc = sv.documentView else { return }
+            for _ in 0..<6 {
+                let most = doc.frame.height + sv.contentInsets.bottom - sv.contentView.bounds.height
+                sv.contentView.scroll(to: CGPoint(x: 0, y: min(to, max(0, most)))); sv.reflectScrolledClipView(sv.contentView)
+                await wait(0.12)
+            }
+        }
+        func check(_ name: String, to: CGFloat = 640, away: () -> Void, back: () -> Void) async {
+            await wait(1.2); await scroll(to)
+            let was = y(), room = Int((list()?.documentView?.frame.height ?? 0) - (list()?.bounds.height ?? 0))
+            away(); await wait(1.2); back(); await wait(1.6)
+            let now = y()
+            out.append("\(abs(now - was) <= 1 ? "kept" : "LOST")  \(name): \(was) before, \(now) after (can scroll \(room))")
+        }
+        let books = state.clusters.sorted { $0.memberIDs.count > $1.memberIDs.count }
+        state.section = .groups
+        if let c = books.first {
+            await check("Collections, a book opened and closed", away: { state.openBook = c.id }, back: { state.stepUp { $0.openBook = nil } })
+            await check("Collections, Back from a book", to: 1500, away: { state.openBook = c.id }, back: { state.goBack() })
+            await check("Collections, to Library and here again", to: 900, away: { state.section = .library }, back: { state.section = .groups })
+            state.openBook = c.id
+            await check("Inside a book, to Radar and Back", to: 420, away: { state.section = .radar }, back: { state.goBack() })
+            state.stepUp { $0.openBook = nil }; await wait(1); state.openBook = c.id; await wait(1.6)
+            out.append("\(y() <= 0 ? "top " : "NOT AT THE TOP")  Inside a book, opened anew: \(y())")
+        }
+        // The library both ways. The way the person looks at it is put back at the end.
+        let ways = UserDefaults.standard, asWas = ways.string(forKey: "libraryLayout")
+        state.section = .library
+        ways.set("folders", forKey: "libraryLayout"); await wait(1.5)
+        if let tree = list()?.documentView as? NSOutlineView {
+            for r in [0, 1, 2] where r < tree.numberOfRows { tree.expandItem(tree.item(atRow: r)) }
+            await wait(0.5)
+            let rows = tree.numberOfRows
+            await check("Library as a list", to: 300, away: { state.section = .people }, back: { state.section = .library })
+            let now = (list()?.documentView as? NSOutlineView)?.numberOfRows ?? -1
+            out.append("\(now == rows ? "kept" : "LOST")  Library, open folders: \(rows) rows before, \(now) after")
+        } else { out.append("Library as a list is a \(list().map { String(describing: type(of: $0.documentView!)) } ?? "nothing")") }
+        ways.set("grid", forKey: "libraryLayout")
+        await check("Library as cards", to: 300, away: { state.section = .people }, back: { state.section = .library })
+        if let big = Dictionary(grouping: state.files.filter { !$0.missing }, by: { ($0.path as NSString).deletingLastPathComponent }).max(by: { $0.value.count < $1.value.count })?.key,
+           !state.roots.contains(where: { $0.path == big }) {
+            let top = y()
+            state.openFolder = big; await wait(1.5)
+            out.append("\(y() <= 0 ? "top " : "NOT AT THE TOP")  A folder opened anew: \(y())")
+            await check("Inside a folder, to Radar and Back", to: 260, away: { state.section = .radar }, back: { state.goBack() })
+            state.goBack(); await wait(1.5)
+            out.append("\(abs(y() - top) <= 1 ? "kept" : "LOST")  Library after a folder, Back: \(top) before, \(y()) after")
+        }
+        if let asWas { ways.set(asWas, forKey: "libraryLayout") } else { ways.removeObject(forKey: "libraryLayout") }
+        if let c = books.first { state.openCanvas = c.id; state.section = .canvas; await wait(3); await check("Canvas", to: 350, away: { state.section = .graph }, back: { state.section = .canvas }) }
+        for s in [Section.people, .radar, .history, .overview, .settings, .organise] {
+            state.section = s
+            if s == .organise { for _ in 0..<40 where state.planOps.isEmpty { await wait(0.5) } }
+            if s == .settings { LeftOff.shared.values["settings.advanced"] = true; state.section = .overview; await wait(0.5); state.section = .settings }
+            await check(s.rawValue, to: 350, away: { state.section = .graph }, back: { state.section = s })
+        }
+        if let w = books.first(where: { $0.label.count > 3 })?.label.split(separator: " ").first {
+            state.query = String(w); state.section = .search; state.runSearch()
+            await check("Search", to: 350, away: { state.section = .history }, back: { state.goBack() })
+        }
+        try? out.joined(separator: "\n").write(to: file, atomically: true, encoding: .utf8)
+    }
+
     static func runIfRequested(state: AppState) {
         let a = CommandLine.arguments
         guard let i = a.firstIndex(of: "--snapshot"), i + 1 < a.count else { return }
@@ -20,7 +97,8 @@ enum Snapshotter {
                 if let sc = NSScreen.main { var f = w.frame; let v = sc.visibleFrame; f.size.width = min(f.width, v.width); f.size.height = min(f.height, v.height); f.origin = NSPoint(x: v.minX, y: v.maxY - f.height); w.setFrame(f, display: true) }
                 // It looks like the real app, so a stray click would change what is photographed.
                 w.ignoresMouseEvents = true
-                NSApp.activate(ignoringOtherApps: true); w.orderFrontRegardless(); w.makeKey() }
+                // The check of the lists runs behind whatever the person is doing.
+                if ProcessInfo.processInfo.environment["SHEAF_SHOT_PLACES"] != nil { w.orderBack(nil) } else { NSApp.activate(ignoringOtherApps: true); w.orderFrontRegardless(); w.makeKey() } }
             try? await Task.sleep(nanoseconds: 2_500_000_000)
             if ProcessInfo.processInfo.environment["SHEAF_SHOT_LAYOUT"] != nil {
                 // A file picked on one screen shows its details on the next: check the list still fits beside them.
@@ -30,6 +108,61 @@ enum Snapshotter {
                     state.section = s
                     try? await Task.sleep(nanoseconds: 2_500_000_000)
                     capture(to: dir.appendingPathComponent("layout-\(String(describing: s).lowercased())-\(s == .groups ? "a" : "b").png"))
+                }
+                NSApp.terminate(nil); return
+            }
+            if ProcessInfo.processInfo.environment["SHEAF_SHOT_MOVE"] != nil {
+                // The places a file can go: while it is held, and when M was pressed. In a collection, then in Organise.
+                @MainActor func shot(_ name: String) async {
+                    try? await Task.sleep(nanoseconds: 1_600_000_000)
+                    capture(to: dir.appendingPathComponent("move-\(name).png"))
+                }
+                let big = state.clusters.max { $0.memberIDs.count < $1.memberIDs.count }
+                state.section = .groups
+                if let big { state.openBook = big.id }
+                await shot("0-collection")
+                // A long name keeps its tools beside it, with the file details open and closed.
+                if let big {
+                    state.renameGroup(big.id, to: "city_cycling_challenge_7_0_problem_statements"); await shot("0-long")
+                    state.selectedFileID = big.memberIDs.first; state.showInspector = true; await shot("0-long-details")
+                    state.selectedFileID = nil
+                }
+                Moving.shared.show(big?.memberIDs.prefix(1).map(String.init).joined()); await shot("1-held")
+                Moving.shared.show(big.map { "group:\($0.id)" }); await shot("2-book")
+                Moving.shared.show(nil)
+                Moving.shared.ask(Array(big?.memberIDs.prefix(3) ?? [])); await shot("3-asked")
+                Moving.shared.close()
+                state.section = .organise
+                for _ in 0..<60 where state.planOps.isEmpty { try? await Task.sleep(nanoseconds: 500_000_000) }
+                if let op = state.planOps.first {
+                    state.selectedFileID = op.fileID
+                    await shot("4-organise")
+                    Moving.shared.show(String(op.id)); await shot("5-organise-held")
+                    Moving.shared.show(nil); Moving.shared.ask([op.id]); await shot("6-organise-asked")
+                }
+                NSApp.terminate(nil); return
+            }
+            if ProcessInfo.processInfo.environment["SHEAF_SHOT_PLACES"] != nil {
+                await checkPlaces(state, to: dir.appendingPathComponent("places.txt"))
+                NSApp.terminate(nil); return
+            }
+            if let asked = ProcessInfo.processInfo.environment["SHEAF_SHOT_DISPATCH"] {
+                // Dispatch before anything is typed, with one request, and with its folder made.
+                @MainActor func shot(_ name: String, _ view: some View, light: Bool = false) async {
+                    if light { NSApp.appearance = NSAppearance(named: .aqua) }
+                    let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 720, height: 600), styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false)
+                    QuickPanel.dress(w)
+                    w.contentView = QuickPanel.content(view.environmentObject(state).progressViewStyle(.sheafRing)); w.center(); w.orderFront(nil)
+                    try? await Task.sleep(nanoseconds: 3_000_000_000)
+                    capture(window: w, to: dir.appendingPathComponent("dispatch-\(name).png"))
+                    w.orderOut(nil)
+                }
+                await shot("1-empty", DispatchSheet(start: DispatchStart()))
+                await shot("2-asked", DispatchSheet(start: DispatchStart(text: asked)))
+                await shot("3-light", DispatchSheet(start: DispatchStart(text: asked)), light: true)
+                await shot("4-files", DispatchSheet(start: DispatchStart(files: Array(state.files.prefix(3).map(\.id)))))
+                if let made = try? DispatchFolder.make(state.files.prefix(4).map { .init(path: $0.path) }, name: "Visa Application", in: dir) {
+                    await shot("5-made", DispatchDone(url: made, missing: ["Travel Insurance"]) {}.padding(Gap.panel).frame(width: 720, height: 600).background(Theme.page))
                 }
                 NSApp.terminate(nil); return
             }
@@ -208,6 +341,12 @@ enum Snapshotter {
                 await popup("logo-picker", LogoPicker(collection: c) {})
                 await popup("life-areas", LifeBrowser())
                 await popup("popup-rename", CollectionNameDialog(collection: c))
+                let some = c.memberIDs.prefix(5).compactMap { state.allFiles[$0] }
+                if some.count > 4 {
+                    await popup("popup-copies", CopiesSheet(collection: c, sets: [CopySet(files: Array(some[0..<3]), spare: [some[1].id, some[2].id]), CopySet(files: Array(some[3..<5]), spare: [])]))
+                    await popup("popup-names", NamingSheet(start: NamingStart(files: some.map(\.id), label: c.label),
+                                                           ideas: some.enumerated().map { NameIdea(id: $1.id, oldName: "Screenshot 2026-12-30 at 11.0\($0).31.png", name: ($1.name as NSString).deletingPathExtension, told: $0 != 3) }))
+                }
                 await popup("popup-new", CollectionNameDialog(collection: nil, files: Array(c.memberIDs.prefix(3))))
                 let files = c.memberIDs.prefix(2).compactMap { state.allFiles[$0]?.path }
                 await popup("popup-trash", SheafDialog("Move 2 files to the Trash?", message: "You can put them back with Put Back, from History, or from the Trash in Finder. Sheaf never deletes files outright.",
@@ -215,7 +354,7 @@ enum Snapshotter {
                 await popup("popup-message", SheafDialog("That didn’t work", message: "Something went wrong, so every change was undone. Nothing was moved.",
                                                          confirm: "OK", cancel: nil, onConfirm: {}) { DialogArt.sprig.picture } extra: { EmptyView() })
             }
-            let host = QuickPanel.fitted(MenuBarPanel().environmentObject(state).tint(Theme.accent).focusEffectDisabled())
+            let host = QuickPanel.fitted(MenuBarPanel().environmentObject(state).environmentObject(state.typing).tint(Theme.accent).focusEffectDisabled())
             let panel = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 360, height: 420), styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false)
             QuickPanel.dress(panel)
             panel.contentView = host
@@ -234,7 +373,7 @@ enum Snapshotter {
             state.busy = false; state.progress = nil
             panel.orderOut(nil)
             state.query = "rent agreement"; state.runSearch()
-            let wideHost = QuickPanel.fitted(MenuBarPanel(onDismiss: {}).environmentObject(state).tint(Theme.accent).focusEffectDisabled())
+            let wideHost = QuickPanel.fitted(MenuBarPanel(onDismiss: {}).environmentObject(state).environmentObject(state.typing).tint(Theme.accent).focusEffectDisabled())
             let widePanel = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 700, height: 440), styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false)
             QuickPanel.dress(widePanel)
             widePanel.contentView = wideHost; widePanel.center(); widePanel.orderFront(nil)

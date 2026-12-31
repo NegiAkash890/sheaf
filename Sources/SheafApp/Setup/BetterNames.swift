@@ -25,6 +25,9 @@ extension AppState {
     }
     func keepPlainNames() { store.setSetting("betterNames", "no"); objectWillChange.send() }
 
+    /// What Ollama itself adds to the first download, in MB.
+    var ollamaMB: Double { ollamaRunning || findOllamaBinary() != nil ? 0 : 185 }
+
     /// The writing model being downloaded.
     var fetching: Writer? { Writer.allCases.first { $0 != .apple && pulls[$0.model] != nil } }
 
@@ -42,6 +45,7 @@ extension AppState {
         let wanted = list.filter { $0 != .apple && !has($0) }.map(\.model)
         Task {
             if !ollamaRunning {
+                if findOllamaBinary() == nil, let e = await installOllamaNow() { pullError = e; return }
                 startOllama()
                 for _ in 0..<20 where !ollamaRunning { try? await Task.sleep(for: .seconds(1)); await refreshAI(reconcile: false) }
             }
@@ -101,10 +105,10 @@ struct BetterNames: View {
     var choose: some View {
         let (a, b) = state.rivals
         let missing = [a, b].filter { !state.has($0) }
-        let mb = missing.reduce(0) { $0 + AppState.sizeMB(of: $1.model) }
+        let mb = missing.reduce(missing.contains { $0 != .apple } ? state.ollamaMB : 0) { $0 + AppState.sizeMB(of: $1.model) }
         return VStack(alignment: .leading, spacing: 0) {
             header(state.canWriteNames ? "Who should write your names?" : "Make the names better",
-                   state.canWriteNames ? "Pick an AI, or compare two on your own files." : "So far they come from words in your files. An AI writes clearer ones, on this Mac.")
+                   state.canWriteNames ? "Pick an AI, or compare two on your own files." : "So far Sheaf names them by itself. An AI writes clearer ones, on this Mac.")
             VStack(spacing: 0) {
                 Rule()
                 if state.appleState != .notOnThisMac && state.appleState != .needsNewerMacOS { row(.apple); Rule() }
@@ -141,7 +145,7 @@ struct BetterNames: View {
             } else if w == .apple && state.appleState == .turnedOff {
                 Button("Turn On") { state.openAppleIntelligenceSettings() }.buttonStyle(.sheafSecondary).controlSize(.small)
             } else if w != .apple || state.appleState == .ready {
-                Text(state.has(w) ? "On this Mac" : w.tier?.size ?? "").font(.note).foregroundStyle(Theme.soft)
+                Text(state.has(w) ? "On this Mac" : Writer.size(AppState.sizeMB(of: w.model) + state.ollamaMB)).font(.note).foregroundStyle(Theme.soft)
                 Button(state.has(w) ? "Use" : "Get") { state.use(w); if state.has(w) { done() } }.buttonStyle(.sheafPrimary).controlSize(.small)
                     .disabled(state.busy || state.fetching != nil)
             }

@@ -13,6 +13,7 @@ struct QuickRow: Identifiable {
 /// can be done from the keyboard: type, arrows to choose, Return to open, ⌘Return to show in Finder.
 struct MenuBarPanel: View {
     @EnvironmentObject var state: AppState
+    @EnvironmentObject var typing: Typing
     @ObservedObject private var activity = Activity.shared
     @Environment(\.openWindow) private var openWindow
     @FocusState private var searching: Bool
@@ -55,8 +56,7 @@ struct MenuBarPanel: View {
     }
 
     func refreshNext() async {
-        let store = state.store
-        let items = await Task.detached(priority: .utility) { store.radar() }.value
+        let items = await state.radar()
         next = items.first { (0...120).contains($0.daysLeft()) }
     }
 
@@ -79,7 +79,7 @@ struct MenuBarPanel: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: Gap.item) {
                 SheafIcons.sized("magnifyingglass", 20).foregroundStyle(.white)
-                TextField("", text: $state.query, prompt: Text(wide ? "Find anything, or type ? for tips" : "Find anything, or ?").foregroundStyle(Theme.onInk))
+                TextField("", text: $typing.query, prompt: Text(wide ? "Find anything, or type ? for tips" : "Find anything, or ?").foregroundStyle(Theme.onInk))
                     .textFieldStyle(.plain).font(.system(size: 21, weight: .medium)).foregroundStyle(.white).focused($searching)
                     .accessibilityLabel("Find a person, place, thing or idea")
                     .onSubmit {
@@ -201,7 +201,7 @@ struct MenuBarPanel: View {
         HStack(spacing: 2) {
             Button("Open Sheaf") { showWindow() }.buttonStyle(.sheafLink).font(.lineStrong)
             Spacer()
-            if !state.ollamaRunning {
+            if state.aiChecked, state.needsOllama, !state.ollamaRunning {
                 Text("Models are off").font(.note).foregroundStyle(Theme.rustText).help("The local model server is not running. Open Settings to start it.").padding(.trailing, Gap.small)
             }
             IconButton(icon: "arrow.clockwise", badge: state.pendingCount,
@@ -434,13 +434,13 @@ struct MenuBarPanel: View {
         .onChange(of: state.hitsQuery) { _, _ in QuickPreview.shared.update(urls: urls, index: current) }
         .onChange(of: typed) { _, _ in selected = 0 }
         .onChange(of: state.hitsQuery) { _, _ in selected = 0 }
-        .onChange(of: state.quickPanelTick) { _, _ in searching = true; selected = 0; refreshRecents() }
+        .onChange(of: state.quickPanelTick) { _, _ in state.warmSearch(); searching = true; selected = 0; refreshRecents() }
         .task(id: "\(state.quickPanelTick)-\(state.files.count)") { await refreshNext() }
         .task(id: [">", "@"].contains(state.query.prefix(1))) { if [">", "@"].contains(state.query.prefix(1)) { await state.prepareOffers() } }
         // Searches as you type, a moment after you pause, so Return is rarely needed.
         .task(id: state.query) {
             guard !typed.isEmpty, picks.isEmpty else { return }
-            try? await Task.sleep(nanoseconds: 300_000_000)
+            try? await Task.sleep(for: .milliseconds(state.readsByItself ? 50 : 140))
             if !Task.isCancelled { state.runSearch() }
         }
         .onAppear {

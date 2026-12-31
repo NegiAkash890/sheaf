@@ -9,10 +9,9 @@ This is a direction, not a promise. Open a Discussion to argue for or against an
 
 ## Next (0.2)
 - Nested folder proposals (groups inside groups) for big groups.
-- Spreadsheet (`.xlsx`), presentation and email (`.eml`) readers.
+- An email (`.eml`) reader.
 - "Ask your files": answers with citations, built on the existing search.
 - Editable group names and manual moves between groups, remembered across re-indexing.
-- Optional in-process model runtime (MLX or llama.cpp) so Ollama is not required.
 
 ## Parked for v2: model evals, with early users as the signal
 - Build an evaluation for the models Sheaf uses. Define what success means for grouping, search and naming, then score each model against it.

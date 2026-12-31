@@ -1,0 +1,7 @@
+wall A 10'4"  wall B 7'2"  height 9'1"
+window 3'6" from the floor, sill 5" deep
+gas pipe comes out 22" from the corner
+platform height now 32" -> make it 34, my back hurts
+sink centre 41" from the window wall
+fridge needs 27" + 2" gap
+one more plug for mixer, one for the small oven (16 A)

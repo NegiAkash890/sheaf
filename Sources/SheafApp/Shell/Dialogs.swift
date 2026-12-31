@@ -236,7 +236,7 @@ struct CollectionList: View {
     let pick: (Int64) -> Void
     var body: some View {
         ForEach(state.clusters.filter { $0.id != except }) { o in
-            PickRow(name: o.label.isEmpty ? "Naming" : o.label, note: "\(o.memberIDs.count)") { SmallBook(cloth: state.cloth(o.id), size: 24) } action: { pick(o.id) }
+            PickRow(name: o.label.isEmpty ? "Name?" : o.label, note: "\(o.memberIDs.count)") { SmallBook(cloth: state.cloth(o.id), size: 24) } action: { pick(o.id) }
         }
     }
 }

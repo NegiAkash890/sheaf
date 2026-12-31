@@ -1,0 +1,5 @@
+White: king g1, rook e1, queen h5. Black: king h8, pawns g7 h6, rook f8, queen b2.
+White to move, mate in three??
+Tried Qxh6+ gxh6, then nothing.
+Tried Re8 – pins the rook, if Rxe8 then Qxe8+ and Kh7, not mate
+Ask Rohit's uncle, he plays by post.

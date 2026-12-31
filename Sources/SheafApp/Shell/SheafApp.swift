@@ -74,6 +74,7 @@ struct SheafApp: App {
             }
             CommandGroup(replacing: .newItem) {
                 Button("Add Folder") { state.addFolder() }.keyboardShortcut("o")
+                Button("Dispatch") { state.dispatch() }.keyboardShortcut("d", modifiers: [.command, .shift]).disabled(state.files.isEmpty)
                 Button("Rescan Everything") { state.rescanEverything() }.keyboardShortcut("r", modifiers: [.command, .shift])
             }
         }

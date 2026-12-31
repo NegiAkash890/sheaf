@@ -116,14 +116,14 @@ public enum NameTemplate {
     // MARK: Values found by pattern, without a model
 
     static func allMatches(_ pattern: String, in text: String) -> [[String]] {
-        guard let re = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return [] }
+        guard let re = Patterns.get(pattern, [.caseInsensitive]) else { return [] }
         let ns = text as NSString
         return re.matches(in: text, range: NSRange(location: 0, length: ns.length)).map { m in
             (1..<m.numberOfRanges).map { m.range(at: $0).location == NSNotFound ? "" : ns.substring(with: m.range(at: $0)) }
         }
     }
     static func matches(_ pattern: String, _ text: String) -> Bool {
-        (try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]))?
+        Patterns.get(pattern, [.caseInsensitive])?
             .firstMatch(in: text, range: NSRange(location: 0, length: (text as NSString).length)) != nil
     }
 
@@ -176,7 +176,7 @@ public enum NameTemplate {
     /// Where `word` first appears on the page as a whole word ("CAT" is not found inside "Category").
     static func wordPosition(_ word: String, in page: String) -> Int? {
         let p = "(?<![\\p{L}\\p{N}])" + NSRegularExpression.escapedPattern(for: fold(word)) + "(?![\\p{L}\\p{N}])"
-        guard let re = try? NSRegularExpression(pattern: p) else { return nil }
+        guard let re = Patterns.get(p) else { return nil }
         let f = fold(page)
         return re.firstMatch(in: f, range: NSRange(location: 0, length: (f as NSString).length))?.range.location
     }
@@ -581,7 +581,7 @@ public enum NameTemplate {
         func put(_ value: String?, _ slot: String) {
             guard let v = value, !v.isEmpty else { return }
             let p = "(?<![\\p{L}\\p{N}])" + NSRegularExpression.escapedPattern(for: v) + "(?![\\p{L}\\p{N}])"
-            guard let re = try? NSRegularExpression(pattern: p, options: [.caseInsensitive]) else { return }
+            guard let re = Patterns.get(p, [.caseInsensitive]) else { return }
             let range = NSRange(s.startIndex..., in: s)
             guard re.firstMatch(in: s, range: range) != nil else { return }
             s = re.stringByReplacingMatches(in: s, range: range, withTemplate: NSRegularExpression.escapedTemplate(for: "{\(slot)}"))

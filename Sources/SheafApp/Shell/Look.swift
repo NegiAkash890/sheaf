@@ -158,7 +158,7 @@ private struct BookLabel: View {
         let longest = CGFloat(label.split(separator: " ").map(\.count).max() ?? 6)
         let size = max(7.5, min(17, max(9.5, width * 0.1), width * 0.59 / (longest * 0.6)))
         VStack(alignment: .leading, spacing: 3) {
-            Text(label.isEmpty ? "Naming" : label)
+            Text(label.isEmpty ? "Name?" : label)
                 .font(.system(size: size, weight: .semibold)).foregroundStyle(Theme.deep)
                 .lineLimit(3).minimumScaleFactor(0.82).multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
@@ -211,7 +211,7 @@ struct LyingBook: View {
             .overlay(alignment: .bottom) { Color.black.opacity(0.20).frame(height: 2) }
             .overlay(alignment: .leading) {
                 HStack(spacing: Gap.small) {
-                    Text(label.isEmpty ? "Naming" : label).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(Theme.deep).lineLimit(1).truncationMode(.tail)
+                    Text(label.isEmpty ? "Name?" : label).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(Theme.deep).lineLimit(1).truncationMode(.tail)
                     Text("\(count)").font(.system(size: 12)).foregroundStyle(Theme.labelNote).monospacedDigit().fixedSize()
                 }
                 .padding(.horizontal, 9).frame(height: h - 8).background(Theme.cream)
@@ -311,7 +311,7 @@ struct BookName: View {
         Button(action: action) {
             HStack(spacing: Gap.small) {
                 SmallBook(cloth: cloth, size: 18)
-                Text(label.isEmpty ? "Naming" : label).font(.lineStrong).lineLimit(1).underline(hover)
+                Text(label.isEmpty ? "Name?" : label).font(.lineStrong).lineLimit(1).underline(hover)
                 if let count { Text("\(count)").font(.line).monospacedDigit().opacity(0.7) }
             }
             .foregroundStyle(onInk ? Color.white : Theme.ink)

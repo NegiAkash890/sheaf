@@ -1,0 +1,6 @@
+Net not working again? do this before calling them
+1. pin hole at the back, press 10 sec till all lights blink
+2. connect to the default network, open the address on the sticker
+3. type PPPoE user (on the installation paper, in the shoe cupboard)
+4. change the wifi name back to the old one, otherwise TV forgets it
+5. channel 6 or 11, not auto

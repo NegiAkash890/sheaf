@@ -78,9 +78,9 @@ struct LibraryNode: Identifiable {
 
 struct LibraryView: View {
     @EnvironmentObject var state: AppState
-    @State private var filter = ""
+    @Remembered("library.filter") private var filter = ""
     /// Click a column title to sort by it; click again to reverse.
-    @State private var sortOrder = [KeyPathComparator(\LibraryNode.name, comparator: .localizedStandard)]
+    @Remembered("library.sort") private var sortOrder = [KeyPathComparator(\LibraryNode.name, comparator: .localizedStandard)]
     /// "folders" (outline), "list" (one flat list) or "grid" (big icons, folders open like Finder).
     @AppStorage("libraryLayout") private var layout = "folders"
     var asFolders: Bool { true }
@@ -89,7 +89,7 @@ struct LibraryView: View {
         get { state.openFolder }
         nonmutating set { state.openFolder = newValue }
     }
-    @State private var cache = NodeCache()
+    private var cache: NodeCache { state.nodeCache }
 
     var group: Cluster? { state.libraryGroup.flatMap { g in state.clusters.first { $0.id == g } } }
     var shownFiles: [FileRecord] {
@@ -183,8 +183,8 @@ struct LibraryView: View {
                             .modifier(HoverPreview(id: n.file?.id))
                         }.width(min: 130, ideal: 220)
                         TableColumn("Collection") { n in
-                            if let f = n.file, let i = state.clusters.firstIndex(where: { $0.memberIDs.contains(f.id) }) {
-                                GroupPill(label: state.clusters[i].label, color: state.groupColor(state.clusters[i].id))
+                            if let f = n.file, let c = state.cluster(of: f.id) {
+                                GroupPill(label: c.label, color: state.groupColor(c.id))
                             } else if n.file != nil { Text("None").foregroundStyle(Theme.soft) }
                         }.width(min: 70, ideal: 130)
                         TableColumn("Kind", value: \.kindForSorting) { n in
@@ -223,6 +223,7 @@ struct LibraryView: View {
                     .onDeleteCommand { if let id = state.selectedFileID, id >= 0 { state.askToTrash([id]) } }
                     .scrollContentBackground(.hidden)
                     .alternatingRowBackgrounds(.disabled)
+                    .listKeepsPlace("library-" + spot, folders: showsFolders ? "\(state.filesRevision)|\(String(describing: sortOrder))" : nil)
                     .padding(.horizontal, Gap.item)
                     }
                   }
@@ -237,6 +238,9 @@ struct LibraryView: View {
         .navigationTitle("Library")
         .onChange(of: LibraryNode.fileOrder(rows), initial: true) { _, ids in state.libraryOrder = ids }
     }
+
+    /// The list on show: the top level, an open folder, or one collection.
+    private var spot: String { state.libraryGroup.map { "book-\($0)" } ?? openFolder ?? "" }
 
     /// The same head as Collections: the name, a line about it, the filter, and how to lay the files out.
     var band: some View {
@@ -292,6 +296,7 @@ struct LibraryView: View {
                 }
             }
             .padding(.horizontal, Gap.page).padding(.vertical, Gap.panel)
+            .keepsPlace("library-" + spot)
         }
         .onDeleteCommand { if let id = state.selectedFileID, id >= 0 { state.askToTrash([id]) } }
     }
@@ -464,6 +469,8 @@ struct FileMenu: View {
             StampAction("Quick Look", "doc.text.magnifyingglass") { if let f = files.first { state.selectedFileID = f.id; state.hoveredFileID = f.id; state.togglePreview() } },
             StampAction("Show in Finder", "folder") { NSWorkspace.shared.activateFileViewerSelecting(files.map { URL(fileURLWithPath: $0.path) }) },
         ]
+        // In Organise a name belongs to the plan, and is changed there.
+        if state.section != .organise { out.append(StampAction("Rename", "pencil", off: files.isEmpty) { state.nameFiles(ids) }) }
         if files.count == 1, let f = files.first {
             out.append(StampAction("Show in Graph", "point.3.connected.trianglepath.dotted") { state.showInGraph(file: f.id) })
             if f.status == .indexed { out.append(StampAction("Find Similar", "text.magnifyingglass") { state.findSimilar(to: f.id) }) }
@@ -472,6 +479,10 @@ struct FileMenu: View {
             }
         }
         out += more
+        if state.section != .organise, files.contains(where: { $0.status == .indexed }), state.clusters.count > 1 {
+            out.append(StampAction("Move to Collection", "arrow.right.circle") { Moving.shared.ask(ids) })
+        }
+        out.append(StampAction("Dispatch", "shippingbox", off: files.isEmpty) { state.dispatch(files: ids) })
         out.append(StampAction("Move to Trash", "trash", off: files.isEmpty, rust: true) { state.askToTrash(ids) })
         return out
     }

@@ -5,7 +5,9 @@ public enum AIConfig {
     public static func makeClient(store: Store) async -> OllamaClient {
         let c = OllamaClient()
         let installed = (try? await c.installedModels()) ?? []
-        if let m = store.setting("embedModel"), OllamaClient.has(m, in: installed) { c.embedModel = m }
+        let own = readsByItself(store: store)
+        if own { c.embedModel = WordReader.name }
+        else if let m = store.setting("embedModel"), OllamaClient.has(m, in: installed) { c.embedModel = m }
         // Only when it was chosen, and while macOS has it ready; otherwise a downloaded model does the writing.
         if store.setting("chatModel") == AppleModel.name, AppleModel.state == .ready { c.chatModel = AppleModel.name }
         else if let m = store.setting("chatModel"), OllamaClient.has(m, in: installed) { c.chatModel = m }
@@ -13,7 +15,7 @@ public enum AIConfig {
         else if let m = installed.first(where: { !$0.contains("embed") }) { c.chatModel = m }
         // The default embedding model may not be installed yet on a Mac set up with an older one.
         // Keep working with what is there; the default is picked up as soon as it is installed.
-        if !OllamaClient.has(c.embedModel, in: installed),
+        if !own, !OllamaClient.has(c.embedModel, in: installed),
            let m = [OllamaClient.defaultEmbedModel, OllamaClient.pictureModel, "nomic-embed-text"].first(where: { OllamaClient.has($0, in: installed) }) { c.embedModel = m }
         // Explicit overrides, used by the benchmark scripts.
         let env = ProcessInfo.processInfo.environment
@@ -33,12 +35,21 @@ public enum AIConfig {
             if caps.contains("thinking") { c.thinkingModels.insert(m); c.thinkingModels.insert(m.replacingOccurrences(of: ":latest", with: "")) }
         }
         c.visionModels = seeing
-        if store.setting("describeImages") != "0" {
+        if store.setting("describeImages") != "0", env["SHEAF_NO_VISION"] != "1" {
             if let m = store.setting("visionModel"), OllamaClient.has(m, in: seeing) { c.visionModel = m }
             else if OllamaClient.has(c.chatModel, in: seeing) { c.visionModel = c.chatModel }      // one model for both: no swapping
             else { c.visionModel = seeing.first }
         }
         return c
+    }
+
+    /// Whether this library is read by Sheaf itself. Yes when that was chosen, and for a new library. Everyone who has read files with a
+    /// model keeps that model, also while its server is not running: reading everything again is never started by itself.
+    public static func readsByItself(store: Store) -> Bool {
+        guard WordReader.shared != nil else { return false }
+        if let m = store.setting("embedModel") { return WordReader.isBuiltIn(m) }
+        if let v = store.setting("vectorsModel") { return WordReader.isBuiltIn(v) }
+        return ((try? store.counts().indexed) ?? 0) == 0
     }
 
     /// A client that writes with one particular model, to compare two of them. Saved settings stay as they are.
@@ -49,18 +60,16 @@ public enum AIConfig {
     }
 
     /// Vectors made by different embedding models cannot be compared, even when they have the same
-    /// length. If the model in use is not the one that made the stored vectors, every file is queued
-    /// to be read again. Returns how many files were queued. Does nothing while the model is not installed.
+    /// length. If the model in use is not the one that made the stored vectors, they are made again from the text in the library.
+    /// Returns how many files that were. Does nothing while the model is not installed.
     @discardableResult
-    public static func reconcileVectors(store: Store, client: OllamaClient) async -> Int {
-        let installed = (try? await client.installedModels()) ?? []
-        guard OllamaClient.has(client.embedModel, in: installed) else { return 0 }
-        let current = OllamaClient.vectorsTag(client.embedModel)
-        // Stores from before this setting existed were built with the explicit choice, or with Nomic.
-        let recorded = (store.setting("vectorsModel") ?? store.setting("embedModel") ?? "nomic-embed-text").replacingOccurrences(of: ":latest", with: "")
-        guard recorded != current else { return 0 }
-        let queued = ((try? store.counts().indexed) ?? 0) > 0 ? ((try? store.markAllPending()) ?? 0) : 0
-        store.setSetting("vectorsModel", current)
-        return queued
+    public static func reconcileVectors(store: Store, client: OllamaClient, progress: @escaping (Int, Int) -> Void = { _, _ in },
+                                        isCancelled: @escaping () -> Bool = { false }) async -> Int {
+        if !client.readsByItself {
+            let installed = (try? await client.installedModels()) ?? []
+            guard OllamaClient.has(client.embedModel, in: installed) else { return 0 }
+        }
+        guard Indexer.isStale(store, for: client) else { return 0 }
+        return (try? await Indexer(store: store, ai: client).remakeVectors(progress: progress, isCancelled: isCancelled)) ?? 0
     }
 }

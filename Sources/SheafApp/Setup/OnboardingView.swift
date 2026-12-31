@@ -16,9 +16,10 @@ struct OnboardingView: View {
 
     enum Step: Int, CaseIterable { case folder, found, gathering, books, names }
 
-    var embedReady: Bool { OllamaClient.has(state.embedModel, in: state.installedModels) }
     /// Enough to read, search and gather. Who writes the names can wait.
-    var ready: Bool { state.ollamaRunning && embedReady }
+    var ready: Bool { state.searchReady }
+    /// After a folder is chosen. With nothing to download there is nothing to ask: Sheaf goes straight to work.
+    var afterFolder: Step { ready ? .gathering : .found }
 
     var files: [FileRecord] { state.files.filter { !$0.missing } }
     var named: [Cluster] { state.clusters.filter { !$0.label.isEmpty }.sorted { ($0.memberIDs.count, $1.label) > ($1.memberIDs.count, $0.label) } }
@@ -88,18 +89,18 @@ struct OnboardingView: View {
                 Text("Your files never leave this Mac. No account.")
                 Spacer(minLength: Gap.small)
                 if state.roots.isEmpty { Button("Not Now") { finish() }.buttonStyle(.sheafLink) }
-                else { Button("Continue") { go(.found) }.buttonStyle(.sheafPrimary).keyboardShortcut(.defaultAction) }
+                else { Button("Continue") { go(afterFolder) }.buttonStyle(.sheafPrimary).keyboardShortcut(.defaultAction) }
             }
             .font(.line).foregroundStyle(Theme.soft)
         }
         // Choosing a folder is the answer; there is no second button to press.
-        .onChange(of: state.roots.count) { old, new in if new > old { go(.found) } }
+        .onChange(of: state.roots.count) { old, new in if new > old { go(afterFolder) } }
     }
 
     func drawer(_ name: String) -> some View {
         let path = ("~/" + name as NSString).expandingTildeInPath
         let added = state.roots.contains { $0.path == path }
-        return Button { if added { go(.found) } else { state.addProtectedFolder(path: path) } } label: {
+        return Button { if added { go(afterFolder) } else { state.addProtectedFolder(path: path) } } label: {
             DrawerFace(name: name, path: path, added: added)
         }
         .buttonStyle(.plain)
@@ -118,11 +119,11 @@ struct OnboardingView: View {
     // MARK: 2. What is in it. None of this needs the AI.
 
     var found: some View {
-        let all = files, kinds = Dictionary(grouping: all, by: OverviewView.kind)
+        let all = files, kinds = Dictionary(grouping: all, by: FileKind.of)
         let photos = all.filter { TextExtractor.isImage(path: $0.path, uti: $0.uti) }.count
         let copies = state.quickWins.map { $0.duplicates.reduce(0) { $0 + $1.extras.count } }
         let sees = state.wantsPhotoSearch
-        let offersPhotos = photos > 0 && !embedReady && state.canSearchPhotos
+        let offersPhotos = photos > 0 && !ready && state.canSearchPhotos
         let size = Writer.size(state.setupMB(photos: offersPhotos && sees))
         return VStack(alignment: .leading, spacing: 0) {
             if all.isEmpty {
@@ -160,7 +161,7 @@ struct OnboardingView: View {
                         .help("“A dog on the beach” finds the photo, whatever its name. You can add this later in Settings.")
                 }
                 HStack(spacing: Gap.panel) {
-                  if let q = state.quickWins, !q.isEmpty {
+                  if let q = state.quickWins, !q.isEmpty, q.reclaimableBytes >= 1_000_000 {
                     Button("Free \(ByteCountFormatter.string(fromByteCount: q.reclaimableBytes, countStyle: .file)) Now") { state.trashQuickWins() }
                         .help("Move extra copies and old installers to the Trash. One copy of each stays, and you can put everything back.")
                   }
@@ -223,9 +224,10 @@ struct OnboardingView: View {
         .task {
             // Nothing to press: reading starts as soon as the AI is ready, and the last screen comes by itself.
             var asked = false
+            if ready, state.chatModel != state.plannedChat, OllamaClient.has(state.plannedChat, in: state.installedModels) { state.setChatModel(state.plannedChat) }
             while !Task.isCancelled {
                 // Asked once, and nothing is left to read: move on even if no book came of it.
-                if asked, !state.busy, !files.contains(where: { $0.status == .pending }) { go(.books); return }
+                if asked, !state.busy, !files.contains(where: { $0.status == .pending }) { go(files.isEmpty ? .found : .books); return }
                 if gathered { try? await Task.sleep(for: .seconds(1.6)); if !Task.isCancelled { go(.books) }; return }
                 if !state.busy, ready, state.setupError == nil { asked = true; state.understand() }
                 try? await Task.sleep(for: .seconds(1.5))
@@ -274,8 +276,8 @@ struct OnboardingView: View {
                 }
                 if !state.canWriteNames {
                     HStack(spacing: Gap.item) {
-                        Text(state.waitingForApple ? "These names come from words in your files. Better ones come by themselves once macOS has Apple Intelligence ready."
-                             : "These names come from words in your files. An AI can write better ones.").font(.line).fixedSize(horizontal: false, vertical: true)
+                        Text(state.waitingForApple ? "Sheaf chose these names by itself. Better ones come by themselves once macOS has Apple Intelligence ready."
+                             : "Sheaf chose these names by itself. An AI can write better ones.").font(.line).fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: Gap.small)
                         if !state.waitingForApple { Button("Better Names") { go(.names) }.buttonStyle(.sheafSecondary).controlSize(.small).fixedSize() }
                     }

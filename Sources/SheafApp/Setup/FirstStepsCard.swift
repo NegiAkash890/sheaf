@@ -86,7 +86,7 @@ struct FirstFolder: View {
     @EnvironmentObject var state: AppState
 
     var body: some View {
-        let picks = FirstSteps.easyToOrganise(state.clusters, paths: state.allFiles.mapValues(\.path))
+        let picks = state.easyToOrganise
         VStack(alignment: .leading, spacing: Gap.panel) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(picks.isEmpty ? "Start with one collection" : picks.count == 1 ? "Start with this one" : "Start with one of these").font(.blockTitle).foregroundStyle(Theme.ink)
@@ -149,7 +149,7 @@ struct FindNow: View {
                 .overlay(alignment: .bottom) { Rectangle().fill(Theme.markText).frame(height: 1.5) }
                 .accessibilityLabel("Find a file").onSubmit { if let f = hits.first { open(f) } }
             if words.isEmpty {
-                Text("Names work already. The words inside follow as files are read.").font(.note)
+                Text((ProgressPanel.step(state.status) ?? 4) < 3 ? "Names work already. The words inside follow as files are read." : "By its name, or by the words inside it.").font(.note)
             } else if !hits.isEmpty {
                 ForEach(hits) { f in
                     Button { open(f) } label: {

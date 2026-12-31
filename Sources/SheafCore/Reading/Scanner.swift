@@ -97,71 +97,88 @@ public struct Scanner {
         return total
     }
 
-    /// `topLevelOnly` limits the scan to files directly inside the folder (subfolders are left alone).
-    public func scan(root: RootFolder, topLevelOnly: Bool = false) throws -> ScanSummary {
-        var summary = ScanSummary()
-        var seen = Set<String>()
-        var skipped: [String] = []
-        let url = URL(fileURLWithPath: root.path, isDirectory: true)
-        let keys: [URLResourceKey] = [.isRegularFileKey, .isDirectoryKey, .isSymbolicLinkKey, .fileSizeKey,
-                                      .contentModificationDateKey, .creationDateKey, .contentTypeKey]
-        let requiredKeys = Set(keys).subtracting([.contentTypeKey])
+    /// What is left out, read once per scan.
+    private struct Rules {
+        /// Folders inside this one that were added on their own are scanned as themselves.
+        let inner: Set<String>
+        let leftOut: Set<String>, leftOutTypes: Set<String>
+        init(_ store: Store, _ root: RootFolder) throws {
+            inner = Set(try store.roots().filter { $0.id != root.id && $0.path.hasPrefix(root.path + "/") }.map { $0.path })
+            leftOut = Set(store.leftOutFolders); leftOutTypes = Set(store.leftOutTypes)
+        }
+    }
+    private enum Met { case folder, stayOut(isProject: Bool), nothing, cloud(String), unreadable(String), file(Found) }
+    private static let keys: Set<URLResourceKey> = [.isRegularFileKey, .isDirectoryKey, .isSymbolicLinkKey, .fileSizeKey,
+                                                    .contentModificationDateKey, .creationDateKey, .contentTypeKey]
+    private static let requiredKeys = keys.subtracting([.contentTypeKey])
+
+    /// What one thing met on the walk is to Sheaf. A full scan and a look at a few changes both go by this.
+    private func meet(_ f: URL, _ rules: Rules) -> Met {
+        // Launch Services can fail to supply a type even for a readable file.
+        // Keep the file in the index when only that optional metadata is unavailable.
+        guard let v = (try? f.resourceValues(forKeys: Self.keys)) ?? (try? f.resourceValues(forKeys: Self.requiredKeys)) else {
+            return .unreadable(f.standardizedFileURL.path)
+        }
+        guard v.isSymbolicLink != true else { return .nothing }
+        if v.isDirectory == true {
+            let path = f.standardizedFileURL.path
+            if rules.inner.contains(path) || rules.leftOut.contains(path) { return .stayOut(isProject: false) }
+            if ScanPolicy.dependencyFolders.contains(f.lastPathComponent)
+                || (!policy.lookInsideProjects && ScanPolicy.isProject(f)) { return .stayOut(isProject: true) }
+            return .folder
+        }
+        guard v.isRegularFile == true, (v.fileSize ?? 0) > 0 else { return .nothing }   // empty files carry nothing to understand
+        let ext = f.pathExtension.lowercased()
+        if ScanPolicy.unfinished.contains(ext) || rules.leftOutTypes.contains(ext) { return .nothing }
+        if policy.skipCodeFiles, DocKind.codeExtensions.contains(ext) || DocKind.machineExtensions.contains(ext) { return .nothing }
+        let path = f.standardizedFileURL.path
+        // Reading a file that is only in the cloud would download it. One that is already known stays as it is.
+        if Scanner.isOnlyInCloud(path) { return .cloud(path) }
+        return .file(Found(path: path, name: f.lastPathComponent, ext: ext, size: Int64(v.fileSize ?? 0),
+                           mtime: v.contentModificationDate?.timeIntervalSince1970 ?? 0,
+                           ctime: v.creationDate?.timeIntervalSince1970 ?? 0,
+                           uti: v.contentType?.identifier, source: SourceTag.read(path)))
+    }
+
+    /// What a walk through a folder came across.
+    private struct Walk {
+        var found: [Found] = [], seen = Set<String>(), skipped: [String] = [], unreadable: [String] = [], onlyInCloud = 0
+    }
+
+    /// Walks through a folder and everything in it. Nil when it cannot be walked at all.
+    private func walk(_ url: URL, _ rules: Rules, topLevelOnly: Bool = false) -> Walk? {
+        var w = Walk()
         let options: FileManager.DirectoryEnumerationOptions = topLevelOnly
             ? [.skipsHiddenFiles, .skipsPackageDescendants, .skipsSubdirectoryDescendants]
             : [.skipsHiddenFiles, .skipsPackageDescendants]
-        // An offline root can yield a non-nil, empty enumerator, which says nothing about its files.
-        let offline = NSError(domain: "Sheaf", code: 1, userInfo: [NSLocalizedDescriptionKey: "Cannot read \(root.path)"])
         // What could not be opened. The walk goes on past it, and the files in it are not taken for deleted.
-        var unreadable: [String] = []
-        guard FileManager.default.isReadableFile(atPath: root.path),
-              let en = FileManager.default.enumerator(at: url, includingPropertiesForKeys: keys, options: options,
-                errorHandler: { at, _ in unreadable.append(at.standardizedFileURL.path); return true }) else { throw offline }
-        // Folders inside this one that were added on their own are scanned as themselves.
-        let inner = Set(try store.roots().filter { $0.id != root.id && $0.path.hasPrefix(root.path + "/") }.map { $0.path })
-        let leftOut = Set(store.leftOutFolders), leftOutTypes = Set(store.leftOutTypes)
-        // The walk comes first and touches nothing in the library, so a large folder never holds up the app.
-        var found: [Found] = []
+        var closed: [String] = []
+        guard let en = FileManager.default.enumerator(at: url, includingPropertiesForKeys: Array(Self.keys), options: options,
+                                                      errorHandler: { at, _ in closed.append(at.standardizedFileURL.path); return true }) else { return nil }
         for case let f as URL in en {
-            // Launch Services can fail to supply a type even for a readable file.
-            // Keep the file in the index when only that optional metadata is unavailable.
-            guard let v = (try? f.resourceValues(forKeys: Set(keys))) ?? (try? f.resourceValues(forKeys: requiredKeys)) else {
-                unreadable.append(f.standardizedFileURL.path); continue
+            switch meet(f, rules) {
+            case .folder, .nothing: break
+            case .stayOut(let isProject):
+                en.skipDescendants()
+                if isProject { w.skipped.append(f.standardizedFileURL.path) }
+            case .unreadable(let path): closed.append(path)
+            case .cloud(let path): w.seen.insert(path); w.onlyInCloud += 1
+            case .file(let one): w.seen.insert(one.path); w.found.append(one)
             }
-            guard v.isSymbolicLink != true else { continue }
-            if v.isDirectory == true {
-                if inner.contains(f.standardizedFileURL.path) || leftOut.contains(f.standardizedFileURL.path) { en.skipDescendants(); continue }
-                if ScanPolicy.dependencyFolders.contains(f.lastPathComponent)
-                    || (!policy.lookInsideProjects && ScanPolicy.isProject(f)) {
-                    en.skipDescendants()
-                    skipped.append(f.standardizedFileURL.path)
-                }
-                continue
-            }
-            guard v.isRegularFile == true, (v.fileSize ?? 0) > 0 else { continue }   // empty files carry nothing to understand
-            let ext = f.pathExtension.lowercased()
-            if ScanPolicy.unfinished.contains(ext) { continue }
-            if leftOutTypes.contains(ext) { continue }
-            if policy.skipCodeFiles, DocKind.codeExtensions.contains(ext) || DocKind.machineExtensions.contains(ext) { continue }
-            let path = f.standardizedFileURL.path
-            seen.insert(path)
-            // Reading a file that is only in the cloud would download it. One that is already known stays as it is.
-            if Scanner.isOnlyInCloud(path) { summary.onlyInCloud += 1; continue }
-            found.append(Found(path: path, name: f.lastPathComponent, ext: ext, size: Int64(v.fileSize ?? 0),
-                               mtime: v.contentModificationDate?.timeIntervalSince1970 ?? 0,
-                               ctime: v.creationDate?.timeIntervalSince1970 ?? 0,
-                               uti: v.contentType?.identifier, source: SourceTag.read(path)))
         }
-        // Disconnected halfway through: nothing learned in this walk is kept.
-        guard FileManager.default.isReadableFile(atPath: root.path), !unreadable.contains(url.standardizedFileURL.path) else { throw offline }
+        w.unreadable = closed
+        return w
+    }
 
-        // Only what differs is written, a few hundred files at a time, so the app can read in between.
-        let known = try store.knownFiles()
+    /// Writes what differs from what is known, a few hundred files at a time, so the app can read in between. Returns the new paths.
+    private func write(_ found: [Found], root: RootFolder, known: [String: Store.Known], _ summary: inout ScanSummary) throws -> [String] {
         var changes: [Found] = [], added: [String] = []
         for f in found {
             if let k = known[f.path], k.rootID == root.id, !k.missing, k.size == f.size, abs(k.mtime - f.mtime) < 0.001, k.source == f.source {
                 summary.unchanged += 1
             } else { changes.append(f) }
         }
+        var plus = 0, other = 0, same = 0, back = 0
         for start in stride(from: 0, to: changes.count, by: 300) {
             try store.db.transaction {
                 for f in changes[start..<min(start + 300, changes.count)] {
@@ -169,24 +186,154 @@ public struct Scanner {
                                                          mtime: f.mtime, ctime: f.ctime, uti: f.uti)
                     store.setSource(path: f.path, source: f.source)
                     switch change {
-                    case .added: summary.added += 1; added.append(f.path)
-                    case .changed: summary.changed += 1
-                    case .unchanged: summary.unchanged += 1
+                    case .added: plus += 1; added.append(f.path)
+                    case .changed: other += 1
+                    case .unchanged:
+                        same += 1
+                        if known[f.path]?.missing == true { back += 1 }
                     }
                 }
             }
         }
+        summary.added += plus; summary.changed += other; summary.unchanged += same; summary.returned += back
+        return added
+    }
+
+    /// `topLevelOnly` limits the scan to files directly inside the folder (subfolders are left alone).
+    public func scan(root: RootFolder, topLevelOnly: Bool = false) throws -> ScanSummary {
+        var summary = ScanSummary()
+        let url = URL(fileURLWithPath: root.path, isDirectory: true)
+        // An offline root can yield a non-nil, empty enumerator, which says nothing about its files.
+        let offline = NSError(domain: "Sheaf", code: 1, userInfo: [NSLocalizedDescriptionKey: "Cannot read \(root.path)"])
+        let rules = try Rules(store, root)
+        // The walk comes first and touches nothing in the library, so a large folder never holds up the app.
+        guard FileManager.default.isReadableFile(atPath: root.path), let w = walk(url, rules, topLevelOnly: topLevelOnly) else { throw offline }
+        // Disconnected halfway through: nothing learned in this walk is kept.
+        guard FileManager.default.isReadableFile(atPath: root.path), !w.unreadable.contains(url.standardizedFileURL.path) else { throw offline }
+        summary.onlyInCloud = w.onlyInCloud
+
+        let added = try write(w.found, root: root, known: try store.knownFiles(), &summary)
         // A file moved or renamed in Finder keeps its record, and with it its collection.
         let followed = try store.followMoves(newPaths: added)
         summary.added -= followed.count
         summary.followed = followed.count
-        summary.removed = try store.markMissing(rootID: root.id, seen: seen, keeping: unreadable)
+        summary.removed = try store.markMissing(rootID: root.id, seen: w.seen, keeping: w.unreadable)
         // One that had already been marked as gone lost its ties to other files then.
         let back = followed.filter { $0.wasMissing }.map { $0.id }
         if !back.isEmpty { try? RelationshipEngine(store: store).update(fileIDs: back) }
-        summary.unreadableFolders = Set(unreadable).count
-        summary.skippedFolders = skipped.count
-        store.setSkippedFolders(rootID: root.id, skipped)
+        summary.unreadableFolders = Set(w.unreadable).count
+        summary.skippedFolders = w.skipped.count
+        store.setSkippedFolders(rootID: root.id, w.skipped)
+        return summary
+    }
+
+    // MARK: Only what changed
+
+    /// Looks only at what the system says has changed, and leaves the library as a full scan would. Nil when that cannot be told
+    /// from the paths alone: then the whole folder has to be looked at.
+    public static func scanChanged(store: Store, paths: [String]) -> ScanSummary? {
+        let list = Set(paths.map(OwnChanges.short))
+        // One name in capitals and in small letters is one file on most Macs, and only a walk shows which of the two it is.
+        guard !list.isEmpty, list.count <= 400, Set(list.map { $0.lowercased() }).count == list.count,
+              let roots = try? store.roots() else { return nil }
+        // The disk may write é in another way than the library does, and only a walk gives every name in the one way.
+        guard list.allSatisfy({ $0.utf8.allSatisfy { $0 < 128 } }) else { return nil }
+        var mine: [Int64: [String]] = [:]
+        for p in list {
+            // The added folder itself, or something outside: not one change but any.
+            guard let root = roots.filter({ p.hasPrefix(OwnChanges.short($0.path) + "/") }).max(by: { $0.path.count < $1.path.count }) else { return nil }
+            let short = OwnChanges.short(root.path), rest = p.dropFirst(short.count + 1).split(separator: "/").map(String.init)
+            guard let name = rest.last else { return nil }
+            // A folder becomes a software project, or stops being one, with a file like this.
+            if ScanPolicy.projectMarkers.contains(name) || ScanPolicy.projectSuffixes.contains(where: name.hasSuffix) { return nil }
+            if rest.contains(where: { $0.hasPrefix(".") }) { continue }
+            mine[root.id, default: []].append(root.path + p.dropFirst(short.count))
+        }
+        var total = ScanSummary()
+        for root in roots {
+            guard let some = mine[root.id] else { continue }
+            guard let s = try? Scanner(store: store).look(at: some, in: root) else { return nil }
+            total.added += s.added; total.changed += s.changed; total.unchanged += s.unchanged; total.removed += s.removed
+            total.followed += s.followed; total.onlyInCloud += s.onlyInCloud; total.growing += s.growing; total.returned += s.returned
+        }
+        return total
+    }
+
+    private func look(at paths: [String], in root: RootFolder) throws -> ScanSummary? {
+        let fm = FileManager.default
+        guard fm.isReadableFile(atPath: root.path) else { return nil }
+        let rules = try Rules(store, root)
+        // Whether a folder on the way to a file keeps Sheaf out, asked once per folder.
+        var open: [String: Bool] = [root.path: true]
+        func isOpen(_ dir: String) -> Bool {
+            if let known = open[dir] { return known }
+            guard dir.count > root.path.count else { return false }
+            var yes = isOpen((dir as NSString).deletingLastPathComponent)
+            if yes {
+                let url = URL(fileURLWithPath: dir, isDirectory: true)
+                if case .folder = meet(url, rules) {
+                    yes = !ScanPolicy.isPackage(url) && (try? url.resourceValues(forKeys: [.isHiddenKey]))?.isHidden != true
+                } else { yes = false }
+            }
+            open[dir] = yes
+            return yes
+        }
+        var summary = ScanSummary(), found: [String: Found] = [:], gone: [String] = [], skipped: [String] = []
+        for path in paths {
+            let url = URL(fileURLWithPath: path), parent = (path as NSString).deletingLastPathComponent
+            var isDir: ObjCBool = false
+            guard fm.fileExists(atPath: path, isDirectory: &isDir) else {
+                // Gone, unless the folder it was in cannot be read just now.
+                var above = parent
+                while above.count > root.path.count, !fm.fileExists(atPath: above) { above = (above as NSString).deletingLastPathComponent }
+                guard fm.isReadableFile(atPath: above) else { return nil }
+                gone.append(path)
+                continue
+            }
+            guard isOpen(parent) else { continue }
+            if isDir.boolValue {
+                guard isOpen(path) else {
+                    if case .stayOut(true) = meet(url, rules) { return nil }        // what was in it leaves the library
+                    // It was a folder like any other before, and is a link, hidden or a package now.
+                    if !(try store.paths(under: path)).isEmpty { return nil }
+                    continue
+                }
+                guard let w = walk(url, rules) else { return nil }
+                if !w.unreadable.isEmpty { return nil }
+                for f in w.found { found[f.path] = f }
+                skipped += w.skipped; summary.onlyInCloud += w.onlyInCloud
+                // Something in it may have gone with it: a folder that was swapped for another of the same name.
+                gone += try store.paths(under: url.standardizedFileURL.path).filter { !w.seen.contains($0) }
+                continue
+            }
+            if (try? url.resourceValues(forKeys: [.isHiddenKey]))?.isHidden == true { gone.append(path); continue }
+            switch meet(url, rules) {
+            case .file(let one): found[one.path] = one
+            case .cloud: summary.onlyInCloud += 1
+            case .nothing: gone.append(path)            // emptied, or a kind that is left out
+            case .folder, .stayOut: break
+            case .unreadable: return nil
+            }
+        }
+        // A file that is being written right now is not ready to be read. It is looked at again in a moment.
+        let now = Date().timeIntervalSince1970, young = found.values.filter { now - $0.mtime < 2 }
+        if !young.isEmpty {
+            Thread.sleep(forTimeInterval: 0.25)
+            for f in young {
+                guard let a = try? fm.attributesOfItem(atPath: f.path) else { found[f.path] = nil; summary.growing.append(f.path); continue }
+                let size = (a[.size] as? NSNumber)?.int64Value ?? 0, at = (a[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
+                if size != f.size || abs(at - f.mtime) > 0.001 { found[f.path] = nil; summary.growing.append(f.path) }
+            }
+        }
+        let list = found.values.sorted { $0.path < $1.path }
+        let added = try write(list, root: root, known: try store.knownFiles(list.map(\.path)), &summary)
+        let followed = try store.followMoves(newPaths: added)
+        summary.added -= followed.count
+        summary.followed = followed.count
+        summary.removed = try store.markGone(gone.filter { found[$0] == nil })
+        let back = followed.filter { $0.wasMissing }.map { $0.id }
+        if !back.isEmpty { try? RelationshipEngine(store: store).update(fileIDs: back) }
+        if !skipped.isEmpty { store.setSkippedFolders(rootID: root.id, Array(Set(store.skippedFolders(rootID: root.id) + skipped)).sorted()) }
         return summary
     }
 }

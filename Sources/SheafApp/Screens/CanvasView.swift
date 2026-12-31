@@ -67,13 +67,13 @@ struct CanvasView: View {
     }
     @State private var links: [PassageLink] = []
     @State private var loading = false
-    @State private var kinds: Set<LinkKind> = []
+    @Remembered("canvas.kinds") private var kinds: Set<LinkKind> = []
     @State private var checks: [CanvasCheck] = []
     @State private var selectedCheck: String?
     @State private var dismissed: Set<String> = []
     @State private var showAgreeing = false
-    @State private var exactOnly = false
-    @State private var arrange: Arrange = .grid
+    @Remembered("canvas.exact") private var exactOnly = false
+    @Remembered("canvas.arrange") private var arrange: Arrange = .grid
     @State private var positions: [Int64: CGPoint] = [:]
     @State private var dragging: [Int64: CGSize] = [:]
     @State private var selected: String?
@@ -191,11 +191,16 @@ struct CanvasView: View {
         .onReceive(NotificationCenter.default.publisher(for: .sheafShotOpenFirst)) { _ in reader = activeCheck?.links.first ?? selectedLink ?? visible.first }
         .onChange(of: state.clustersRevision) { _, _ in if cluster == nil { state.quietly { clusterID = state.clusters.first?.id } } }
         .onChange(of: arrange) { _, a in if a != .free { withAnimation(Motion.standard) { layout(); fit() } } }
+        .onChange(of: look) { _, now in if !loading, !links.isEmpty, let id = clusterID { LeftOff.shared.values["canvas-\(id)"] = now } }
         .onChange(of: exactOnly) { _, _ in if arrange != .free { layout() } }
         .onChange(of: kinds) { _, _ in if arrange != .free { layout() } }
     }
 
     // MARK: Loading and layout
+
+    /// How large the sheets are, and where they lie when they were moved by hand. Each collection is as it was left.
+    private struct Look: Equatable { let zoom: CGFloat; let own: [Int64: CGPoint]? }
+    private var look: Look { Look(zoom: zoom, own: arrange == .free ? positions : nil) }
 
     func load() {
         let ids = fileIDs, store = state.store
@@ -208,6 +213,10 @@ struct CanvasView: View {
             if arrange == .free { arrange = .grid }
             layout()
             fit()
+            if let id = clusterID, let was = LeftOff.shared.values["canvas-\(id)"] as? Look {
+                if let own = was.own { positions.merge(own) { $1 }; arrange = .free }
+                zoom = was.zoom
+            }
             loading = false
         }
     }
@@ -297,6 +306,7 @@ struct CanvasView: View {
                 }
             }
             .frame(width: size.width, height: size.height, alignment: .topLeading)
+            .keepsPlace("canvas-\(clusterID ?? 0)")
             .coordinateSpace(name: "canvas")
             .backgroundPreferenceValue(CanvasAnchorKey.self) { anchors in
                 ZStack {

@@ -24,6 +24,10 @@ mkdir -p dist
 [ -d "$APP" ] && mv "$APP" "dist/.old-$(date +%s).app"   # never delete; old builds are moved aside
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/Frameworks"
 cp "$BIN/Sheaf" "$APP/Contents/MacOS/Sheaf"
+# The names of functions are a third of the program and only help to read a crash report. They are kept beside the app instead:
+#   atos -o dist/Sheaf-<build>.symbols -l <load address> <address>
+cp "$BIN/Sheaf" "dist/Sheaf-$BUILD.symbols"
+strip -rSTx "$APP/Contents/MacOS/Sheaf"
 if [ -d "$BIN/Sparkle.framework" ]; then
   cp -R "$BIN/Sparkle.framework" "$APP/Contents/Frameworks/"
   install_name_tool -add_rpath "@executable_path/../Frameworks" "$APP/Contents/MacOS/Sheaf" 2>/dev/null || true
@@ -33,6 +37,9 @@ swift scripts/make-icon.swift "$ICONSET" && iconutil -c icns "$ICONSET" -o "$APP
 cp LICENSE THIRD_PARTY_NOTICES.md "$APP/Contents/Resources/" 2>/dev/null || true
 # The cloth, paper and wheat the screens are drawn with.
 cp -R Resources/Look "$APP/Contents/Resources/Look"
+# The table of words Sheaf reads with. Without it a new library would need a downloaded model again, so the build stops here.
+for F in words.bin model.bin names.txt; do [ -f "Resources/Reader/$F" ] || { echo "Resources/Reader/$F is missing"; exit 1; }; done
+cp -R Resources/Reader "$APP/Contents/Resources/Reader"
 # The sample library (invented files, already read) for "Explore Sheaf with Sample Files".
 if [ -f Resources/Sample/sample.sqlite ]; then
   mkdir -p "$APP/Contents/Resources/Sample"

@@ -59,14 +59,22 @@ extension Store {
     /// The files you placed, and, by what they teach, the ones like them that you have not touched.
     func placements(kinds: [Int64: String], contexts: [Int64: FilingContext] = [:]) throws -> [Int64: String] {
         var placed = try pins()
-        let rules = Learning.filing(pins: placed, kinds: kinds, forgotten: forgottenFiling)
+        let byHand = try pinsByHand(), no = dismissedSuggestions()
+        // A paper of the same job, course or home as papers that were organised into a folder joins them. That folder teaches
+        // nothing else: payslips in the folder of one job say nothing about those of another.
+        var same: [[String]: [String: Int]] = [:]
+        for (id, label) in placed where byHand[id] == nil && !label.isEmpty { if let c = contexts[id] { same[c.key, default: [:]][label, default: 0] += 1 } }
+        for (id, c) in contexts where placed[id] == nil {
+            guard let there = same[c.key], there.count == 1, let one = there.first, one.value >= 2, !no.contains("\(id)|\(one.key)") else { continue }
+            placed[id] = one.key
+        }
+        let rules = Learning.filing(pins: byHand, kinds: kinds, forgotten: forgottenFiling)
         guard !rules.isEmpty else { return placed }
-        let no = dismissedSuggestions()
         // Learning from two files for one employer or degree must not silently
         // assign a different employer or degree to the same collection. A user
         // who explicitly combines different contexts teaches a broader rule.
         var examples: [String: Set<[String]>] = [:]
-        for (id, label) in placed {
+        for (id, label) in byHand {
             guard let kind = kinds[id], rules[kind] == label, let context = contexts[id] else { continue }
             examples[kind, default: []].insert(context.key)
         }
@@ -82,7 +90,7 @@ extension Store {
 
     /// Kind of paper → collection, from the files placed by hand.
     public func filingRules() -> [String: String] {
-        guard let pins = try? pins(), !pins.isEmpty else { return [:] }
+        guard let pins = try? pinsByHand(), !pins.isEmpty else { return [:] }
         var kinds: [Int64: String] = [:]
         for f in pins.keys { if let r = try? file(f), let k = DocKind.guess(name: r.name, text: (try? excerpt(fileID: f, maxChars: 1500)) ?? "").map(DocKind.shelf) { kinds[f] = k } }
         return Learning.filing(pins: pins, kinds: kinds, forgotten: forgottenFiling)

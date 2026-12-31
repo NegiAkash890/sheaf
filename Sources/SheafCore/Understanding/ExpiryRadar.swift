@@ -104,16 +104,18 @@ public enum ExpiryRadar {
 extension Store {
     /// Every expiry, renewal and due date from -1 year to +15 years found in the library, soonest first.
     public func radar(now: Date = Date()) -> [RadarItem] {
-        let rows = (try? db.query("""
+        // The word index finds the pages that speak of such a date. Text read off a card often runs its words together
+        // ("DateofExpiry"), which only a look inside the words finds.
+        var pages: [(Int64, String)] = []
+        try? db.each("""
             SELECT p.file_id f, p.text t FROM pages p JOIN files x ON x.id=p.file_id
-            WHERE x.missing=0 AND (lower(p.text) LIKE '%expir%' OR lower(p.text) LIKE '%valid %' OR lower(p.text) LIKE '%renew%'
-               OR lower(p.text) LIKE '%due %' OR lower(p.text) LIKE '%matur%' OR lower(p.text) LIKE '%end date%' OR lower(p.text) LIKE '%policy end%')
-            """)) ?? []
+            WHERE x.missing=0 AND (p.text LIKE '%expir%' OR p.text LIKE '%renew%' OR p.text LIKE '%matur%'
+               OR p.id IN (SELECT rowid FROM pages_fts WHERE pages_fts MATCH 'valid OR due OR "end date" OR "policy end"*')) ORDER BY p.id
+            """) { pages.append(($0.int(0), $0.text(1))) }
         let lo = now.addingTimeInterval(-365 * 86_400), hi = now.addingTimeInterval(15 * 365 * 86_400)
         var seen = Set<String>(), out: [RadarItem] = []
         var perFile: [Int64: Int] = [:]
-        for r in rows {
-            guard let f = r["f"].int, let t = r["t"].string else { continue }
+        for (f, t) in pages {
             for item in ExpiryRadar.scan(t, fileID: f) where item.date >= lo && item.date <= hi {
                 guard seen.insert(item.id).inserted, perFile[f, default: 0] < 3 else { continue }
                 perFile[f, default: 0] += 1

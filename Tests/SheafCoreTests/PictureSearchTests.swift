@@ -105,6 +105,7 @@ struct RealPictureTests {
         _ = try Scanner(store: store).scan(root: try store.root(try store.addRoot(path: dir.path))!)
 
         // Read without photo search first, as an existing library was.
+        store.setSetting("embedModel", OllamaClient.defaultEmbedModel)          // someone who uses the model, not Sheaf's own reader
         store.setSetting("describeImages", "0")
         let plain = await AIConfig.makeClient(store: store)
         #expect(plain.pictureModel == nil)

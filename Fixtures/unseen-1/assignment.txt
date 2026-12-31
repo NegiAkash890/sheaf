@@ -1,0 +1,19 @@
+-- Submitted by: Meenal, evening batch
+-- Dataset: kirana_store
+
+-- Q1 total sale per month
+SELECT strftime('%Y-%m', bill_date) AS month, SUM(amount) AS total
+FROM bills
+GROUP BY month
+ORDER BY month;
+
+-- Q2 top 5 products by quantity
+SELECT p.product_name, SUM(b.qty) AS units
+FROM bill_items b JOIN products p ON p.id = b.product_id
+GROUP BY p.product_name
+ORDER BY units DESC
+LIMIT 5;
+
+-- Q3 shops whose sale fell compared to the last month
+-- not able to do without window function, tried LAG() but got error near OVER
+-- sir please see

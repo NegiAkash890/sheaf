@@ -86,7 +86,8 @@ public final class Organizer: @unchecked Sendable {
     /// Builds a proposal for one folder. With `onlyGroup`, the proposal covers just that
     /// group and gathers its files from every folder Sheaf knows about.
     /// A file that only loosely fits its collection is listed but not ticked, and so is every file of a collection in `unsure`: a
-    /// file nobody is sure about stays where it is until the person says otherwise.
+    /// file nobody is sure about stays where it is until the person says otherwise. Not with `onlyGroup`: whoever makes a folder of one
+    /// collection has it open and sees what is in it, so all of it goes, and what fits loosely is marked in the plan.
     public func propose(rootID: Int64, rename: Bool, onlyGroup: Int64? = nil, unsure: Set<Int64> = []) throws -> Int64 {
         guard let root = try store.root(rootID) else { throw AIError("Folder not found") }
         let fm = FileManager.default
@@ -95,6 +96,7 @@ public final class Organizer: @unchecked Sendable {
         var folders: [PlanFolder] = []
         var claimed = Set<String>()
         var left = Set<Int64>()
+        var places: [String: (home: String, label: String, path: [String])] = [:]
         let byHand = (try? store.placedByHand()) ?? []
         let made = Dictionary(store.chapterPlaces().map { ($0.folder, $0.home) }, uniquingKeysWith: { a, _ in a })
         // One spelling per word across all the new names ("Orbit Learning", not "Orbit Learning" in one and "Orbit Learning" in the next).
@@ -147,11 +149,11 @@ public final class Organizer: @unchecked Sendable {
                 if renamed, let s = f.summary, !s.isEmpty { reason += (reason.isEmpty ? "" : " ") + "New name reflects its content: \(s)" }
                 ops.append((f.id, f.path, dst, reason))
                 briefs[f.id] = ClusterEngine.briefReason(fileID: f.id, cluster: c, store: store)
-                if (c.weakIDs.contains(f.id) || unsure.contains(c.id)) && !byHand.contains(f.id) { left.insert(f.id) }
+                if onlyGroup == nil, c.weakIDs.contains(f.id) || unsure.contains(c.id), !byHand.contains(f.id) { left.insert(f.id) }
                 if let inside = chapters[f.id], !inside.isEmpty {
                     let path = paths[f.id] ?? []
                     for n in 1...inside.count where n <= path.count {
-                        store.rememberChapterPlace(([place.folder] + inside.prefix(n)).joined(separator: "/"), home: place.folder, label: c.label, path: Array(path.prefix(n)))
+                        places[([place.folder] + inside.prefix(n)).joined(separator: "/")] = (place.folder, c.label, Array(path.prefix(n)))
                     }
                 }
                 if folder != place.folder, !folders.contains(where: { $0.folder == folder }) {
@@ -169,6 +171,9 @@ public final class Organizer: @unchecked Sendable {
                     folders.append(PlanFolder(folder: place.folder, note: about, existing: place.existing, groupLabel: c.label))
                 }
             }
+        }
+        if !places.isEmpty {
+            try store.db.transaction { for (folder, p) in places { store.rememberChapterPlace(folder, home: p.home, label: p.label, path: p.path) } }
         }
         let id = try store.createPlan(rootID: rootID, ops: ops)
         try store.setBriefs(planID: id, briefs)

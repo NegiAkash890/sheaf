@@ -1,0 +1,506 @@
+{
+ "note": "Written by a helper, unseen until the reader was frozen.",
+ "folder": "unseen-2",
+ "themes": {
+  "boat": [
+   "survey report.txt",
+   "lumber order.csv",
+   "epoxy or not.txt",
+   "DSC_0417.txt",
+   "paint schedule.md",
+   "1183.txt"
+  ],
+  "ancestors": [
+   "letter from archive.txt",
+   "1871 household.csv",
+   "transcribed diary pages.txt",
+   "scan0009.txt",
+   "Re Re hi.txt",
+   "who is who.md"
+  ],
+  "eyes": [
+   "preop.txt",
+   "drops schedule.csv",
+   "untitled 2.txt",
+   "lens options.txt",
+   "scan0017.txt"
+  ],
+  "estate": [
+   "letter to pension office.txt",
+   "assets.csv",
+   "probate checklist.txt",
+   "funeral bill.txt",
+   "final.txt",
+   "scan0023.txt"
+  ],
+  "bees": [
+   "hive log.csv",
+   "varroa.txt",
+   "honey labels.txt",
+   "New Document (2).txt",
+   "recording 12.txt"
+  ],
+  "museum": [
+   "draft 2 WC check.txt",
+   "object list.csv",
+   "volunteers rota.csv",
+   "panel text v3.txt",
+   "scan0048.txt",
+   "board call notes.txt"
+  ],
+  "shorebirds": [
+   "counts_aug.csv",
+   "protocol.txt",
+   "asdfgh.txt",
+   "email coordinator.txt",
+   "tides and sites.md"
+  ],
+  "navclass": [
+   "lesson 4.txt",
+   "chart exercise.txt",
+   "exam prep.md",
+   "receipt 5520.txt",
+   "buoys.txt"
+  ],
+  "gaelic": [
+   "unit 6.txt",
+   "verbs.csv",
+   "page 1.txt",
+   "class list change.txt",
+   "doc4.txt"
+  ],
+  "iceland": [
+   "ring road days.md",
+   "van rental.txt",
+   "scan0040.txt",
+   "budget.csv",
+   "IMG_0093.txt"
+  ],
+  "camino": [
+   "stages.csv",
+   "from jean.txt",
+   "albergue reply.txt",
+   "copy of list.txt",
+   "journal bits.txt"
+  ],
+  "heating": [
+   "friday.txt",
+   "quotes.csv",
+   "rebate form.txt",
+   "chimney sweep.txt",
+   "temp.txt"
+  ],
+  "trains": [
+   "layout plan.md",
+   "sketch_apr02a.txt",
+   "parts order.csv",
+   "scenery tips.txt",
+   "doc3.txt"
+  ]
+ },
+ "alone": [
+  "scan0061.txt",
+  "chowder.txt",
+  "receipt winter tires.txt",
+  "editor.txt",
+  "hockey pool.csv",
+  "IMG_0112.txt",
+  "final v2.txt",
+  "phone plan chat.txt",
+  "notes 11.txt"
+ ],
+ "group_names": {
+  "boat": {
+   "ideal": "Restoring the Sloop",
+   "ok": [
+    "Boat Restoration",
+    "Marigold",
+    "Wooden Boat",
+    "Sloop Restoration"
+   ]
+  },
+  "ancestors": {
+   "ideal": "Family History",
+   "ok": [
+    "Family Tree",
+    "Genealogy",
+    "Ancestors"
+   ]
+  },
+  "eyes": {
+   "ideal": "Cataract Surgery",
+   "ok": [
+    "Eye Surgery",
+    "Eye Operation",
+    "Cataracts"
+   ]
+  },
+  "estate": {
+   "ideal": "Desmond's Estate",
+   "ok": [
+    "Brother's Estate",
+    "Estate of Desmond",
+    "Probate",
+    "Estate Settlement"
+   ]
+  },
+  "bees": {
+   "ideal": "Beekeeping",
+   "ok": [
+    "Beehives",
+    "Bees",
+    "Honey Bees"
+   ]
+  },
+  "museum": {
+   "ideal": "Fishery Museum",
+   "ok": [
+    "Village Museum",
+    "Fishery Shed",
+    "Museum Volunteering"
+   ]
+  },
+  "shorebirds": {
+   "ideal": "Shorebird Count",
+   "ok": [
+    "Shorebird Survey",
+    "Bird Counting",
+    "Bird Survey"
+   ]
+  },
+  "navclass": {
+   "ideal": "Navigation Course",
+   "ok": [
+    "Coastal Navigation",
+    "Navigation Class",
+    "Chartwork Course"
+   ]
+  },
+  "gaelic": {
+   "ideal": "Gaelic Class",
+   "ok": [
+    "Learning Gaelic",
+    "Gaelic Lessons",
+    "Gaelic"
+   ]
+  },
+  "iceland": {
+   "ideal": "Iceland Trip",
+   "ok": [
+    "Iceland with Nell",
+    "Iceland Camper Trip",
+    "Iceland Holiday"
+   ]
+  },
+  "camino": {
+   "ideal": "Camino Walk",
+   "ok": [
+    "Portuguese Camino",
+    "Camino de Santiago",
+    "Walking the Camino",
+    "Pilgrim Walk"
+   ]
+  },
+  "heating": {
+   "ideal": "Home Heating",
+   "ok": [
+    "Heat Pump",
+    "Heating the House",
+    "Heating Upgrade"
+   ]
+  },
+  "trains": {
+   "ideal": "Model Railway",
+   "ok": [
+    "Model Trains",
+    "Train Layout",
+    "Model Railroad"
+   ]
+  }
+ },
+ "file_names": {},
+ "queries": [
+  [
+   "which parts of the old hull are rotten and need replacing",
+   [
+    "survey report.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "how much did it cost to bring the sailboat home on a trailer",
+   [
+    "1183.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "getting the stuck motor to turn again",
+   [
+    "DSC_0417.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "what colour will she be above the waterline",
+   [
+    "paint schedule.md"
+   ],
+   "paraphrase"
+  ],
+  [
+   "epoxy",
+   [
+    "epoxy or not.txt"
+   ],
+   "keyword"
+  ],
+  [
+   "where did our people live before they emigrated",
+   [
+    "letter from archive.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "young schoolteacher writing about her mother's death",
+   [
+    "transcribed diary pages.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "a relative in the States found through a DNA test",
+   [
+    "Re Re hi.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "baptised",
+   [
+    "scan0009.txt"
+   ],
+   "keyword"
+  ],
+  [
+   "can I eat breakfast on the morning of my operation",
+   [
+    "preop.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "how often do I put in the medicine from the pink bottle",
+   [
+    "drops schedule.csv"
+   ],
+   "paraphrase"
+  ],
+  [
+   "which implant did I choose so I can still see at night",
+   [
+    "lens options.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "how good is my sight now",
+   [
+    "scan0017.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "telling the government my brother has passed away",
+   [
+    "letter to pension office.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "how is the inheritance shared out",
+   [
+    "final.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "what the bank wants before it lets go of his savings",
+   [
+    "scan0023.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "accordion",
+   [
+    "final.txt",
+    "journal bits.txt"
+   ],
+   "keyword"
+  ],
+  [
+   "pine casket",
+   [
+    "funeral bill.txt"
+   ],
+   "keyword"
+  ],
+  [
+   "too many mites in one colony, what treatment",
+   [
+    "varroa.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "how to stop a colony from flying off in spring",
+   [
+    "recording 12.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "getting the hives ready for the cold months",
+   [
+    "New Document (2).txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "why has the honey gone hard in the jar",
+   [
+    "honey labels.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "asking for money to repair the leaking building on the wharf",
+   [
+    "draft 2 WC check.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "who is on duty in the second week of June",
+   [
+    "volunteers rota.csv"
+   ],
+   "paraphrase"
+  ],
+  [
+   "foghorn",
+   [
+    "object list.csv",
+    "board call notes.txt"
+   ],
+   "keyword"
+  ],
+  [
+   "how families preserved cod in the old days",
+   [
+    "panel text v3.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "how to estimate a really big flock",
+   [
+    "protocol.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "tagged bird that had been seen in South America",
+   [
+    "email coordinator.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "dowitcher",
+   [
+    "counts_aug.csv"
+   ],
+   "keyword"
+  ],
+  [
+   "memory tricks for ship lights at night",
+   [
+    "exam prep.md"
+   ],
+   "paraphrase"
+  ],
+  [
+   "working out position when the tide pushes you sideways",
+   [
+    "chart exercise.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "how to say I am hungry in the old language",
+   [
+    "unit 6.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "oatcakes",
+   [
+    "class list change.txt"
+   ],
+   "keyword"
+  ],
+  [
+   "what day do we see whales",
+   [
+    "ring road days.md"
+   ],
+   "paraphrase"
+  ],
+  [
+   "is damage from wind covered on the camper",
+   [
+    "van rental.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "looking after blisters on a long walk",
+   [
+    "from jean.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "can I book a bed at the pilgrim hostel ahead",
+   [
+    "albergue reply.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "creosote",
+   [
+    "chimney sweep.txt"
+   ],
+   "keyword"
+  ],
+  [
+   "how to make fake water and rocks for the miniature harbour",
+   [
+    "scenery tips.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "how do I get out of being called to court because of my age",
+   [
+    "scan0061.txt"
+   ],
+   "paraphrase"
+  ]
+ ]
+}

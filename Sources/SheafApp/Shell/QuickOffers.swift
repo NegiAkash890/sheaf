@@ -83,7 +83,12 @@ private enum Verb: CaseIterable {
 
 extension AppState {
     /// What to offer for the words typed so far. Empty for an ordinary search.
+    /// The field, the list and the keys all ask, so the answer is kept until the words or the lists change.
     func offers(for query: String) -> [QuickOffer] {
+        if query.isEmpty { return [] }
+        return offersKept.get("\(filesRevision)|\(clustersRevision)|\(quickNames.files.count)|\(quickDates.count)|\(roots.count)|" + query) { findOffers(for: query) }
+    }
+    private func findOffers(for query: String) -> [QuickOffer] {
         if query.trimmingCharacters(in: .whitespaces) == "?" { return Self.examples }
         if let c = QuickCommand.parse(query) { return offers(for: c) }
         guard let at = CollectionMention.typed(query) else { return [] }
@@ -114,6 +119,11 @@ extension AppState {
     private func offers(for c: QuickCommand) -> [QuickOffer] {
         guard let argument = c.argument else {
             return Self.actions.filter { a in c.verb.isEmpty || a.words.contains { $0.hasPrefix(c.verb) } }.map(\.offer)
+        }
+        if !c.verb.isEmpty, ["dispatch", "pack"].contains(where: { $0.hasPrefix(c.verb) }), c.verb.count > 1 {
+            let r = DispatchRequest.read(argument, collections: clusters.filter { !$0.label.isEmpty }.map { ($0.id, $0.label) })
+            return [QuickOffer(id: "dispatch", title: r.name.isEmpty ? "Dispatch" : r.name, note: r.needs.isEmpty ? "or what it is for" : r.needs.prefix(3).map(\.title).joined(separator: ", "),
+                               icon: "shippingbox", act: .run { $0.dispatch(argument) })]
         }
         let named = Self.actions.filter { $0.offer.title.lowercased().hasPrefix(c.whole) }.map(\.offer)
         guard !c.verb.isEmpty, let verb = Verb.allCases.first(where: { v in v.words.contains { $0.hasPrefix(c.verb) } }) else { return named }
@@ -217,8 +227,7 @@ extension AppState {
     /// Names and dates take a moment to work out, so they are fetched once ">" or "@" is typed.
     func prepareOffers() async {
         quickNames = await confidentNames()
-        let store = self.store
-        quickDates = await Task.detached(priority: .userInitiated) { store.radar() }.value
+        quickDates = await radar()
     }
 
     private static let actions: [(words: [String], offer: QuickOffer)] = {
@@ -229,6 +238,7 @@ extension AppState {
             if let s = v.section { go = .open(s) } else { go = .fill(fill) }
             out.append((v.words, QuickOffer(id: "go-\(v.words[0])", title: v.title, note: "or \(v.takes)", icon: v.icon, more: fill, act: go)))
         }
+        out.append((["dispatch", "pack"], QuickOffer(id: "dispatch", title: "Dispatch", note: "or what it is for", icon: "shippingbox", more: "> dispatch ", act: .run { $0.dispatch() })))
         out.append((["check", "refresh", "new"], QuickOffer(id: "check", title: "Check for new files", icon: "arrow.clockwise", act: .run { $0.understand() })))
         out.append((["add"], QuickOffer(id: "add", title: "Add a folder", icon: "folder.badge.plus", act: .run { $0.addFolder() })))
         out.append((["overview", "home"], QuickOffer(id: "home", title: "Overview", icon: Section.overview.icon, act: .open(.overview))))

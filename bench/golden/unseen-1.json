@@ -1,0 +1,505 @@
+{
+ "note": "Written by a helper, unseen until the reader was frozen.",
+ "folder": "unseen-1",
+ "themes": {
+  "sikkim": [
+   "itinerary_oct.md",
+   "scan0031.txt",
+   "WhatsApp chat 4 Sep.txt",
+   "split.csv",
+   "untitled 3.txt",
+   "homestay reply.txt"
+  ],
+  "andaman": [
+   "ferry timings.csv",
+   "final v2.txt",
+   "booking_confirm_8841.txt",
+   "dive form.md",
+   "notes (4).txt"
+  ],
+  "sqlcourse": [
+   "week3_joins.md",
+   "assignment.txt",
+   "fee receipt.txt",
+   "lecture transcript 5.txt",
+   "doubts.txt",
+   "IMG_2207.txt"
+  ],
+  "auditorcourse": [
+   "module 2 handout.txt",
+   "mock_test.csv",
+   "slides notes.txt",
+   "fee receipt (1).txt",
+   "scan0044.txt"
+  ],
+  "knee": [
+   "discharge summary.txt",
+   "estimate_jan.csv",
+   "scan0049.txt",
+   "Document1.txt",
+   "physio visits.csv",
+   "baba.txt"
+  ],
+  "society": [
+   "AGM minutes.txt",
+   "tanker log.csv",
+   "notice draft.txt",
+   "New Text Document.txt",
+   "draft(2).txt",
+   "parking.md"
+  ],
+  "jobsearch": [
+   "resume_meenal_2026.txt",
+   "cover letter dairy.txt",
+   "interview Qs.md",
+   "tracker.csv",
+   "scan0058.txt",
+   "Re Re terms.txt"
+  ],
+  "tax": [
+   "form summary FY.txt",
+   "rent receipts.txt",
+   "80C list.csv",
+   "msg from CA.txt",
+   "asdf.txt"
+  ],
+  "solar": [
+   "quotation_5kw.csv",
+   "14 dec.txt",
+   "net meter application.txt",
+   "units.csv",
+   "final FINAL.txt"
+  ],
+  "cakes": [
+   "orders_nov.csv",
+   "eggless sponge.txt",
+   "price list.md",
+   "customer msgs.txt",
+   "scan0072.txt",
+   "temp.txt"
+  ],
+  "running": [
+   "12 weeks.csv",
+   "shin.txt",
+   "race day email.txt",
+   "untitled.txt",
+   "shoe compare.md"
+  ],
+  "car": [
+   "salim.txt",
+   "hatchback shortlist.csv",
+   "new 1.txt",
+   "rc transfer steps.txt"
+  ],
+  "kitchen": [
+   "carpenter quote.txt",
+   "measurements.txt",
+   "tiles.md",
+   "abc.txt",
+   "chimney invoice.txt"
+  ]
+ },
+ "alone": [
+  "router reset.txt",
+  "script.txt",
+  "download (7).txt",
+  "movies to watch.txt",
+  "gas cylinder.txt",
+  "office canteen survey.csv",
+  "misc.txt",
+  "voter roll correction.txt",
+  "copy of copy.txt"
+ ],
+ "group_names": {
+  "sikkim": {
+   "ideal": "Sikkim Trip",
+   "ok": [
+    "Sikkim with Friends",
+    "North Sikkim Trip",
+    "Gangtok and Lachung Trip",
+    "Sikkim October"
+   ]
+  },
+  "andaman": {
+   "ideal": "Andaman Trip",
+   "ok": [
+    "Andaman Holiday",
+    "Andaman with Parents",
+    "Havelock Trip"
+   ]
+  },
+  "sqlcourse": {
+   "ideal": "SQL Course",
+   "ok": [
+    "Data Analytics Course",
+    "SQL Classes",
+    "Data Analytics and SQL"
+   ]
+  },
+  "auditorcourse": {
+   "ideal": "Food Safety Auditor Course",
+   "ok": [
+    "Lead Assessor Course",
+    "Food Safety Course",
+    "Auditor Training"
+   ]
+  },
+  "knee": {
+   "ideal": "Father's Knee Surgery",
+   "ok": [
+    "Knee Replacement",
+    "Knee Surgery",
+    "Baba's Knee Operation"
+   ]
+  },
+  "society": {
+   "ideal": "Housing Society",
+   "ok": [
+    "Society Committee",
+    "Apartment Society",
+    "Residents Committee"
+   ]
+  },
+  "jobsearch": {
+   "ideal": "Job Search",
+   "ok": [
+    "Job Applications",
+    "Quality Manager Job Search",
+    "New Job"
+   ]
+  },
+  "tax": {
+   "ideal": "Income Tax",
+   "ok": [
+    "Tax Return",
+    "Income Tax Filing",
+    "Taxes"
+   ]
+  },
+  "solar": {
+   "ideal": "Rooftop Solar",
+   "ok": [
+    "Solar Panels",
+    "Village House Solar",
+    "Solar Plant"
+   ]
+  },
+  "cakes": {
+   "ideal": "Home Bakery",
+   "ok": [
+    "Cake Orders",
+    "Cake Business",
+    "Home Baking Business"
+   ]
+  },
+  "running": {
+   "ideal": "Half Marathon",
+   "ok": [
+    "Half Marathon Training",
+    "Running",
+    "Marathon Training"
+   ]
+  },
+  "car": {
+   "ideal": "Buying a Used Car",
+   "ok": [
+    "Used Car",
+    "Second Hand Car",
+    "Car Purchase"
+   ]
+  },
+  "kitchen": {
+   "ideal": "Kitchen Renovation",
+   "ok": [
+    "New Kitchen",
+    "Modular Kitchen",
+    "Kitchen Remodel"
+   ]
+  }
+ },
+ "file_names": {},
+ "queries": [
+  [
+   "what warm clothes should I carry for the mountains",
+   [
+    "untitled 3.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "who still has to pay back money after the hill holiday with friends",
+   [
+    "split.csv"
+   ],
+   "paraphrase"
+  ],
+  [
+   "documents to enclose for permission to enter the border area",
+   [
+    "scan0031.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "host saying there is no online payment, bring cash",
+   [
+    "homestay reply.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "which day are we going to the monastery",
+   [
+    "itinerary_oct.md"
+   ],
+   "paraphrase"
+  ],
+  [
+   "departure times of the boats between the islands",
+   [
+    "ferry timings.csv"
+   ],
+   "paraphrase"
+  ],
+  [
+   "can I cancel the beach cottage without paying",
+   [
+    "booking_confirm_8841.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "is a blocked ear a problem for going underwater",
+   [
+    "dive form.md"
+   ],
+   "paraphrase"
+  ],
+  [
+   "light and sound show",
+   [
+    "final v2.txt"
+   ],
+   "keyword"
+  ],
+  [
+   "difference between where and having explained simply",
+   [
+    "lecture transcript 5.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "how to find customers with no orders",
+   [
+    "week3_joins.md"
+   ],
+   "paraphrase"
+  ],
+  [
+   "group project marking scheme and demo date",
+   [
+    "IMG_2207.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "how to judge whether a hazard plan is genuine",
+   [
+    "module 2 handout.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "how much did my employer pay towards the training",
+   [
+    "fee receipt (1).txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "cold room temperature was not noted at night",
+   [
+    "scan0044.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "warning signs after the operation when we must rush to hospital",
+   [
+    "discharge summary.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "which foot goes first on the stairs",
+   [
+    "scan0049.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "cost of surgery in a private room",
+   [
+    "estimate_jan.csv"
+   ],
+   "paraphrase"
+  ],
+  [
+   "things to clear up with the doctor before dad is operated",
+   [
+    "Document1.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "which elevator service contract works out cheaper",
+   [
+    "New Text Document.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "who has to fix water dripping from the upstairs neighbour",
+   [
+    "draft(2).txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "why did our monthly building charges go up",
+   [
+    "AGM minutes.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "tanker",
+   [
+    "tanker log.csv"
+   ],
+   "keyword"
+  ],
+  [
+   "what salary was I offered",
+   [
+    "scan0058.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "asking HR for more money and a later start",
+   [
+    "Re Re terms.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "what to answer when they ask why I am leaving",
+   [
+    "interview Qs.md"
+   ],
+   "paraphrase"
+  ],
+  [
+   "which tax option saves me more, old or new",
+   [
+    "msg from CA.txt",
+    "form summary FY.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "explaining bank interest I forgot to declare",
+   [
+    "asdf.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "HRA proof",
+   [
+    "rent receipts.txt"
+   ],
+   "keyword"
+  ],
+  [
+   "how much electricity did the roof make in the monsoon",
+   [
+    "units.csv"
+   ],
+   "paraphrase"
+  ],
+  [
+   "complaint about the cracked panel nobody replaced",
+   [
+    "final FINAL.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "mango tree shade",
+   [
+    "14 dec.txt"
+   ],
+   "keyword"
+  ],
+  [
+   "eggless",
+   [
+    "eggless sponge.txt",
+    "price list.md"
+   ],
+   "keyword"
+  ],
+  [
+   "am I earning enough per hour from baking",
+   [
+    "temp.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "child with nut allergy wants a pink unicorn",
+   [
+    "customer msgs.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "bib collection",
+   [
+    "race day email.txt"
+   ],
+   "keyword"
+  ],
+  [
+   "shin pain",
+   [
+    "shin.txt"
+   ],
+   "keyword"
+  ],
+  [
+   "mechanic's opinion of the second hand vehicle",
+   [
+    "salim.txt"
+   ],
+   "paraphrase"
+  ],
+  [
+   "carpenter estimate plywood drawers",
+   [
+    "carpenter quote.txt"
+   ],
+   "keyword"
+  ],
+  [
+   "retirement speech for a senior colleague",
+   [
+    "misc.txt"
+   ],
+   "paraphrase"
+  ]
+ ]
+}

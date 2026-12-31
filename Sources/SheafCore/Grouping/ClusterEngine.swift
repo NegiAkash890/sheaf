@@ -9,6 +9,8 @@ public final class ClusterEngine: @unchecked Sendable {
     public init(store: Store, ai: OllamaClient) { self.store = store; self.ai = ai }
     /// There is no writing model on this Mac: collections get plain names, which a model replaces later (see PlainNames).
     public var plainNames = false
+    private let countsLock = NSLock()
+    private var countsKept: (counts: WordCounts, files: Int)?
 
     /// Modularity-based community detection (local-moving phase of Louvain).
     /// Deterministic: nodes are visited in id order.
@@ -31,8 +33,10 @@ public final class ClusterEngine: @unchecked Sendable {
         func parent(_ p: String) -> String { (p as NSString).deletingLastPathComponent }
         // Every folder that holds files, and every folder above it up to its added root.
         var children: [String: Set<String>] = [:]
-        for f in files {
-            var d = parent(f.path)
+        // Looked at once for each folder, not for each file in it.
+        let dirs = files.map { parent($0.path) }
+        for start in Set(dirs) {
+            var d = start
             while !roots.contains(d), d.count > 1 {
                 let up = parent(d)
                 children[up, default: []].insert((d as NSString).lastPathComponent)
@@ -45,17 +49,18 @@ public final class ClusterEngine: @unchecked Sendable {
             let shapes = Dictionary(grouping: kids, by: { $0.replacingOccurrences(of: "[0-9]+", with: "#", options: .regularExpression) })
             if shapes.contains(where: { $0.key.contains("#") && $0.value.count >= 5 }) { isDataset.insert(dir) }
         }
-        var out: [String: [Int64]] = [:]
-        for f in files {
+        guard !isDataset.isEmpty else { return [:] }
+        var out: [String: [Int64]] = [:], outermost: [String: String] = [:]
+        for start in Set(dirs) {
             // The outermost dataset folder below the added folder.
-            var d = parent(f.path), found: String?
+            var d = start
             while d.count > 1 {
-                if isDataset.contains(d), !roots.contains(d) { found = d }
+                if isDataset.contains(d), !roots.contains(d) { outermost[start] = d }
                 if roots.contains(d) { break }
                 d = parent(d)
             }
-            if let found { out[found, default: []].append(f.id) }
         }
+        for (f, d) in zip(files, dirs) { if let found = outermost[d] { out[found, default: []].append(f.id) } }
         return out.filter { $0.value.count >= minFiles }
     }
 
@@ -98,20 +103,20 @@ public final class ClusterEngine: @unchecked Sendable {
         func parent(_ p: String) -> String { (p as NSString).deletingLastPathComponent }
         // Look-alike subfolders: same parent, same set of file names, at least 5 of them.
         var byParent: [String: [String]] = [:]
-        for f in files { byParent[parent(f.path), default: []].append(f.name) }
+        let dirs = files.map { parent($0.path) }
+        for (f, d) in zip(files, dirs) { byParent[d, default: []].append(f.name) }
         var signatures: [String: [String: Int]] = [:]   // grandparent -> signature -> count
-        for (dir, names) in byParent {
-            signatures[parent(dir), default: [:]][names.sorted().joined(separator: "|"), default: 0] += 1
-        }
-        func folder(of f: FileRecord) -> String {
-            let dir = parent(f.path), gp = parent(dir)
-            let sig = (byParent[dir] ?? []).sorted().joined(separator: "|")
-            return (signatures[gp]?[sig] ?? 0) >= 5 ? gp : dir
+        let signature = byParent.mapValues { $0.sorted().joined(separator: "|") }
+        for (dir, sig) in signature { signatures[parent(dir), default: [:]][sig, default: 0] += 1 }
+        var alike: [String: String] = [:]
+        for dir in byParent.keys {
+            let gp = parent(dir)
+            alike[dir] = (signatures[gp]?[signature[dir] ?? ""] ?? 0) >= 5 ? gp : dir
         }
         var members: [String: [Int64]] = [:], dataset = Set<String>()
-        for f in files {
-            let d = folder(of: f)
-            if d != parent(f.path) { dataset.insert(d) }
+        for (f, dir) in zip(files, dirs) {
+            let d = alike[dir] ?? dir
+            if d != dir { dataset.insert(d) }
             members[d, default: []].append(f.id)
         }
         var out = edges
@@ -164,9 +169,13 @@ public final class ClusterEngine: @unchecked Sendable {
         // links (birds and flowers held together by "photo of a plant on a branch"): the split must have
         // high modularity and leave no part smaller than three files.
         let splitQ = env["SHEAF_SPLIT_Q"].flatMap(Double.init) ?? 0.1   // golden set: 0.71 -> 0.87 F1 in Broad
-        for g in groups {
-            let set = Set(g)
-            let inner = edges.filter { set.contains($0.key.a) && set.contains($0.key.b) }
+        // The links inside each group, sorted out in one go through all of them instead of one per group.
+        var groupOf: [Int64: Int] = [:]
+        for (i, g) in groups.enumerated() { for f in g { groupOf[f] = i } }
+        var within = [[Pair: Double]](repeating: [:], count: groups.count)
+        for (p, w) in edges { if let i = groupOf[p.a], groupOf[p.b] == i { within[i][p] = w } }
+        for (index, g) in groups.enumerated() {
+            let inner = within[index]
             if g.count > splitAbove {
                 let sub = communities(nodes: g, edges: inner)
                 if sub.count >= 2, (sub.map(\.count).max() ?? 0) < Int(Double(g.count) * 0.85) { parts += sub } else { parts.append(g) }
@@ -183,19 +192,28 @@ public final class ClusterEngine: @unchecked Sendable {
         var sets = parts.map(Set.init)
         var home: [Int64: Int] = [:]
         for (i, s) in sets.enumerated() { for f in s { home[f] = i } }
-        func link(_ f: Int64, _ g: Set<Int64>) -> (mean: Double, n: Int) {
-            var sum = 0.0, n = 0
-            for (o, w) in adj[f] ?? [:] where o != f && g.contains(o) { sum += w; n += 1 }
-            let size = g.count - (g.contains(f) ? 1 : 0)
-            return size > 0 ? (sum / Double(size), n) : (0, 0)
+        /// How strongly a file is linked to each group it has links with: the sum and how many, from one look at its links.
+        func links(_ f: Int64) -> [Int: (sum: Double, n: Int)] {
+            var out: [Int: (sum: Double, n: Int)] = [:]
+            for (o, w) in adj[f] ?? [:] where o != f {
+                guard let h = home[o] else { continue }
+                let was = out[h] ?? (0, 0)
+                out[h] = (was.sum + w, was.n + 1)
+            }
+            return out
+        }
+        func mean(_ l: [Int: (sum: Double, n: Int)], _ g: Int, own: Bool) -> Double {
+            let size = sets[g].count - (own ? 1 : 0)
+            return size > 0 ? (l[g]?.sum ?? 0) / Double(size) : 0
         }
         // 2. One pass: a file linked clearly more (20%+) to another group moves there.
         for f in home.keys.sorted() {
             let h = home[f]!
             guard sets[h].count > 2 else { continue }
-            var best = h, bestV = link(f, sets[h]).mean
-            for j in Set((adj[f] ?? [:]).keys.compactMap { home[$0] }).sorted() where j != h {
-                let v = link(f, sets[j]).mean
+            let l = links(f)
+            var best = h, bestV = mean(l, h, own: true)
+            for j in l.keys.sorted() where j != h {
+                let v = mean(l, j, own: false)
                 if v > bestV * 1.2 { best = j; bestV = v }
             }
             if best != h { sets[h].remove(f); sets[best].insert(f); home[f] = best }
@@ -207,12 +225,13 @@ public final class ClusterEngine: @unchecked Sendable {
             let kindCounts = Dictionary(grouping: s.compactMap { kinds[$0] }, by: { $0 }).mapValues(\.count)
             let mainKind = kindCounts.max(by: { $0.value < $1.value }).flatMap { $0.value * 2 >= s.count ? $0.key : nil }
             // How strongly a typical member is tied to the rest: a file far below it hangs on by a thread.
-            let typical = s.map { link($0, s).mean }.sorted()[s.count / 2]
-            for f in s {
-                let (a, n) = link(f, s)
+            let held = s.map { (f: $0, l: links($0)) }
+            let typical = held.map { mean($0.l, i, own: true) }.sorted()[s.count / 2]
+            for (f, l) in held {
+                let a = mean(l, i, own: true), n = l[i]?.n ?? 0
                 let rel = typical > 0 ? a / typical : 1
                 var b = 0.0
-                for j in Set((adj[f] ?? [:]).keys.compactMap { home[$0] }) where j != i { b = max(b, link(f, sets[j]).mean) }
+                for j in l.keys where j != i { b = max(b, mean(l, j, own: false)) }
                 let m = max(a, b) > 0 ? (a - b) / max(a, b) : -1
                 let coverage = Double(n) / Double(s.count - 1)
                 margin[f] = m
@@ -337,7 +356,7 @@ public final class ClusterEngine: @unchecked Sendable {
     func commonEmployer(_ members: [FileRecord], kinds: [Int64: String]) -> String? {
         let work = members.filter { f in kinds[f.id].map { ClusterEngine.jobPapers.contains($0) } ?? false }
         guard work.count >= 3, work.count * 10 >= members.count * 7, Set(work.compactMap { kinds[$0.id] }).count >= 2 else { return nil }
-        let names = work.compactMap { Employer.name(in: (try? store.excerpt(fileID: $0.id, maxChars: 1500)) ?? "") }
+        let names = work.compactMap { employer(of: $0.id) }
         let by = Dictionary(grouping: names, by: { $0.lowercased() })
         guard let top = by.max(by: { ($0.value.count, $1.key) < ($1.value.count, $0.key) }), top.value.count * 10 >= work.count * 7 else { return nil }
         // "Orbit Learning" rather than "ORBIT LEARNING" when any paper writes it so.
@@ -380,42 +399,62 @@ public final class ClusterEngine: @unchecked Sendable {
     /// `SHEAF_FINENESS` sets it for a comparison.
     public static var fineness: Double { ProcessInfo.processInfo.environment["SHEAF_FINENESS"].flatMap(Double.init) ?? 1 }
 
+    /// Files gather in the pile they are most linked to, until none wants to move (the first phase of the Louvain method). The files are
+    /// numbered in the order of their ids and everything is kept in lists by that number.
     public static func communities(nodes: [Int64], edges: [Pair: Double], fineness: Double = 1) -> [[Int64]] {
-        var adj: [Int64: [(Int64, Double)]] = [:]
-        var degree: [Int64: Double] = [:]
-        var m2 = 0.0
-        for (p, w) in edges where w > 0 {
-            adj[p.a, default: []].append((p.b, w)); adj[p.b, default: []].append((p.a, w))
-            degree[p.a, default: 0] += w; degree[p.b, default: 0] += w
-            m2 += 2 * w
-        }
-        guard m2 > 0 else { return [] }
         let ordered = nodes.sorted()
-        var comm = Dictionary(uniqueKeysWithValues: ordered.map { ($0, $0) })
-        var tot = degree
-        var moved = true
-        var rounds = 0
+        var number: [Int64: Int32] = [:]
+        number.reserveCapacity(ordered.count)
+        for (i, n) in ordered.enumerated() { number[n] = Int32(i) }
+        var list: [(a: Int32, b: Int32, w: Double)] = []
+        list.reserveCapacity(edges.count)
+        for (p, w) in edges where w > 0 { if let a = number[p.a], let b = number[p.b] { list.append((a, b, w)) } }
+        guard !list.isEmpty else { return [] }
+        // In a set order, so that sums come out the same on every run.
+        list.sort { ($0.a, $0.b) < ($1.a, $1.b) }
+        let n = ordered.count
+        var degree = [Double](repeating: 0, count: n), start = [Int](repeating: 0, count: n + 1), m2 = 0.0
+        for e in list {
+            degree[Int(e.a)] += e.w; degree[Int(e.b)] += e.w; m2 += 2 * e.w
+            start[Int(e.a) + 1] += 1; start[Int(e.b) + 1] += 1
+        }
+        for i in 0..<n { start[i + 1] += start[i] }
+        var other = [Int32](repeating: 0, count: list.count * 2), weight = [Double](repeating: 0, count: list.count * 2), at = start
+        for e in list {
+            let a = Int(e.a), b = Int(e.b)
+            other[at[a]] = e.b; weight[at[a]] = e.w; at[a] += 1
+            other[at[b]] = e.a; weight[at[b]] = e.w; at[b] += 1
+        }
+        var comm = (0..<n).map { Int32($0) }, tot = degree
+        // What a file is linked to each pile with, and which piles that list holds just now.
+        var to = [Double](repeating: 0, count: n), met: [Int32] = []
+        var seen = [Bool](repeating: false, count: n)
+        var moved = true, rounds = 0
         while moved && rounds < 30 {
             moved = false; rounds += 1
-            for n in ordered {
-                guard let nb = adj[n], let k = degree[n] else { continue }
-                let cur = comm[n]!
-                var toComm: [Int64: Double] = [:]
-                for (o, w) in nb where o != n { toComm[comm[o]!, default: 0] += w }
-                tot[cur, default: 0] -= k
-                var best = cur
-                var bestGain = (toComm[cur] ?? 0) - fineness * (tot[cur] ?? 0) * k / m2
-                for c in toComm.keys.sorted() {
-                    let gain = toComm[c]! - fineness * (tot[c] ?? 0) * k / m2
+            for i in 0..<n where start[i] < start[i + 1] {
+                let k = degree[i], cur = comm[i]
+                met.removeAll(keepingCapacity: true)
+                for e in start[i]..<start[i + 1] where Int(other[e]) != i {
+                    let c = comm[Int(other[e])]
+                    if !seen[Int(c)] { seen[Int(c)] = true; met.append(c) }
+                    to[Int(c)] += weight[e]
+                }
+                tot[Int(cur)] -= k
+                var best = cur, bestGain = to[Int(cur)] - fineness * tot[Int(cur)] * k / m2
+                met.sort()
+                for c in met {
+                    let gain = to[Int(c)] - fineness * tot[Int(c)] * k / m2
                     if gain > bestGain + 1e-12 { best = c; bestGain = gain }
                 }
-                tot[best, default: 0] += k
-                if best != cur { comm[n] = best; moved = true }
+                for c in met { to[Int(c)] = 0; seen[Int(c)] = false }
+                tot[Int(best)] += k
+                if best != cur { comm[i] = best; moved = true }
             }
         }
-        var groups: [Int64: [Int64]] = [:]
-        for n in ordered where adj[n] != nil { groups[comm[n]!, default: []].append(n) }
-        return groups.values.filter { $0.count >= 2 }.map { $0.sorted() }.sorted { $0[0] < $1[0] }
+        var groups: [Int32: [Int64]] = [:]
+        for i in 0..<n where start[i] < start[i + 1] { groups[comm[i], default: []].append(ordered[i]) }
+        return groups.values.filter { $0.count >= 2 }.sorted { $0[0] < $1[0] }
     }
 
     static let schema: [String: Any] = [
@@ -437,17 +476,47 @@ public final class ClusterEngine: @unchecked Sendable {
         return words.joined(separator: " ")
     }
 
+    /// For as long as this engine is at one round of naming (see WordCounts).
+    var wordCounts: WordCounts {
+        countsLock.lock(); defer { countsLock.unlock() }
+        if let c = countsKept { return c.counts }
+        let c = WordCounts(store.db)
+        countsKept = (c, store.searchableFileCount())
+        return c
+    }
+    private var searchable: Int { _ = wordCounts; return countsLock.withLock { countsKept?.files ?? 0 } }
+    func forgetWordCounts() { countsLock.withLock { countsKept = nil } }
+
     static let dictionary = NLEmbedding.wordEmbedding(for: .english)
+
+    /// So many files of a collection are read for its name.
+    private static let enough = 25
+    /// The words of a file that say something: its name and how it begins. Finding out which those are takes macOS half a thousandth of
+    /// a second, and a name is often tried twice, so they are kept until the round of naming is over.
+    private func telling(_ f: FileRecord) -> Set<String> {
+        if let known = tellingLock.withLock({ tellingSeen[f.id] }) { return known }
+        let text = (try? store.excerpt(fileID: f.id, maxChars: 1500)) ?? ""
+        let base = (f.name as NSString).deletingPathExtension.replacingOccurrences(of: "[_\\-.]+", with: " ", options: .regularExpression)
+        let words = Set(SemanticSearch.words(base + " " + text))
+        tellingLock.withLock { tellingSeen[f.id] = words }
+        return words
+    }
+    private var tellingSeen: [Int64: Set<String>] = [:]
+    private let tellingLock = NSLock()
+    /// Looks at the words of many files at once, on as many cores as there are.
+    private func lookAhead(_ piles: [[FileRecord]]) {
+        let all = piles.flatMap { $0.prefix(ClusterEngine.enough) }
+        tellingLock.withLock { tellingSeen = [:] }
+        DispatchQueue.concurrentPerform(iterations: all.count) { _ = telling(all[$0]) }
+    }
 
     /// Names a group with no model at all: a name the files share, plus the words that are common
     /// in these files and rare in the rest of the library. Used before (or instead of) a chat model.
     func keywordName(members: [FileRecord], sharedEntities: [String]) throws -> (String, String, String) {
-        let total = Double(max(2, store.searchableFileCount()))
+        let total = Double(max(2, searchable)), counts = wordCounts
         var inGroup: [String: Int] = [:]
-        for f in members.prefix(25) {
-            let text = (try? store.excerpt(fileID: f.id, maxChars: 1500)) ?? ""
-            let base = (f.name as NSString).deletingPathExtension.replacingOccurrences(of: "[_\\-.]+", with: " ", options: .regularExpression)
-            for w in Set(SemanticSearch.words(base + " " + text)) where w.count >= 4 && !w.allSatisfy(\.isNumber) {
+        for f in members.prefix(ClusterEngine.enough) {
+            for w in telling(f) where w.count >= 4 && !w.allSatisfy(\.isNumber) {
                 inGroup[w, default: 0] += 1
             }
         }
@@ -457,9 +526,9 @@ public final class ClusterEngine: @unchecked Sendable {
         let candidates = inGroup.filter { Double($0.value) >= max(2, n * 0.3) }.keys
             .filter { w in w.allSatisfy(\.isLetter) && (inNames.contains(w) || (ClusterEngine.dictionary?.contains(w) ?? true)) }
         let ranked = candidates.map { w -> (String, Double) in
-            let df = Double(max(1, store.fileIDs(textContaining: w).count))
+            let df = Double(max(1, counts.about(w)))
             return (w, Double(inGroup[w]!) / n * log(total / df))
-        }.filter { $0.1 > 0 }.sorted { $0.1 > $1.1 }
+        }.filter { $0.1 > 0 }.sorted { ($0.1, $1.0) > ($1.1, $0.0) }        // the same name every time, also when two words come out even
         let shared = sharedEntities.first
         var words = ranked.map(\.0).filter { w in !(shared?.lowercased().contains(w) ?? false) }
         words = Array(words.prefix(shared == nil ? 2 : 1))
@@ -546,7 +615,10 @@ public final class ClusterEngine: @unchecked Sendable {
     /// Removes whole person names (and their "'s") from a label. Returns "" if nothing is left.
     static func withoutPeople(_ label: String, people: [String]) -> String {
         var l = label.replacingOccurrences(of: "[-_]", with: " ", options: .regularExpression)
+        let small = l.lowercased()
         for p in people {
+            // A library knows hundreds of people, and a name of three words mentions one of them at most.
+            guard let first = p.split(whereSeparator: \.isWhitespace).first, small.contains(first.lowercased()) else { continue }
             let pat = "(?i)\\b" + NSRegularExpression.escapedPattern(for: p).replacingOccurrences(of: "\\ ", with: "\\s+") + "(['’]s)?\\b"
             l = l.replacingOccurrences(of: pat, with: " ", options: .regularExpression)
         }
@@ -579,7 +651,23 @@ public final class ClusterEngine: @unchecked Sendable {
         kindsLock.unlock()
         return k
     }
-    private func forgetKinds() { kindsLock.lock(); kindsSeen = [:]; kindsLock.unlock() }
+    private func remember(_ id: Int64, kind: String?, company: String?) {
+        kindsLock.lock(); defer { kindsLock.unlock() }
+        kindsSeen[id] = kind ?? ""
+        if let kind, ClusterEngine.jobPapers.contains(kind) { employersSeen[id] = company ?? "" }
+    }
+    private func forgetKinds() { forgetWordCounts(); kindsLock.lock(); kindsSeen = [:]; employersSeen = [:]; kindsLock.unlock() }
+    /// The company named on a file's first page, worked out once for a run.
+    private var employersSeen: [Int64: String] = [:]
+    private func employer(of id: Int64) -> String? {
+        kindsLock.lock()
+        let seen = employersSeen[id]
+        kindsLock.unlock()
+        if let seen { return seen.isEmpty ? nil : seen }
+        let e = Employer.name(in: (try? store.excerpt(fileID: id, maxChars: 1500)) ?? "")
+        kindsLock.lock(); employersSeen[id] = e ?? ""; kindsLock.unlock()
+        return e
+    }
 
     /// A plain name from the kind of papers most of the group is ("ID Documents"), for when the model's
     /// name was only a person's name.
@@ -606,6 +694,9 @@ public final class ClusterEngine: @unchecked Sendable {
         }
         return changed
     }
+
+    /// Whether `tidyNames` leaves something of this name.
+    func stays(_ label: String) -> Bool { !label.isEmpty && !ClusterEngine.looksLikeFileName(label) && tidy(label) != nil }
 
     /// The owner's name taken out of a collection name wherever it appears ("Rao Identification Records",
     /// "Exam Admission Documents for ARJUN RAO", "Riya Kapoor's Files"), with the "for"/"of" it leaves behind.
@@ -679,7 +770,7 @@ public final class ClusterEngine: @unchecked Sendable {
         let owners = Set(ownerNames.map { $0.lowercased() })
         let shared = sharedEntities.filter { !owners.contains($0.lowercased()) }
         if ProcessInfo.processInfo.environment["SHEAF_NAMER"] == "keywords" {
-            return try keywordName(members: members, sharedEntities: shared)
+            return plainName(members: members, sharedEntities: shared)
         }
         let lines = try members.prefix(10).map { f -> String in
             if let sum = f.summary { return "- \(f.docType ?? "file"): \(String(sum.prefix(170)))" }
@@ -762,10 +853,10 @@ public final class ClusterEngine: @unchecked Sendable {
             for w in text.lowercased().split(whereSeparator: { !$0.isLetter }) where w.count >= 4 && !noise.contains(String(w)) { words.insert(String(w)) }
             for w in words where !personWords.contains(w) { count[w, default: 0] += 1 }
         }
-        let ids = Set(members.map(\.id)), others = Double(max(1, store.searchableFileCount() - ids.count))
+        let ids = Set(members.map(\.id)), others = Double(max(1, searchable - ids.count))
         var best: (word: String, score: Double)?
         for (w, n) in count.sorted(by: { $0.key < $1.key }) where n >= 2 && n * 10 >= members.count * 6 {
-            let elsewhere = Double(store.fileIDs(textContaining: w).subtracting(ids).count) / others
+            let elsewhere = Double(wordCounts.files(with: w, outside: ids)) / others
             guard elsewhere <= 0.05 else { continue }
             let score = Double(n) / Double(members.count) - 4 * elsewhere
             if score > (best?.score ?? 0) { best = (w, score) }
@@ -921,9 +1012,13 @@ public final class ClusterEngine: @unchecked Sendable {
     /// Groups are saved straight away (new ones without a name) and then named one at a
     /// time, largest first, so they appear immediately and naming can be stopped and
     /// resumed. `progress` receives (named so far, total to name).
+    /// Told as each part of `recluster` is done. For the speed test.
+    var stage: ((String) -> Void)?
     @discardableResult
     public func recluster(progress: @escaping (Int, Int) -> Void = { _, _ in },
                           isCancelled: @escaping () -> Bool = { false }) async throws -> [Cluster] {
+        // What was organised into folders is settled first, and is not up for sorting.
+        _ = try? store.followKeptFolders()
         let available = try store.files()
         let files = Dictionary(uniqueKeysWithValues: available.filter { $0.status == .indexed }.map { ($0.id, $0) })
         // Files that wait to be read again are not known well enough to sort. While any of them is in a collection the collections
@@ -940,6 +1035,7 @@ public final class ClusterEngine: @unchecked Sendable {
         let rawEdges = RelationshipEngine.combinedEdges(rels)
         // Files with almost no text ("untitled.txt", an empty note) look like everything; they never
         // count as a strong fit. Photos are judged by what they show, so they are left out of this.
+        stage?("links read")
         let lengths = (try? store.textLengths()) ?? [:]
         let photo: Set<String> = ["jpg", "jpeg", "png", "heic", "gif", "webp", "tiff", "bmp"]
         let thin = Set(files.values.filter { !photo.contains($0.ext.lowercased()) && (lengths[$0.id] ?? 0) < 40 }.map(\.id))
@@ -948,21 +1044,35 @@ public final class ClusterEngine: @unchecked Sendable {
         var kinds: [Int64: String] = [:], sure: [Int64: String] = [:]
         var contexts: [Int64: FilingContext] = [:]
         var level: [Int64: StudyLevel] = [:]
-        for f in files.values {
-            let page = (try? store.excerpt(fileID: f.id, maxChars: 1500)) ?? ""
-            guard let k = DocKind.guess(name: f.name, text: page).map(DocKind.shelf) else { continue }
-            kinds[f.id] = k
-            if ClusterEngine.levelled.contains(k) { level[f.id] = StudyLevel.of(name: f.name, text: page) }
-            if !page.isEmpty, !DocKind.topical.contains(k), k != "software" {
-                contexts[f.id] = FilingContext(kind: k, name: f.name, page: page)
+        struct Seen { var kind: String?; var level: StudyLevel?; var context: FilingContext?; var sure: String?; var company: String? }
+        let pages = store.excerpts(maxChars: 1500), list = Array(files.values)
+        stage?("pages read")
+        var seen = [Seen](repeating: Seen(), count: list.count)
+        seen.withUnsafeMutableBufferPointer { out in
+            let place = UncheckedBox(out.baseAddress)
+            DispatchQueue.concurrentPerform(iterations: list.count) { i in
+                let f = list[i], page = pages[f.id] ?? ""
+                guard let k = DocKind.guess(name: f.name, text: page).map(DocKind.shelf) else { return }
+                var s = Seen(kind: k)
+                if ClusterEngine.levelled.contains(k) { s.level = StudyLevel.of(name: f.name, text: page) }
+                if !page.isEmpty, !DocKind.topical.contains(k), k != "software" { s.context = FilingContext(kind: k, name: f.name, page: page) }
+                if ClusterEngine.jobPapers.contains(k) { s.company = Employer.name(in: page) }
+                if DocKind.ownShelf.contains(k) { s.sure = DocKind.sure(name: f.name, text: page).map(DocKind.shelf) }
+                place.value?[i] = s
             }
-            if DocKind.ownShelf.contains(k) { sure[f.id] = DocKind.sure(name: f.name, text: page).map(DocKind.shelf) }
         }
+        for (f, s) in zip(list, seen) {
+            // What was seen here is asked for again when the collections are named.
+            remember(f.id, kind: s.kind, company: s.company)
+            kinds[f.id] = s.kind; level[f.id] = s.level; contexts[f.id] = s.context; sure[f.id] = s.sure
+        }
+        stage?("kinds")
         // Files the user placed by hand are taken out before automatic grouping and put back exactly where the user
         // wants them afterwards. Papers of a kind placed by hand before go where the others were put (see Lessons).
         let pins = try store.placements(kinds: kinds, contexts: contexts).filter { files[$0.key] != nil }
         let allEdges = ClusterEngine.withFolderContext(DocKind.adjust(rawEdges, kinds: kinds), files: Array(files.values),
                                                     roots: Set(((try? store.roots()) ?? []).map(\.path)))
+        stage?("folders")
         // How finely to split: "broad" (default) keeps larger collections, "detailed" splits anything over 16.
         let split = store.setting("collectionDetail") == "detailed" ? 16 : 40
         let rootPaths = Set(((try? store.roots()) ?? []).map(\.path))
@@ -975,11 +1085,15 @@ public final class ClusterEngine: @unchecked Sendable {
         let reserved = excluded.union(anchored.joined())
         let edges = reserved.isEmpty ? allEdges : allEdges.filter { !reserved.contains($0.key.a) && !reserved.contains($0.key.b) }
         let nodes = files.keys.filter { !reserved.contains($0) }
+        stage?("contexts")
         let communities = ClusterEngine.communities(nodes: nodes, edges: edges, fineness: ClusterEngine.fineness).filter { $0.count >= 2 }
+        stage?("piles")
         let graded = ClusterEngine.refine(communities, edges: edges, splitAbove: split, thin: thin, kinds: kinds)
+        stage?("refined")
         let apart = ClusterEngine.sortByKind(graded.groups, kinds: kinds, sure: sure)
         var keys: [[Int64]: String] = [:]
         for g in apart.groups { keys[g] = evidenceKey(g, files: files, kinds: kinds) }
+        stage?("evidence")
         let merged = ClusterEngine.mergeSameKind(apart.groups, key: { keys[$0] }, limit: split)
         let groups = anchored + ClusterEngine.byLevel(merged, kinds: kinds, level: level)
         var tier = graded.tier
@@ -991,6 +1105,7 @@ public final class ClusterEngine: @unchecked Sendable {
             }, kinds: kinds)
             for f in odd { tier[f] = .veryWeak }
         }
+        stage?("merged")
         // Very weak members are not shown; name matching uses only the ones that are.
         func shown(_ g: [Int64]) -> Set<Int64> { Set(g.filter { tier[$0] != .veryWeak }) }
         // Names written under older naming rules are dropped once, except the ones the user typed.
@@ -1027,11 +1142,39 @@ public final class ClusterEngine: @unchecked Sendable {
             // "Photos" or "Photos 2026" on files that are no longer mostly photos.
             return !ImageKind.isPlainName(old.label)
         }
+        // Which of the previous collections each file was in, so that a new one is compared only with those it shares files with.
+        var wasIn: [Int64: [Int]] = [:]
+        for (i, c) in previous.enumerated() { for f in Set(c.memberIDs) { wasIn[f, default: []].append(i) } }
+        let sizes = previous.map { Set($0.memberIDs).count }
+        /// The previous collection most like this one, if six in ten of the files of both together are the same.
+        func closest(to set: Set<Int64>) -> Cluster? {
+            var shared: [Int: Int] = [:]
+            for f in set { for i in wasIn[f] ?? [] { shared[i, default: 0] += 1 } }
+            var best: (i: Int, like: Double)?
+            for (i, n) in shared.sorted(by: { $0.key < $1.key }) {
+                let like = Double(n) / Double(sizes[i] + set.count - n)
+                if like > (best?.like ?? 0) { best = (i, like) }
+            }
+            return best.flatMap { $0.like >= 0.6 ? previous[$0.i] : nil }
+        }
+        // A name the user typed is not lost because its collection grew, as the first books of a new library do: it goes to the
+        // collection that has most of its files, when those are a fair part of that one and it is no other's.
+        let sets = groups.map(shown), matches = sets.map(closest(to:))
+        var owed: [Int: Cluster] = [:]
+        let claimed = Set(matches.compactMap { $0?.label.lowercased() })
+        var whereNow: [Int64: Int] = [:]
+        for (i, s) in sets.enumerated() { for f in s { whereNow[f] = i } }
+        for c in previous where userNamed.contains(c.label.lowercased()) && !claimed.contains(c.label.lowercased()) {
+            let counts = Dictionary(grouping: Set(c.memberIDs).compactMap { whereNow[$0] }, by: { $0 }).mapValues(\.count)
+            guard let most = counts.max(by: { ($0.value, $1.key) < ($1.value, $0.key) }), most.value * 2 > c.memberIDs.count,
+                  most.value * 5 >= sets[most.key].count, owed[most.key] == nil,
+                  !userNamed.contains(matches[most.key]?.label.lowercased() ?? "") else { continue }
+            owed[most.key] = c
+        }
         for (index, g) in groups.enumerated() {
-            let set = shown(g)
+            let set = sets[index]
             var label = "", desc = "", why = ""
-            if let old = previous.max(by: { jaccard(Set($0.memberIDs), set) < jaccard(Set($1.memberIDs), set) }),
-               jaccard(Set(old.memberIDs), set) >= 0.6, !used.contains(old.label.lowercased()), tidy(old.label) != nil, keepable(old, g) {
+            if let old = owed[index] ?? matches[index], !used.contains(old.label.lowercased()), tidy(old.label) != nil, keepable(old, g) {
                 // Kept, but without people's names; if only a name was left, it is named afresh.
                 let cleaned = tidy(old.label) ?? ""
                 (label, desc, why) = (cleaned, cleaned.isEmpty ? "" : old.description, old.rationale)
@@ -1086,10 +1229,12 @@ public final class ClusterEngine: @unchecked Sendable {
             }
             if let place { out[place].members += members } else { out.append((old.label, old.description, old.rationale, members)) }
         }
+        stage?("kept names")
         let named = namedPhotos(try store.clusters(), files: files)
         try store.replaceClusters(out, tiers: tier.mapValues(\.rawValue), known: Set(available.map(\.id)))
         try await placePhotos(named: named)
         store.setSetting("namingVersion", namingVersion)
+        stage?("saved")
 
         return try await nameUnnamed(progress: progress, isCancelled: isCancelled)
     }
@@ -1128,39 +1273,29 @@ public final class ClusterEngine: @unchecked Sendable {
         let files = Dictionary(uniqueKeysWithValues: try store.files().filter { $0.status == .indexed }.map { ($0.id, $0) })
         let entityIndex = try store.entityIndex()
         let entityNames = try store.entityNames()
+        var namesIn: [Int64: [Int64]] = [:]
+        for (e, fs) in entityIndex { for f in fs { namesIn[f, default: []].append(e) } }
+        stage?("names read")
         // A plain name stays on its collection until there is a better one.
         let unnamed = waitingForNames().sorted { $0.memberIDs.count > $1.memberIDs.count }
-        // Six groups per call to the writing model; a group the batch could not name is named on its own.
+        // One at a time. With SHEAF_NAME_BATCH several go in one call, and a group the batch could not name is named on its own.
         var named: [Int64: (String, String, String)] = [:]
-        let batchSize = ProcessInfo.processInfo.environment["SHEAF_NAME_BATCH"].flatMap(Int.init) ?? (ai.chatModel == AppleModel.name ? 1 : 6)   // Apple's model mixes groups up when asked about several
+        let batchSize = ProcessInfo.processInfo.environment["SHEAF_NAME_BATCH"].flatMap(Int.init) ?? 1   // asked about several at once, every model mixes them up; the plain names stand there meanwhile
         func inputs(_ c: Cluster) -> (members: [FileRecord], shared: [String]) {
-            let set = Set(c.memberIDs)
-            let shared = entityIndex.filter { Set($0.value).intersection(set).count >= max(2, set.count / 2) }
-                .sorted { $0.value.count > $1.value.count }.prefix(5).compactMap { entityNames[$0.key] }
+            // Counted from the files of the collection, not by going through every name in the library for each collection.
+            let set = Set(c.memberIDs), enough = max(2, set.count / 2)
+            var held: [Int64: Int] = [:]
+            for f in set { for e in namesIn[f] ?? [] { held[e, default: 0] += 1 } }
+            let shared = held.filter { $0.value >= enough }.keys
+                .sorted { (entityIndex[$0]?.count ?? 0, $1) > (entityIndex[$1]?.count ?? 0, $0) }.prefix(5).compactMap { entityNames[$0] }
             return (c.memberIDs.compactMap { files[$0] }, shared)
         }
         // Pictures nobody has described get a plain name from evidence, not a guess from the writing model.
         var pictures = Set<Int64>()
         for c in unnamed { if let p = evidenceName(inputs(c).members) { named[c.id] = (p.0, p.1, p.1); pictures.insert(c.id) } }
-        for (i, c) in unnamed.enumerated() {
-            if isCancelled() { break }
-            progress(i, unnamed.count)
-            if i % batchSize == 0, batchSize > 1, !plainNames,
-               ProcessInfo.processInfo.environment["SHEAF_NAMER"] != "keywords" {
-                let batch = Array(unnamed[i..<min(i + batchSize, unnamed.count)]).filter { named[$0.id] == nil }
-                if !batch.isEmpty, let got = try? await nameBatch(batch.map(inputs)) {
-                    for (c2, r) in zip(batch, got) { if let r { named[c2.id] = (r.0, r.1, r.1) } }
-                }
-            }
-            let (members, shared) = inputs(c)
-            let result: (String, String, String)
-            if let r = named[c.id] { result = r }
-            else if plainNames { result = plainName(members: members, sharedEntities: shared) }
-            else if let r = try? await name(members: members, sharedEntities: shared) { result = r }
-            else { continue }
-            let (label, desc, why) = result
-            // Another run may have named collections meanwhile: check against what is saved now.
-            let used = Set(((try? store.clusters()) ?? []).filter { $0.id != c.id && !$0.label.isEmpty }.map { $0.label.lowercased() })
+        stage?("named after evidence")
+        /// `label`, or something that tells it apart when another collection has it already.
+        func apart(_ label: String, _ c: Cluster, _ members: [FileRecord], _ shared: [String], _ used: Set<String>) -> String {
             var unique = label, n = 2
             if used.contains(unique.lowercased()) {
                 // A second "Educational Certificates" says what sets it apart before falling back to a number:
@@ -1201,9 +1336,76 @@ public final class ClusterEngine: @unchecked Sendable {
                 for m in common where !used.contains("\(label) \(m)".lowercased()) { unique = "\(label) \(m)"; break }
             }
             while used.contains(unique.lowercased()) { unique = "\(label) \(n)"; n += 1 }
-            try store.replacePlainName(c.id, was: c.label, label: unique, description: desc, rationale: why)
-            // What pictures and kinds of paper say for themselves is as good as it gets; the rest waits for a writing model.
-            store.notePlainLabel(unique, plain: plainNames && named[c.id] == nil, insteadOf: c.label)
+            return unique
+        }
+        // No collection goes without a name, not while the AI is still writing it and not when it is stopped or has no answer.
+        // Until then the words of its files stand in for it. They are noted as plain, so the AI has another go at them later.
+        var standing: [Int64: String] = [:]
+        for c in unnamed where !c.label.isEmpty { standing[c.id] = c.label }
+        let bare = unnamed.filter { standing[$0.id] == nil }
+        // A hundred at a time: worked out first, then written in one change with the note that they are plain.
+        for start in stride(from: 0, to: bare.count, by: 100) {
+            var used = store.labelsInUse(besides: 0), made: [(c: Cluster, label: String, about: String, why: String)] = []
+            lookAhead(bare[start..<min(start + 100, bare.count)].map { inputs($0).members })
+            for c in bare[start..<min(start + 100, bare.count)] {
+                let (members, shared) = inputs(c)
+                let r = named[c.id] ?? plainName(members: members, sharedEntities: shared)
+                let label = apart(stays(r.0) ? r.0 : "Related Files", c, members, shared, used)
+                used.insert(label.lowercased())
+                made.append((c, label, r.1, r.2))
+            }
+            try store.db.transaction {
+                // Named by the person in the meantime: theirs stays.
+                made = try made.filter { try store.db.query("SELECT 1 AS x FROM clusters WHERE id=? AND label=''", [.int($0.c.id)]).first != nil }
+                for m in made { try store.replacePlainName(m.c.id, was: "", label: m.label, description: m.about, rationale: m.why) }
+                // Without a writing model, what pictures and kinds of paper say for themselves is as good as it gets.
+                store.notePlainLabels(made.filter { !plainNames || named[$0.c.id] == nil }.map(\.label))
+            }
+            for m in made { standing[m.c.id] = m.label }
+        }
+        tellingLock.withLock { tellingSeen = [:] }
+        stage?("plain names")
+        if plainNames { progress(unnamed.count, unnamed.count); return try store.clusters() }
+        for (i, c) in unnamed.enumerated() {
+            if isCancelled() { break }
+            progress(i, unnamed.count)
+            if i % batchSize == 0, batchSize > 1,
+               ProcessInfo.processInfo.environment["SHEAF_NAMER"] != "keywords" {
+                let batch = Array(unnamed[i..<min(i + batchSize, unnamed.count)]).filter { named[$0.id] == nil }
+                if !batch.isEmpty, let got = try? await nameBatch(batch.map(inputs)) {
+                    for (c2, r) in zip(batch, got) { if let r { named[c2.id] = (r.0, r.1, r.1) } }
+                }
+            }
+            let (members, shared) = inputs(c)
+            let result: (String, String, String)
+            if let r = named[c.id] { result = r }
+            else if let r = try? await name(members: members, sharedEntities: shared) { result = r }
+            else { continue }
+            var (label, desc, why) = result
+            // A name that the next look at the names would take away again (a file's name, only people's names) is no name.
+            if !stays(label) {
+                let plain = plainName(members: members, sharedEntities: shared)
+                (label, desc, why) = stays(plain.0) ? plain : ("Related Files", plain.1, plain.2)
+            }
+            // Another run may have named collections meanwhile: check against what is saved now. A name that only stands in on a
+            // collection whose turn is still to come does not keep this one from having it.
+            let was = standing.removeValue(forKey: c.id) ?? ""
+            // Named by the person while the AI was at it: theirs stays.
+            guard try store.db.query("SELECT label FROM clusters WHERE id=?", [.int(c.id)]).first?["label"].string == was else { continue }
+            let later = Set(standing.values.map { $0.lowercased() })
+            let taken = store.labelsInUse(besides: c.id)
+            var unique = apart(label, c, members, shared, taken.subtracting(later))
+            if !stays(unique) { var n = 2; repeat { unique = "\(label) \(n)"; n += 1 } while taken.contains(unique.lowercased()) }
+            if let (other, old) = standing.first(where: { $0.value.caseInsensitiveCompare(unique) == .orderedSame }), let o = unnamed.first(where: { $0.id == other }) {
+                let (theirs, names) = inputs(o)
+                let new = apart(old, o, theirs, names, taken.union([unique.lowercased()]))
+                try store.db.run("UPDATE clusters SET label=? WHERE id=?", [.text(new), .int(other)])
+                try store.db.run("UPDATE pins SET label=? WHERE label=?", [.text(new), .text(old)])
+                store.notePlainLabel(new, plain: true, insteadOf: old)
+                standing[other] = new
+            }
+            try store.replacePlainName(c.id, was: was, label: unique, description: desc, rationale: why)
+            store.notePlainLabel(unique, plain: false, insteadOf: was)
         }
         progress(unnamed.count, unnamed.count)
         return try store.clusters()

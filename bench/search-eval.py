@@ -14,7 +14,7 @@ Results go to bench/search-eval-results.json. Needs the models installed in Olla
 import json, os, re, shutil, subprocess, sys, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CLI = os.path.join(ROOT, ".build/debug/sheaf-cli")
+CLI = os.environ.get("SHEAF_CLI") or os.path.join(ROOT, ".build/debug/sheaf-cli")
 EVAL = os.path.join(ROOT, "bench/search-eval.json")
 OUT = os.path.join(ROOT, "bench/search-eval-results.json")
 QUERIES = json.load(open(EVAL))["queries"]

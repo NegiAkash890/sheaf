@@ -1,0 +1,20 @@
+// crossing lights, two red LEDs flash when the train covers the sensor
+const int SENSOR = 2;
+const int LED_A = 8;
+const int LED_B = 9;
+
+void setup() {
+  pinMode(SENSOR, INPUT_PULLUP);
+  pinMode(LED_A, OUTPUT);
+  pinMode(LED_B, OUTPUT);
+}
+
+void loop() {
+  if (digitalRead(SENSOR) == LOW) {
+    digitalWrite(LED_A, HIGH); digitalWrite(LED_B, LOW);  delay(400);
+    digitalWrite(LED_A, LOW);  digitalWrite(LED_B, HIGH); delay(400);
+  } else {
+    digitalWrite(LED_A, LOW);  digitalWrite(LED_B, LOW);
+  }
+}
+// Theo wrote this, I only held the soldering iron

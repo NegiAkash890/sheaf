@@ -129,7 +129,7 @@ struct GroupPill: View {
     var body: some View {
         HStack(spacing: 6) {
             SmallBook(color: color, size: 16)
-            Text(label.isEmpty ? "Naming" : label).lineLimit(1).foregroundStyle(label.isEmpty ? .secondary : .primary)
+            Text(label.isEmpty ? "Name?" : label).lineLimit(1).foregroundStyle(label.isEmpty ? .secondary : .primary)
         }
     }
 }
@@ -300,6 +300,18 @@ struct SheafSecondaryStyle: ButtonStyle {
             .opacity(configuration.isPressed ? 0.7 : 1)
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .animation(Motion.quick, value: configuration.isPressed)
+    }
+}
+/// The same box around something that opens a menu, so it stands beside the buttons as one of them.
+struct MenuBox: View {
+    let title: String
+    var body: some View {
+        HStack(spacing: 6) { Text(title); SheafIcons.sized("chevron.down", 11) }
+            .font(.body).foregroundStyle(Theme.ink).lineLimit(1)
+            .padding(.horizontal, 14).padding(.vertical, 7)
+            .background(RoundedRectangle(cornerRadius: 5).fill(Theme.card))
+            .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Theme.ink.opacity(0.4)))
+            .contentShape(Rectangle())
     }
 }
 extension ButtonStyle where Self == SheafPrimaryStyle { static var sheafPrimary: SheafPrimaryStyle { SheafPrimaryStyle() } }

@@ -206,10 +206,21 @@ struct GraphView: View {
     }
 
     var groupName: [Int64: String] {
-        var m = Dictionary(state.clusters.map { ($0.id, $0.label.isEmpty ? "Naming" : $0.label) }, uniquingKeysWith: { a, _ in a })
-        m[GraphView.looseID] = "Not in a collection"
-        return m
+        kept.names.get(state.clustersRevision) {
+            var m = Dictionary(state.clusters.map { ($0.id, $0.label.isEmpty ? "Name?" : $0.label) }, uniquingKeysWith: { a, _ in a })
+            m[GraphView.looseID] = "Not in a collection"
+            return m
+        }
     }
+    /// What the drawing needs for every book and every move of the pointer, worked out once per change.
+    final class Drawn {
+        let names = Kept<Int, [Int64: String]>(), sizes = Kept<Int, [Int64: Int]>(), order = Kept<Int, [Int64]>()
+        let scene = Kept<SceneKey, Scene>()
+        /// Goes up when there are other insights to draw.
+        var turn = 0
+    }
+    struct SceneKey: Equatable { let turn: Int, clusters: Int, files: Int, place: GraphPlace?, size: CGSize, zoom: CGFloat, pan: CGSize }
+    @State private var kept = Drawn()
 
     func color(_ group: Int64?) -> Color { group.map { $0 == GraphView.looseID ? Color.gray : state.groupColor($0) } ?? .gray }
     func fileName(_ id: Int64) -> String { state.allFiles[id]?.name ?? "File \(id)" }
@@ -280,15 +291,16 @@ struct GraphView: View {
             }
         }
         .navigationTitle("Graph")
-        .task(id: "\(state.relationships.count)-\(state.files.count)-\(state.clusters.map { "\($0.id):\($0.memberIDs.count)" }.joined())-\(state.selectedRoot ?? 0)-\(state.graphRevision)") { await rebuild() }
-        .onAppear { if let b = state.graphBundleIfCached() { insights = b.insights; names = b.names; bubbles = b.bubbles; publishOrder() } }
-        .onChange(of: state.graphPath) { _, _ in keyIndex = -1; publishOrder() }
+        .task(id: "\(state.relationships.count)-\(state.files.count)-\(state.clustersRevision)-\(state.selectedRoot ?? 0)-\(state.graphRevision)") { await rebuild() }
+        .onAppear { if let b = state.graphBundleIfCached() { kept.turn += 1; insights = b.insights; names = b.names; bubbles = b.bubbles; publishOrder() }; takeView() }
+        .onChange(of: state.graphPath) { _, _ in keyIndex = -1; publishOrder(); takeView() }
+        .onChange(of: Look(zoom: zoom, pan: pan)) { _, now in LeftOff.shared.values[LeftOff.graph(state.graphPath)] = now }
     }
 
     func rebuild() async {
         let b = await state.graphBundle()
         guard !Task.isCancelled else { return }
-        insights = b.insights; names = b.names; bubbles = b.bubbles
+        kept.turn += 1; insights = b.insights; names = b.names; bubbles = b.bubbles
         publishOrder()
     }
 
@@ -297,12 +309,19 @@ struct GraphView: View {
 
     // MARK: Moving around
 
+    /// How a place in the Graph is looked at. Each one is as it was left on the way back, and fits the window when it is new.
+    private struct Look: Equatable { var zoom: CGFloat = 1, pan = CGSize.zero }
+    private func takeView() {
+        let was = LeftOff.shared.values[LeftOff.graph(state.graphPath)] as? Look ?? Look()
+        zoom = was.zoom; pan = was.pan
+    }
+
     func go(_ p: GraphPlace, from origin: CGPoint? = nil) {
         guard place != p else { return }
         state.graphPath.append(p)
         if state.graphPath.count > 30 { state.graphPath.removeFirst(state.graphPath.count - 30) }
         if case .file(let id) = p { state.selectedFileID = id }
-        zoom = 1; pan = .zero
+        takeView()
         startTransition(zoomIn: true, origin: origin)
         // The first-visit hints move on as each idea is used.
         switch p {
@@ -315,14 +334,14 @@ struct GraphView: View {
     func back() {
         guard !state.graphPath.isEmpty else { return }
         state.stepUp { $0.graphPath.removeLast() }
-        zoom = 1; pan = .zero
+        takeView()
         startTransition(zoomIn: false, origin: nil)
     }
 
     func jump(toDepth d: Int) {
         guard d < state.graphPath.count else { return }
         state.stepUp { $0.graphPath = Array($0.graphPath.prefix(d)) }
-        zoom = 1; pan = .zero
+        takeView()
         startTransition(zoomIn: false, origin: nil)
     }
 
@@ -827,10 +846,16 @@ struct GraphView: View {
     /// Files in each collection, with the loose ones under `looseID`.
     var sizes: [Int64: Int] {
         guard let g = insights else { return [:] }
-        var out = g.groupSize
-        let loose = g.scope.reduce(0) { $0 + (g.groupOf[$1] == nil ? 1 : 0) }
-        if loose > 0 { out[GraphView.looseID] = loose }
-        return out
+        return kept.sizes.get(kept.turn) {
+            var out = g.groupSize
+            let loose = g.scope.reduce(0) { $0 + (g.groupOf[$1] == nil ? 1 : 0) }
+            if loose > 0 { out[GraphView.looseID] = loose }
+            return out
+        }
+    }
+    /// The collections, the largest first.
+    var largestFirst: [Int64] {
+        kept.order.get(kept.turn) { let n = sizes; return n.keys.sorted { (n[$0] ?? 0, $1) > (n[$1] ?? 0, $0) } }
     }
 
     /// Turns a layout of books into things on screen: strings first, then the shelf, then the books over them.
@@ -853,17 +878,22 @@ struct GraphView: View {
     }
 
     func scene(_ size: CGSize, _ t: CGFloat = 1) -> Scene {
+        guard t >= 1 else { return makeScene(size, t) }
+        return kept.scene.get(SceneKey(turn: kept.turn, clusters: state.clustersRevision, files: state.filesRevision, place: place, size: size, zoom: zoom, pan: pan)) { makeScene(size, t) }
+    }
+
+    private func makeScene(_ size: CGSize, _ t: CGFloat) -> Scene {
         guard let g = insights else { return Scene() }
         let k = (zoom > 0 ? zoom : 1) * (t < 1 ? (transitionIn ? 0.55 + 0.45 * t : 1.5 - 0.5 * t) : 1)
         var s = Scene()
         switch place {
         case .none:
-            let plan = BookMap.overview(ids: sizes.keys.sorted { (sizes[$0] ?? 0, $1) > (sizes[$1] ?? 0, $0) }, sizes: sizes,
+            let plan = BookMap.overview(ids: largestFirst, sizes: sizes,
                                         links: g.groupLinks, loose: GraphView.looseID, in: size)
             lay(plan, into: &s, size, t, k, g)
 
         case .group(let gid)?:
-            let plan = BookMap.around(gid, ids: sizes.keys.sorted { (sizes[$0] ?? 0, $1) > (sizes[$1] ?? 0, $0) }, sizes: sizes,
+            let plan = BookMap.around(gid, ids: largestFirst, sizes: sizes,
                                       links: g.groupLinks, loose: GraphView.looseID, in: size)
             lay(plan, into: &s, size, t, k, g)
             if let i = s.nodes.firstIndex(where: { $0.id == gid && $0.kind == .group }) { s.nodes[i].centre = true }

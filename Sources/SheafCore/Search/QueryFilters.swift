@@ -87,7 +87,7 @@ public struct QueryFilters: Equatable {
         var out = QueryFilters()
         var text = " " + query.lowercased().replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression) + " "
         func take(_ pattern: String, _ make: ([String]) -> Filter?) {
-            guard let re = try? NSRegularExpression(pattern: pattern) else { return }
+            guard let re = Patterns.get(pattern) else { return }
             while let m = re.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)), let r = Range(m.range, in: text) {
                 let groups = (0..<m.numberOfRanges).map { i in Range(m.range(at: i), in: text).map { String(text[$0]) } ?? "" }
                 if let f = make(groups) { out.filters.append(f) }

@@ -1,0 +1,6 @@
+- 50 questions, pass 75, bring own dividers + parallel rule
+- lights of vessels: red over red "the captain is dead" (not under command), white over red "pilot ahead", green over white "trawling tonight"
+- who gives way: overtaking always; power to sail; port tack to starboard
+- fog: one long every 2 min = power, making way. Two long = stopped
+- tidal curve - practise!! still slow
+- radio alphabet, Theo tests me in the truck

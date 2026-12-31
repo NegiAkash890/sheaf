@@ -172,7 +172,7 @@ private func studies() throws -> (sb: Sandbox, id: Int64) {
     var book = ChapterBook(); book.divide([], by: .term)
     book.placed = [1: ["Term 1"], 2: ["Clubs"], 3: []]; book.own = [["Clubs"]]
     book.divide([], by: .level)
-    #expect(book.placed == [2: ["Clubs"], 3: []])
+    #expect(book.placed == [2: ["Clubs"]])
 }
 
 @Test func aChapterIsNeverAFolderTheScanPassesOver() {
@@ -191,4 +191,32 @@ private func studies() throws -> (sb: Sandbox, id: Int64) {
     #expect(!page[0].asks && page[0].choices.map(\.facet) == [.type])
     let terms = Dictionary(uniqueKeysWithValues: many.map { ($0, [Facet.term: "Term \($0 % 3 + 1)"]) })
     #expect(Chapters.contents(many, facts: terms, book: ChapterBook())[0].asks)
+}
+
+/// Nobody has to ask for it: a book is divided in the way that suits its files, and can be divided another way at any time.
+@Test func aBookIsDividedInTheWayThatSuitsIt() throws {
+    let study = Chapters.arranged(ids, facts: papers, book: ChapterBook())
+    #expect(study.plan.by == .level)
+    let page = Chapters.contents(ids, facts: papers, book: study)
+    #expect(page.map(\.title) == ["", "School", "Postgraduate", "Not sorted yet"] && !page.contains { $0.asks })
+    // Divided already, the other ways are still on offer.
+    let many = Array(1...20).map(Int64.init)
+    let mixed = Dictionary(uniqueKeysWithValues: many.map { ($0, [Facet.kind: $0 % 2 == 0 ? "Payslips" : "Offer Letters", .type: $0 % 4 == 0 ? "PDF" : "Pictures", .year: "\(2020 + $0 % 3)"]) })
+    var job = Chapters.arranged(many, facts: mixed, book: ChapterBook())
+    #expect(job.plan.by == .kind)
+    let top = try #require(Chapters.contents(many, facts: mixed, book: job).first)
+    #expect(top.divided && top.choices.map(\.facet) == [.year, .type])
+    job.divide([], by: .year)
+    #expect(Chapters.contents(many, facts: mixed, book: Chapters.arranged(many, facts: mixed, book: job)).filter { $0.depth == 1 }.map(\.title) == ["2020", "2021", "2022"])
+    // Put together, it stays together. Chapters made by hand are the person's own way.
+    job.divide([], by: nil)
+    #expect(Chapters.arranged(many, facts: mixed, book: job).plan.by == nil)
+    var own = ChapterBook(); own.own = [["Clubs"]]
+    #expect(Chapters.arranged(many, facts: mixed, book: own) == own)
+    #expect(Chapters.contents(many, facts: mixed, book: own)[0].choices.count == 3)
+    // Files of one type only when there is nothing better, and nothing at all when few files say where they go.
+    let types = Dictionary(uniqueKeysWithValues: many.map { ($0, [Facet.type: $0 % 3 == 0 ? "PDF" : "Slides"]) })
+    #expect(Chapters.arranged(many, facts: types, book: ChapterBook()).plan.by == .type)
+    let few = Dictionary(uniqueKeysWithValues: many.map { ($0, $0 < 12 ? [Facet.level: $0 % 2 == 0 ? "School" : "Postgraduate"] : [:]) })
+    #expect(Chapters.arranged(many, facts: few, book: ChapterBook()).plan.by == nil)
 }

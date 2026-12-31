@@ -144,9 +144,14 @@ public enum EntityRules {
 }
 
 extension Store {
-    /// Re-applies the rules to stored names the reasoning model has not checked. Cheap; runs at launch.
+    /// Re-applies the rules to stored names the reasoning model has not checked. `readSince`: the texts are looked into only for names in
+    /// files read after that moment.
     @discardableResult
-    public func correctEntityTypes() -> Int {
+    public func correctEntityTypes(readSince: Double? = nil) -> Int {
+        let fresh: Set<Int64>? = readSince.flatMap { t in
+            (try? db.query("SELECT DISTINCT fe.entity_id e FROM file_entities fe JOIN files f ON f.id=fe.file_id WHERE f.analyzed_at>=?", [.double(t)]))
+                .map { Set($0.compactMap { $0["e"].int }) }
+        }
         var changed = 0
         guard let rows = try? db.query("SELECT id, name, type, verified FROM entities") else { return 0 }
         func set(_ id: Int64, _ type: String) { _ = try? db.run("UPDATE entities SET type=? WHERE id=?", [.text(type), .int(id)]); changed += 1 }
@@ -166,7 +171,7 @@ extension Store {
             return w.count >= 2 ? w : []
         })
         // A one-word "person" written right after a place word in its files ("Fort Aguada") is a place.
-        for e in current where e.type == "person" && !e.name.contains(" ") {
+        for e in current where e.type == "person" && !e.name.contains(" ") && fresh?.contains(e.id) != false {
             let lower = e.name.lowercased()
             let stem = lower.hasSuffix("e") ? String(lower.dropLast()) : lower
             let like = "%" + stem.replacingOccurrences(of: "%", with: "") + "%"
@@ -174,7 +179,7 @@ extension Store {
                 SELECT c.text FROM chunks c JOIN file_entities fe ON fe.file_id=c.file_id
                 WHERE fe.entity_id=? AND c.text LIKE ? LIMIT 8
                 """, [.int(e.id), .text(like)]))?.compactMap { $0["text"].string } ?? []
-            if texts.contains(where: { EntityRules.followsPlaceWord(e.name, in: $0) }) {
+            if texts.contains(where: { WordFinder($0).afterPlaceWord(e.name) }) {
                 set(e.id, "place")
                 if let i = current.firstIndex(where: { $0.id == e.id }) { current[i].type = "place" }
             } else if !fullNameWords.contains(lower), EntityRules.dictionary.common.contains(lower) || EntityRules.isInflectedWord(lower),
@@ -226,44 +231,39 @@ public struct EntityVerifier {
     let store: Store, ai: OllamaClient
     public init(store: Store, ai: OllamaClient) { self.store = store; self.ai = ai }
 
-    public func run(limit: Int = 40, batch: Int = 20) async -> Int {
+    static let system = """
+        You sort names found in someone's own files. Answer one kind for the name:
+        person: a real human's name.
+        place: a country, state, city, area, address or landmark.
+        thing: a company, brand, app, website, product, programming language, exam, degree, course, \
+        institution or other named thing.
+        none: not a name, such as an ordinary word, a heading or a fragment.
+        """
+    static let schema: [String: Any] = ["type": "object", "required": ["kind"],
+        "properties": ["kind": ["type": "string", "enum": ["person", "place", "thing", "none"]]]]
+
+    /// What kind of name it is, by the writing model alone. One name to a question: a list of bare names is turned down by Apple's model
+    /// ("does not know this language"), and the others leave half of it out.
+    public func ask(_ name: String) async -> String? {
+        let k = (try? await ai.generateJSON(system: Self.system, user: "Name: \(name)", schema: Self.schema, maxTokens: 20))?["kind"] as? String
+        return k.flatMap { ["person": "person", "place": "place", "thing": "organisation", "none": "none"][$0] }
+    }
+
+    public func run(limit: Int = 40, isCancelled: () -> Bool = { false }) async -> Int {
         guard let names = try? store.uncheckedEntities(limit: limit), !names.isEmpty else { return 0 }
         var checked = 0
-        let system = """
-            You sort names found in someone's own files. For each name answer one kind:
-            person: a real human's name.
-            place: a country, state, city, area, address or landmark.
-            thing: a company, brand, app, website, product, programming language, exam, degree, course, \
-            institution or other named thing.
-            none: not a name, such as an ordinary word, a heading or a fragment.
-            Answer for every name, using the name exactly as given.
-            """
-        let schema: [String: Any] = [
-            "type": "object", "required": ["items"],
-            "properties": ["items": ["type": "array", "items": [
-                "type": "object", "required": ["name", "kind"],
-                "properties": ["name": ["type": "string"], "kind": ["type": "string", "enum": ["person", "place", "thing", "none"]]],
-            ]]],
-        ]
-        for start in stride(from: 0, to: names.count, by: batch) {
-            let part = Array(names[start..<min(start + batch, names.count)])
-            let user = part.map { "- \($0.name)" }.joined(separator: "\n")
-            guard let out = try? await ai.generateJSON(system: system, user: user, schema: schema, maxTokens: 30 * part.count),
-                  let items = out["items"] as? [[String: Any]] else { continue }
-            var answers: [String: String] = [:]
-            for i in items { if let n = i["name"] as? String, let k = i["kind"] as? String { answers[Store.normalizeEntity(n)] = k } }
-            for e in part {
-                guard let k = answers[Store.normalizeEntity(e.name)] else { continue }
-                // Known names stay as the rules say; the model is asked only to settle the rest.
-                let ruled = EntityRules.correct(name: e.name, type: e.type)
-                let n = Store.normalizeEntity(e.name)
-                let answered = EntityRules.things.contains(n) || EntityRules.places.contains(n) ? ruled
-                    : ["person": "person", "place": "place", "thing": "organisation"][k] ?? "none"
-                // The rules that hold after any answer (a school word, a place word, a heading word) win.
-                let type = EntityRules.strongFix(name: e.name, type: answered) ?? answered
-                store.setEntityType(e.id, type)
-                checked += 1
+        for e in names {
+            if isCancelled() || Task.isCancelled { break }
+            // Known names stay as the rules say; the model is asked only to settle the rest.
+            let ruled = EntityRules.correct(name: e.name, type: e.type), n = Store.normalizeEntity(e.name)
+            var answered = ruled
+            if !EntityRules.things.contains(n), !EntityRules.places.contains(n) {
+                guard let k = await ask(e.name) else { continue }
+                answered = k
             }
+            // The rules that hold after any answer (a school word, a place word, a heading word) win.
+            store.setEntityType(e.id, EntityRules.strongFix(name: e.name, type: answered) ?? answered)
+            checked += 1
         }
         return checked
     }

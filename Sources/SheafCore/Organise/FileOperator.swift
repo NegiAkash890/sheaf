@@ -26,6 +26,61 @@ public final class FileOperator: @unchecked Sendable {
 
     public init(store: Store) { self.store = store }
 
+    /// Does something with files while no other copy of Sheaf does.
+    private func alone<T>(_ work: () throws -> T) throws -> T {
+        guard let lock = MoveLock(library: store.path, wait: 10) else { throw OpRejected(reason: "Another copy of Sheaf is moving files. Try again when it is done.") }
+        defer { lock.release() }
+        return try work()
+    }
+
+    /// Whether the folder a file is in really is inside one of the added folders. One replaced by a link leads somewhere else.
+    private func reallyInside(_ path: String, _ roots: [String]) -> Bool {
+        let real = URL(fileURLWithPath: path).deletingLastPathComponent().resolvingSymlinksInPath().path
+        return roots.contains { r in
+            let home = URL(fileURLWithPath: r).resolvingSymlinksInPath().path
+            return real == home || FileOperator.isInside(real, home)
+        }
+    }
+    /// Whether what is at a path is the file on record: the same size and date.
+    private func isSame(_ id: Int64?, at path: String) -> Bool {
+        guard let id, let rec = (try? store.file(id)) ?? nil else { return false }
+        return isSame(rec, at: path)
+    }
+    private func isSame(_ rec: FileRecord, at path: String) -> Bool {
+        guard let m = FileMark.at(path) else { return false }
+        return m.size == rec.size && abs(m.changed - rec.mtime) < 1
+    }
+    /// Whether the file Sheaf moved is at a path, and not another one that has its name now. Changes made before 0.2.0 did not write
+    /// down which file it was: for those anything there counts, as it did.
+    private func isTheOne(_ e: JournalEntry, at path: String) -> Bool {
+        guard let m = e.mark.flatMap(FileMark.init(text:)) else { return fm.fileExists(atPath: path) }
+        return m.matches(at: path) > 0
+    }
+    /// "notes.txt" and "Notes.txt" are one place on most disks. Then the name is not taken: it is the file itself.
+    private func onlyLetterCase(_ a: String, _ b: String) -> Bool {
+        a != b && a.lowercased() == b.lowercased() && FileMark.at(a).map { $0.matches(at: b) == 2 } ?? false
+    }
+    /// Whether the file is back where it was, as written down then or, for older changes, as the library knows it.
+    private func isBack(_ e: JournalEntry) -> Bool {
+        guard let m = e.mark.flatMap(FileMark.init(text:)) else { return isSame(e.fileID, at: e.src) }
+        return m.matches(at: e.src) > 0
+    }
+    /// Whether putting something at a path leaves it in the folders added to Sheaf. A folder that has been replaced by a link since
+    /// leads somewhere else.
+    private func staysInside(_ path: String) -> Bool {
+        var there = URL(fileURLWithPath: path).deletingLastPathComponent().standardizedFileURL
+        while there.path != "/", !fm.fileExists(atPath: there.path) { there = there.deletingLastPathComponent() }
+        let real = there.resolvingSymlinksInPath().path
+        let homes = ((try? store.roots()) ?? []).map(\.path).filter { FileOperator.isInside(path, $0) }
+        // Its folder was taken out of Sheaf since: then no link at all may be on the way.
+        guard !homes.isEmpty else { return real == there.path }
+        return homes.contains { r in
+            let home = URL(fileURLWithPath: r).resolvingSymlinksInPath().path
+            // Or the added folder itself is gone, and is made again.
+            return real == home || FileOperator.isInside(real, home) || (FileOperator.isInside(r, there.path) && !fm.fileExists(atPath: r))
+        }
+    }
+
     public struct TrashResult {
         public var txID: Int64 = 0
         public var trashed = 0
@@ -34,8 +89,12 @@ public final class FileOperator: @unchecked Sendable {
 
     /// Moves files to the Trash: never a permanent delete. Only files inside a folder added to Sheaf,
     /// one at a time and each journaled, so the whole step can be undone from History, and the files
-    /// can also be put back from the Trash in Finder.
-    public func trash(fileIDs: [Int64]) throws -> TrashResult {
+    /// can also be put back from the Trash in Finder. `seen` are the files as they were when the person said yes: one that is
+    /// another file by now, or was changed since, stays.
+    public func trash(fileIDs: [Int64], seen: [FileRecord] = []) throws -> TrashResult {
+        try alone { try trashNow(fileIDs, Dictionary(seen.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })) }
+    }
+    private func trashNow(_ fileIDs: [Int64], _ seen: [Int64: FileRecord]) throws -> TrashResult {
         let roots = try store.roots().map(\.path)
         let tx = try store.beginTransaction(planID: 0)
         var r = TrashResult(txID: tx)
@@ -46,11 +105,14 @@ public final class FileOperator: @unchecked Sendable {
             guard fm.fileExists(atPath: f.path, isDirectory: &isDir), !isDir.boolValue else {
                 r.problems.append("\(f.name) is no longer there."); continue
             }
-            guard roots.contains(where: { FileOperator.isInside(f.path, $0) }) else {
+            guard roots.contains(where: { FileOperator.isInside(f.path, $0) }), reallyInside(f.path, roots) else {
                 r.problems.append("\(f.name) is outside the folders added to Sheaf, so it was left alone."); continue
             }
+            guard isSame(f, at: f.path), seen[id].map({ $0.path == f.path && isSame($0, at: f.path) }) ?? true else {
+                r.problems.append("\(f.name) has changed since Sheaf read it, so it was left alone. Look at it again first."); continue
+            }
             seq += 1
-            let j = try store.appendJournal(txID: tx, seq: seq, op: "trash", fileID: id, src: f.path, dst: "")
+            let j = try store.appendJournal(txID: tx, seq: seq, op: "trash", fileID: id, src: f.path, dst: "", mark: FileMark.at(f.path)?.text)
             let out: URL
             do { out = try trashItem(URL(fileURLWithPath: f.path)) } catch {
                 try store.setJournalState(j, "failed")
@@ -98,6 +160,7 @@ public final class FileOperator: @unchecked Sendable {
         guard known.contains(where: { FileOperator.isInside(src, $0) }), FileOperator.isInside(dst, rootStd) else {
             throw OpRejected(reason: "Move would leave the folders you added to Sheaf")
         }
+        guard reallyInside(src, known) else { throw OpRejected(reason: "Its folder is now a link to somewhere else") }
         let rel = String(dst.dropFirst(rootStd.count + 1)).components(separatedBy: "/")
         var here = rootStd
         for (i, c) in rel.enumerated() {
@@ -126,7 +189,7 @@ public final class FileOperator: @unchecked Sendable {
         if let a = volume(src), let b = volume(existing.path), !a.isEqual(b) {
             throw OpRejected(reason: "The file is on a different disk from the destination")
         }
-        guard !fm.fileExists(atPath: dst), !claimed.contains(dst.lowercased()) else {
+        guard !fm.fileExists(atPath: dst) || onlyLetterCase(src, dst), !claimed.contains(dst.lowercased()) else {
             throw OpRejected(reason: "Something already exists at the destination")
         }
         // The deepest existing ancestor of the destination must really be inside the root
@@ -140,7 +203,8 @@ public final class FileOperator: @unchecked Sendable {
         }
     }
 
-    public func apply(planID: Int64) throws -> ApplyResult {
+    public func apply(planID: Int64) throws -> ApplyResult { try alone { try applyNow(planID) } }
+    private func applyNow(_ planID: Int64) throws -> ApplyResult {
         guard let plan = try store.plan(planID), plan.status == "proposed", let root = try store.root(plan.rootID) else {
             throw OpRejected(reason: "Plan is not available to apply")
         }
@@ -168,7 +232,7 @@ public final class FileOperator: @unchecked Sendable {
                 if let n = failAfterMoves, result.moved >= n { throw OpRejected(reason: "Simulated I/O failure") }
                 if let n = crashAfterMoves, result.moved >= n { throw SimulatedCrash() }
                 seq += 1
-                let j = try store.appendJournal(txID: tx, seq: seq, op: "move", fileID: op.fileID, src: op.src, dst: op.dst)
+                let j = try store.appendJournal(txID: tx, seq: seq, op: "move", fileID: op.fileID, src: op.src, dst: op.dst, mark: FileMark.at(op.src)?.text)
                 try fm.moveItem(atPath: op.src, toPath: op.dst)
                 try store.db.transaction {
                     try store.setJournalState(j, "done")
@@ -208,39 +272,74 @@ public final class FileOperator: @unchecked Sendable {
         return result
     }
 
-    /// A step that was started but never marked as finished: the disk says whether it happened.
+    /// A step that was started but never marked as finished: the disk says whether it happened. When the disk does not say, the step
+    /// stays open, and Undo tells the person instead of counting it as undone.
     private func settlePending(txID: Int64) throws {
         for e in try store.journal(txID: txID) where e.state == "pending" {
+            let mark = e.mark.flatMap(FileMark.init(text:))
+            func sure(_ path: String) -> Int { mark?.matches(at: path) ?? (fm.fileExists(atPath: path) ? 1 : 0) }
             switch e.op {
-            case "move" where fm.fileExists(atPath: e.dst) && !fm.fileExists(atPath: e.src):
-                try store.setJournalState(e.id, "done")
-                if let f = e.fileID { try store.updatePath(fileID: f, newPath: e.dst) }
-            case "mkdir" where fm.fileExists(atPath: e.dst):
-                try store.setJournalState(e.id, "done")
-            case "trash" where !fm.fileExists(atPath: e.src):
+            case "move":
+                let there = sure(e.dst), here = sure(e.src)
+                if there > here {
+                    try store.setJournalState(e.id, "done")
+                    if let f = e.fileID, try store.fileID(at: e.src) == f { try store.updatePath(fileID: f, newPath: e.dst) }
+                } else if here > there { try store.setJournalState(e.id, "failed") }      // it never moved
+            case "mkdir":
+                try store.setJournalState(e.id, fm.fileExists(atPath: e.dst) ? "done" : "failed")
+            case "trash":
+                if sure(e.src) > 0 { try store.setJournalState(e.id, "failed"); continue }
                 // It went to the Trash, but where in it was never written down. Look for it there.
-                guard let f = e.fileID, let rec = try store.file(f) else { continue }
-                if let at = inTrash(rec) {
+                guard let f = e.fileID, let rec = try store.file(f), rec.path == e.src else { continue }
+                if let at = inTrash(rec, mark) {
                     try store.db.run("UPDATE journal SET dst=? WHERE id=?", [.text(at), .int(e.id)])
                     try store.setJournalState(e.id, "done")
-                } else { try store.setJournalState(e.id, "failed") }
+                }
                 try store.setTrashed(fileID: f, true)
             default: break
             }
         }
     }
 
-    /// The Trash to look in. Tests point it elsewhere.
-    public var trashFolder: URL? = try? FileManager.default.url(for: .trashDirectory, in: .userDomainMask, appropriateFor: nil, create: false)
+    /// The Trash to look in. Tests point it elsewhere; otherwise it is the one of the disk the file was on.
+    public var trashFolder: URL?
 
-    /// Where a file is in the Trash, when there is exactly one there with its size, date and kind.
-    private func inTrash(_ f: FileRecord) -> String? {
-        guard let folder = trashFolder?.path, let names = try? fm.contentsOfDirectory(atPath: folder) else { return nil }
-        let same = names.map { folder + "/" + $0 }.filter { p in
-            guard (p as NSString).pathExtension.lowercased() == f.ext, let a = try? fm.attributesOfItem(atPath: p) else { return false }
-            return (a[.size] as? NSNumber)?.int64Value == f.size && abs(((a[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0) - f.mtime) < 1
-        }
+    /// Where a file is in the Trash. The very file when it was written down which one it was; for older changes the only one there with
+    /// its name, kind, size and date.
+    private func inTrash(_ f: FileRecord, _ mark: FileMark?) -> String? {
+        let disk = URL(fileURLWithPath: f.path).deletingLastPathComponent()
+        guard let folder = (trashFolder ?? (try? fm.url(for: .trashDirectory, in: .userDomainMask, appropriateFor: disk, create: false)))?.path,
+              let names = try? fm.contentsOfDirectory(atPath: folder) else { return nil }
+        let all = names.map { folder + "/" + $0 }
+        if let mark { return all.first { mark.matches(at: $0) == 2 } }
+        let stem = (f.name as NSString).deletingPathExtension
+        let same = all.filter { p in (p as NSString).pathExtension.lowercased() == f.ext && (p as NSString).lastPathComponent.hasPrefix(stem) && isSame(f, at: p) }
         return same.count == 1 ? same[0] : nil
+    }
+
+    /// Moves a file back to where it was: only the one that was moved, only to a free place, and only inside the added folders.
+    /// Nil when it is back, or else why it stays, in words.
+    private func bringBack(_ e: JournalEntry) -> String? {
+        let name = (e.src as NSString).lastPathComponent
+        guard !e.dst.isEmpty, isTheOne(e, at: e.dst), !fm.fileExists(atPath: e.src) || onlyLetterCase(e.src, e.dst) else {
+            return e.op == "trash" ? "Could not put back \(name): it is no longer in the Trash, or something else now has its name."
+                : "Could not restore \(name): it was moved or replaced after Sheaf organised it."
+        }
+        guard staysInside(e.src) else { return "Could not put back \(name): its old folder now leads somewhere else." }
+        do {
+            let parent = (e.src as NSString).deletingLastPathComponent
+            if !fm.fileExists(atPath: parent) { try fm.createDirectory(atPath: parent, withIntermediateDirectories: true) }
+            try fm.moveItem(atPath: e.dst, toPath: e.src)
+            return nil
+        } catch { return "Could not put back \(name): \(error.localizedDescription)" }
+    }
+    /// Writes down that a file is back. The library's record is the one that stands for its path, whatever number it has by now.
+    private func noteBack(_ e: JournalEntry) throws {
+        try store.db.transaction {
+            try store.setJournalState(e.id, "undone")
+            if e.op == "trash" { if let f = try store.fileID(at: e.src) { try store.setTrashed(fileID: f, false) } }
+            else if let f = try store.fileID(at: e.dst) { try store.updatePath(fileID: f, newPath: e.src) }
+        }
     }
 
     private func rollbackEntries(txID: Int64) throws -> RollbackResult {
@@ -248,52 +347,25 @@ public final class FileOperator: @unchecked Sendable {
         var res = RollbackResult()
         for e in try store.journal(txID: txID).reversed() where e.state == "done" {
             switch e.op {
-            case "move":
-                if fm.fileExists(atPath: e.dst) && !fm.fileExists(atPath: e.src) {
-                    let parent = (e.src as NSString).deletingLastPathComponent
-                    // One file that will not move must not keep the others from being put back.
-                    do {
-                        if !fm.fileExists(atPath: parent) { try fm.createDirectory(atPath: parent, withIntermediateDirectories: true) }
-                        try fm.moveItem(atPath: e.dst, toPath: e.src)
-                    } catch {
-                        res.problems.append("Could not put back \((e.src as NSString).lastPathComponent): \(error.localizedDescription)")
-                        continue
-                    }
-                    try store.db.transaction {
-                        try store.setJournalState(e.id, "undone")
-                        if let f = e.fileID { try store.updatePath(fileID: f, newPath: e.src) }
-                    }
-                    res.restored += 1
-                } else {
-                    res.problems.append("Could not restore \((e.src as NSString).lastPathComponent): it was moved or replaced after Sheaf organised it.")
-                }
-            case "trash":
-                if !e.dst.isEmpty, fm.fileExists(atPath: e.dst), !fm.fileExists(atPath: e.src) {
-                    let parent = (e.src as NSString).deletingLastPathComponent
-                    // One file that will not move must not keep the others from being put back.
-                    do {
-                        if !fm.fileExists(atPath: parent) { try fm.createDirectory(atPath: parent, withIntermediateDirectories: true) }
-                        try fm.moveItem(atPath: e.dst, toPath: e.src)
-                    } catch {
-                        res.problems.append("Could not put back \((e.src as NSString).lastPathComponent): \(error.localizedDescription)")
-                        continue
-                    }
-                    try store.db.transaction {
-                        try store.setJournalState(e.id, "undone")
-                        if let f = e.fileID { try store.setTrashed(fileID: f, false) }
-                    }
-                    res.restored += 1
-                } else {
-                    res.problems.append("Could not put back \((e.src as NSString).lastPathComponent): it is no longer in the Trash, or something else now has its name.")
-                }
+            case "move", "trash":
+                // It went back already, and Sheaf was stopped before it could write that down.
+                let already = !fm.fileExists(atPath: e.dst) && isBack(e)
+                // One file that will not move must not keep the others from being put back.
+                if !already, let why = bringBack(e) { res.problems.append(why); continue }
+                try noteBack(e)
+                res.restored += 1
             case "mkdir":
-                let contents = ((try? fm.contentsOfDirectory(atPath: e.dst)) ?? ["?"]).filter { $0 != ".DS_Store" }
-                if contents.isEmpty {
-                    try? fm.removeItem(atPath: e.dst + "/.DS_Store")
-                    if rmdir(e.dst) == 0 { try store.setJournalState(e.id, "undone") }
-                }
+                // Only Finder's own note about an empty folder may be in the way, and only when it is a file.
+                let note = e.dst + "/.DS_Store"
+                if (try? fm.contentsOfDirectory(atPath: e.dst)) == [".DS_Store"], FileMark.at(note) != nil { unlink(note) }
+                if rmdir(e.dst) == 0 { try store.setJournalState(e.id, "undone") }
             default: break
             }
+        }
+        // What nobody can tell is not undone.
+        for e in try store.journal(txID: txID) where e.state == "pending" && ["move", "trash"].contains(e.op) {
+            res.problems.append("\((e.src as NSString).lastPathComponent) was being moved when Sheaf was stopped, and it is not clear where it is. Look in "
+                + "“\(((e.src as NSString).deletingLastPathComponent as NSString).lastPathComponent)” and in \(e.op == "trash" ? "the Trash" : "“\(((e.dst as NSString).deletingLastPathComponent as NSString).lastPathComponent)”").")
         }
         return res
     }
@@ -301,30 +373,29 @@ public final class FileOperator: @unchecked Sendable {
     /// Whether one logged move can still be undone: the file is still where Sheaf put it
     /// (for the Trash: still in the Trash) and nothing else has taken its old place.
     public func canPutBack(_ e: JournalEntry) -> Bool {
-        e.state == "done" && ["move", "trash"].contains(e.op) && !e.dst.isEmpty && fm.fileExists(atPath: e.dst) && !fm.fileExists(atPath: e.src)
+        e.state == "done" && ["move", "trash"].contains(e.op) && !e.dst.isEmpty && isTheOne(e, at: e.dst) && (!fm.fileExists(atPath: e.src) || onlyLetterCase(e.src, e.dst)) && staysInside(e.src)
     }
 
     /// Puts one file back. Returns false (and changes nothing) when it can no longer be put back,
     /// for example after the Trash was emptied. When it was the last one, the whole change counts as undone.
     @discardableResult
-    public func putBack(txID: Int64, entryID: Int64) throws -> Bool {
+    public func putBack(txID: Int64, entryID: Int64) throws -> Bool { try alone { try putBackNow(txID, entryID) } }
+    private func putBackNow(_ txID: Int64, _ entryID: Int64) throws -> Bool {
         guard let e = try store.journal(txID: txID).first(where: { $0.id == entryID }), canPutBack(e) else { return false }
-        let parent = (e.src as NSString).deletingLastPathComponent
-        if !fm.fileExists(atPath: parent) { try fm.createDirectory(atPath: parent, withIntermediateDirectories: true) }
-        try fm.moveItem(atPath: e.dst, toPath: e.src)
-        try store.db.transaction {
-            try store.setJournalState(e.id, "undone")
-            if let f = e.fileID { if e.op == "trash" { try store.setTrashed(fileID: f, false) } else { try store.updatePath(fileID: f, newPath: e.src) } }
-        }
+        if let why = bringBack(e) { throw OpRejected(reason: why) }
+        try noteBack(e)
         let left = try store.journal(txID: txID).contains { ["move", "trash"].contains($0.op) && $0.state == "done" }
-        if !left, let tx = try store.transaction(txID), ["applied", "interrupted"].contains(tx.state) { _ = try rollback(txID: txID) }
+        if !left, let tx = try store.transaction(txID), ["applied", "interrupted", "rolled_back_partial"].contains(tx.state) { _ = try rollbackNow(txID) }
         return true
     }
 
     /// Undoes a transaction: every file goes back to its original path and folders
     /// Sheaf created are removed if they are empty.
-    public func rollback(txID: Int64) throws -> RollbackResult {
-        guard let tx = try store.transaction(txID), ["applied", "interrupted"].contains(tx.state) else {
+    public func rollback(txID: Int64) throws -> RollbackResult { try alone { try rollbackNow(txID) } }
+    private func rollbackNow(_ txID: Int64) throws -> RollbackResult {
+        // One that was undone only in part can be tried again: the drive may be back, or the folder open to Sheaf once more. And one
+        // that says it is still being made was cut short: whoever makes one holds the lock.
+        guard let tx = try store.transaction(txID), ["applied", "interrupted", "rolled_back_partial", "applying"].contains(tx.state) else {
             throw OpRejected(reason: "This change cannot be undone (already undone or still running)")
         }
         let res = try rollbackEntries(txID: txID)
@@ -338,6 +409,9 @@ public final class FileOperator: @unchecked Sendable {
     /// mid-way. The journal is reconciled with what is actually on disk and the
     /// transaction becomes "interrupted", which can then be undone like any other.
     public func recoverInterrupted() throws -> [Int64] {
+        // Another copy of Sheaf is at it right now, so nothing was cut short.
+        guard let lock = MoveLock(library: store.path, wait: 0) else { return [] }
+        defer { lock.release() }
         var found: [Int64] = []
         for tx in try store.transactions() where tx.state == "applying" {
             try settlePending(txID: tx.id)

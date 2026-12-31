@@ -7,10 +7,10 @@ app = "\n".join(p.read_text() for p in (root / "Sources").rglob("*.swift"))
 guide, setup, readme = read("docs/INSTALL.md"), read("Sources/SheafApp/Setup/OnboardingView.swift"), read("README.md")
 steps = guide[guide.index("## 4."):guide.index("## Updating")]
 others = {"History > Undo"}                      # a place in the app, not one label
+pages = ("README.md", "docs/INSTALL.md", "docs/MODELS.md", "docs/FAQ.md", "site/index.html", "site/docs.html", "site/faq.html")
 checks = {f"the app has something called {b}": b in app for b in re.findall(r"\*\*(.+?)\*\*", steps) if b not in others}
-start = re.search(r"\*\*Start\*\* \(([\d.]+ GB)", readme)[1]
-checks |= {
-    f"{p} gives the same size for the first download as the README": start in read(p) for p in ("docs/INSTALL.md", "docs/MODELS.md", "site/index.html", "site/docs.html")}
+checks |= {f"{p} asks for no download to start": not re.search(r"(needs? only|choose \*\*Start\*\*|<b>Start</b>\.).{0,60}GB", read(p)) for p in pages}
+checks |= {"the reader is in the app": all((root / "Resources/Reader" / f).stat().st_size > n for f, n in [("words.bin", 1e6), ("model.bin", 1e7), ("names.txt", 1e3)]) and "Resources/Reader" in read("scripts/make-app.sh")}
 checks |= {
     "no page still names a button that is gone": not any("Get the AI" in read(p) for p in ("README.md", "docs/INSTALL.md", "docs/MODELS.md", "site/docs.html", "site/privacy.html")),
     "the first screen says nothing is moved": "moved" in setup[setup.index("var folder"):][:3000] or "moves" in setup[setup.index("var folder"):][:3000],

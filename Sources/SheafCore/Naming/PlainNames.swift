@@ -15,6 +15,11 @@ extension Store {
         if plain, !label.isEmpty { all.insert(label.lowercased()) } else { all.remove(label.lowercased()) }
         if all != before { setSetting("plainLabels", all.sorted().joined(separator: "\n")) }
     }
+    /// The same for many new names at once.
+    func notePlainLabels(_ labels: [String]) {
+        let before = plainLabels(), all = before.union(labels.filter { !$0.isEmpty }.map { $0.lowercased() })
+        if all != before { setSetting("plainLabels", all.sorted().joined(separator: "\n")) }
+    }
     /// Gives a collection a better name than the plain one it had. Its colour and logo stay.
     func replacePlainName(_ id: Int64, was old: String, label: String, description: String, rationale: String) throws {
         try nameCluster(id, label: label, description: description, rationale: rationale)
@@ -43,7 +48,12 @@ extension ClusterEngine {
         let shared = sharedEntities.filter { s in !ownerNames.contains { $0.caseInsensitiveCompare(s) == .orderedSame } }
         let words = try? keywordName(members: members, sharedEntities: shared)
         if kind != "Related Files" { return (kind, words?.1 ?? "", words?.2 ?? "") }
-        if let words, ClusterEngine.isUseful(words.0, places: []), ClusterEngine.isTrue(words.0, ids: ids, kinds: kinds) { return words }
+        let good = words.map { ClusterEngine.isUseful($0.0, places: []) && ClusterEngine.isTrue($0.0, ids: ids, kinds: kinds) } ?? false
+        // What they plainly are ("Wedding"), then the words they share, a proper name first ("Bluefin Coffee").
+        // Two words that happen to be on many pages ("Pain Heel") make way for a common name sooner than a proper name does.
+        let proper = words.map { w in shared.first.map { w.0.localizedCaseInsensitiveContains($0) } ?? false } ?? false
+        if let common = commonName(members: members, loosely: !good || !proper) { return (common, words?.1 ?? "", words?.2 ?? "") }
+        if let words, good { return words }
         return (kind, words?.1 ?? "", words?.2 ?? "")
     }
 }

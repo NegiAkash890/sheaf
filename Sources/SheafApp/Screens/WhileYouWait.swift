@@ -16,7 +16,7 @@ struct WhileYouWait: View {
          "Press Space on any file to look inside it.",
          "\(state.quickShortcutLabel) opens Sheaf's search from any app.",
          "Nothing on your Mac moves until you say so, and every move can be undone.",
-         "Your files are read on this Mac. You could turn the Wi-Fi off once the AI is here."]
+         "Your files are read on this Mac, with the Wi-Fi on or off."]
     }
     /// One about this folder, then one about Sheaf, for as long as there are both.
     private var cards: [Card] {

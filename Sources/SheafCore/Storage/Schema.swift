@@ -160,6 +160,30 @@ enum Schema {
         """
         CREATE TABLE chapter_places(folder TEXT PRIMARY KEY, home TEXT NOT NULL, label TEXT NOT NULL, path TEXT NOT NULL);
         """,
+        // What was done, by change, and what is planned, by plan and file. Without these every look at History read all of it.
+        """
+        CREATE INDEX IF NOT EXISTS journal_tx ON journal(tx_id);
+        CREATE INDEX IF NOT EXISTS plan_ops_plan ON plan_ops(plan_id, file_id);
+        """,
+        // The word index is made again for a passage or a page only when its words change, not when its vector is saved in less room.
+        """
+        DROP TRIGGER chunks_fts_au;
+        CREATE TRIGGER chunks_fts_au AFTER UPDATE OF text ON chunks BEGIN
+            INSERT INTO chunks_fts(chunks_fts, rowid, text) VALUES ('delete', old.id, old.text);
+            INSERT INTO chunks_fts(rowid, text) VALUES (new.id, new.text); END;
+        DROP TRIGGER pages_fts_au;
+        CREATE TRIGGER pages_fts_au AFTER UPDATE OF text ON pages BEGIN
+            INSERT INTO pages_fts(pages_fts, rowid, text) VALUES ('delete', old.id, old.text);
+            INSERT INTO pages_fts(rowid, text) VALUES (new.id, new.text); END;
+        """,
+        // 1 for a file that is in its collection because Sheaf organised it into that collection's folder (see KeptFolders).
+        """
+        ALTER TABLE pins ADD COLUMN folder INTEGER NOT NULL DEFAULT 0;
+        """,
+        // Which file was moved, not only where (see FileMark). Empty for what was done before 0.2.0.
+        """
+        ALTER TABLE journal ADD COLUMN mark TEXT;
+        """,
     ]
 
     static func migrate(_ db: Database) throws {

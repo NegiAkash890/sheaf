@@ -75,7 +75,7 @@ struct SearchView: View {
                     }
                     .padding(.horizontal, Gap.page).padding(.top, Gap.item)
                 }
-                if state.hits.first?.wordsOnly == true {
+                if state.hits.first?.wordsOnly == true && !state.searching {
                     Label(state.settingUp ? "Matching exact words for now. Search by meaning starts when the AI finishes downloading."
                           : state.searchReady ? "Matching exact words while your files are being read. Search again afterwards to search by meaning too."
                           : "Matching exact words only. Set up the local AI in Settings to also search by meaning.", systemImage: "textformat.abc")
@@ -108,8 +108,12 @@ struct SearchView: View {
                         }
                         .padding(.horizontal, Gap.page).padding(.top, Gap.item)
                     }
+                    // Every row of a list is measured before the first is drawn, so a long answer comes in parts: the next part when
+                    // the end of this one comes into sight.
+                    let all = state.listedHits, key = state.hitsQuery + "|" + (state.scope ?? "") + "|" + (state.foundBy?.rawValue ?? "")
+                    let room = roomFor.key == key ? roomFor.rows : 24, words = self.words
                     List(selection: $state.selectedFileID) {
-                      ForEach(state.listedHits) { h in
+                      ForEach(all.prefix(room)) { h in
                         HStack(alignment: .top, spacing: Gap.inside) {
                             FileIcon(path: h.file.path, size: 40)
                             VStack(alignment: .leading, spacing: 3) {
@@ -139,7 +143,9 @@ struct SearchView: View {
                         .listRowSeparatorTint(Theme.hairline)
                         .tag(h.file.id)
                       }
-                      if state.hiddenHitCount > 0 {
+                      if room < all.count {
+                        Color.clear.frame(height: 1).listRowSeparator(.hidden).onAppear { roomFor = (key, room + 40) }.id(room)
+                      } else if state.hiddenHitCount > 0 {
                         // The ranking cuts off where files stop looking relevant; this lets the person go further.
                         HStack {
                             Spacer()
@@ -153,7 +159,7 @@ struct SearchView: View {
                         .buttonStyle(.sheafLink).padding(.vertical, 6)
                       }
                     }
-                    .listStyle(.plain).scrollContentBackground(.hidden).padding(.horizontal, Gap.item)
+                    .listStyle(.plain).scrollContentBackground(.hidden).listKeepsPlace("search-" + key).padding(.horizontal, Gap.item)
                     .contextMenu(forSelectionType: Int64.self) { ids in
                         FileMenu(ids: Array(ids))
                     } primaryAction: { ids in
@@ -172,6 +178,9 @@ struct SearchView: View {
         }
         .navigationTitle("Search")
     }
+
+    /// How many of the results are in the list so far, and of which search.
+    @Remembered("search.rows") private var roomFor: (key: String, rows: Int) = ("", 24)
 
     /// The words that were searched for, to mark in what was found. Short joining words are left alone.
     var words: [String] {

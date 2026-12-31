@@ -1,0 +1,4 @@
+- grout missing near the shower drain
+- kitchen cabinet door does not shut
+- paint drops on the window sill
+- bathroom tap still leaks

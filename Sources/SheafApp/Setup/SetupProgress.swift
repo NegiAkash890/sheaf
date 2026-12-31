@@ -34,19 +34,8 @@ struct SetupPill: View {
 
 /// What a folder holds as a stack of cloths: the more files of a kind, the thicker its band.
 struct KindBreakdown: View {
-    let files: [FileRecord]
+    let slices: [Glance.Slice]
     var height: CGFloat = 190
-
-    struct Slice: Identifiable { let kind: OverviewView.Kind; let count: Int; let bytes: Int64; var id: String { kind.rawValue } }
-
-    var slices: [Slice] {
-        let groups = Dictionary(grouping: files, by: OverviewView.kind)
-        return OverviewView.Kind.allCases.compactMap { k -> Slice? in
-            guard let l = groups[k], !l.isEmpty else { return nil }
-            return Slice(kind: k, count: l.count, bytes: l.reduce(Int64(0)) { $0 + $1.size })
-        }
-        .sorted { $0.count > $1.count }
-    }
 
     var body: some View {
         let all = slices
@@ -56,7 +45,7 @@ struct KindBreakdown: View {
         VStack(spacing: 4) {
             ForEach(all) { slice in
                 HStack(spacing: Gap.inside) {
-                    ClothFill(index: OverviewView.kindCloth[slice.kind] ?? 0)
+                    ClothFill(index: slice.kind.cloth)
                         .frame(maxWidth: .infinity)
                     HStack(spacing: Gap.small) {
                         Text(slice.kind.rawValue).lineLimit(1)

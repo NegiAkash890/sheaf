@@ -1,0 +1,12 @@
+import os, datetime
+# rename phone photos by the date they were taken, 2026-03-01_14-22.jpg
+folder = "photos"
+for name in sorted(os.listdir(folder)):
+    if not name.lower().endswith(".jpg"):
+        continue
+    path = os.path.join(folder, name)
+    t = datetime.datetime.fromtimestamp(os.path.getmtime(path))
+    new = os.path.join(folder, t.strftime("%Y-%m-%d_%H-%M") + ".jpg")
+    if not os.path.exists(new):
+        os.rename(path, new)
+# TODO same minute = skipped, add a counter

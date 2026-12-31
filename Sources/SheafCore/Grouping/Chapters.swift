@@ -42,7 +42,7 @@ public enum Facet: String, CaseIterable, Codable, Sendable {
     }
 
     private static func groups(_ pattern: String, _ s: String) -> [String]? {
-        guard let re = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive),
+        guard let re = Patterns.get(pattern, .caseInsensitive),
               let m = re.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)) else { return nil }
         return (1..<m.numberOfRanges).map { i in Range(m.range(at: i), in: s).map { String(s[$0]) } ?? "" }
     }
@@ -77,7 +77,7 @@ public enum Facet: String, CaseIterable, Codable, Sendable {
     /// "2023", or "2022-23" when a school or tax year is written out. Two different years say nothing.
     static func year(in s: String) -> String? {
         if let g = groups("(?<!\\d)((?:19|20)\\d\\d) ?[-–/ ] ?(\\d\\d(?:\\d\\d)?)(?!\\d)", s), let a = Int(g[0]), let b = Int(g[1].suffix(2)), (a + 1) % 100 == b { return "\(a)-" + g[1].suffix(2) }
-        guard let re = try? NSRegularExpression(pattern: "(?<!\\d)(?:19|20)\\d\\d(?!\\d)") else { return nil }
+        guard let re = Patterns.get("(?<!\\d)(?:19|20)\\d\\d(?!\\d)") else { return nil }
         let all = Set(re.matches(in: s, range: NSRange(s.startIndex..., in: s)).compactMap { Range($0.range, in: s).map { String(s[$0]) } })
         return all.count == 1 ? all.first : nil
     }
@@ -130,12 +130,12 @@ public struct ChapterBook: Codable, Equatable, Sendable {
         b.own += other.own.filter { !b.own.contains($0) }
         return b
     }
-    /// Divides one part anew. Files put by hand into chapters that came from the old way go with them; those in chapters the
-    /// person made stay.
+    /// Divides one part anew. Files put by hand into chapters that came from the old way, or beside them, are sorted again; those in
+    /// chapters the person made stay.
     public mutating func divide(_ path: [String], by facet: Facet?) {
         plan.change(path) { $0.by = facet; $0.inside = [:]; $0.settled = facet == nil }
         placed = placed.filter { _, p in
-            !(p.count > path.count && p.starts(with: path)) || own.contains { p.starts(with: $0) }
+            !p.starts(with: path) || own.contains { p.starts(with: $0) }
         }
     }
     public var isEmpty: Bool { plan.by == nil && plan.inside.isEmpty && placed.isEmpty && own.isEmpty }
@@ -164,8 +164,10 @@ public struct ChapterLine: Identifiable, Equatable, Sendable {
     /// Files of a divided chapter that do not say where they go.
     public let leftOver: Bool
     public let by: Facet?
-    /// Ways this chapter could be divided.
+    /// Ways this chapter could be divided. When it is divided already, the other ways.
     public let choices: [ChapterChoice]
+    /// There are chapters inside it, whoever made them.
+    public let divided: Bool
     /// Worth a question: large enough, dividable, and not answered yet.
     public let asks: Bool
     public var depth: Int { path.count + (leftOver ? 1 : 0) }
@@ -192,6 +194,36 @@ public enum Chapters {
             out.append(ChapterChoice(facet: facet, parts: parts, unsorted: files.count - covered))
         }
         return Array(out.prefix(most))
+    }
+
+    /// The way that suits these files without asking anyone: nearly all of them say where they go, into a few parts that are chapters
+    /// and not single files. What a person would name first comes first; the kind of file only when the papers say nothing better.
+    static func best(_ files: [Int64], facts: [Int64: [Facet: String]], used: Set<Facet>) -> Facet? {
+        guard files.count >= 8 else { return nil }
+        return choices(files, facts: facts, used: used, most: Facet.allCases.count).first { c in
+            let sorted = files.count - c.unsorted, largest = c.parts.map(\.count).max() ?? 0
+            if [.saved, .type].contains(c.facet), files.count < 15 { return false }
+            return sorted * 10 >= files.count * 7 && c.parts.count <= 12 && largest * 10 <= sorted * 9 && c.parts.filter { $0.count >= 2 }.count * 2 >= c.parts.count
+        }?.facet
+    }
+
+    /// The book as it is shown: where the person has said nothing, each part is divided in the way that suits it, two levels deep.
+    /// What they divided, put together or arranged by hand is as they left it.
+    public static func arranged(_ files: [Int64], facts: [Int64: [Facet: String]], book: ChapterBook) -> ChapterBook {
+        var b = book
+        func go(_ path: [String], _ files: [Int64], _ used: Set<Facet>) {
+            let here = b.plan.at(path)
+            func inside(_ p: [String]) -> Bool { p.count > path.count && p.starts(with: path) }
+            if here.by == nil {
+                guard path.count < 2, !here.settled, !b.own.contains(where: inside), !b.placed.values.contains(where: inside),
+                      let by = best(files, facts: facts, used: used) else { return }
+                b.plan.change(path) { $0.by = by }
+            }
+            guard let by = b.plan.at(path).by else { return }
+            for (part, list) in Dictionary(grouping: files.filter { facts[$0]?[by] != nil }, by: { facts[$0]![by]! }) { go(path + [part], list, used.union([by])) }
+        }
+        go([], files.filter { b.placed[$0] == nil }, [])
+        return b
     }
 
     static func inOrder(_ a: String, _ b: String, _ facet: Facet?) -> Bool {
@@ -223,12 +255,12 @@ public enum Chapters {
             let plan = book.plan.at(p), direct = here[p] ?? [], total = under(p).count
             let inner = all.filter { $0.count == p.count + 1 && $0.starts(with: p) }.sorted { inOrder($0.last ?? "", $1.last ?? "", plan.by) }
             let divided = !inner.isEmpty
-            let open = divided ? [] : choices(direct, facts: facts, used: used)
+            let open = choices(divided ? under(p) : direct, facts: facts, used: plan.by.map { used.union([$0]) } ?? used, most: divided ? 6 : 4)
             let rest = divided && !direct.isEmpty
-            out.append(ChapterLine(path: p, title: book.title(p), files: rest ? [] : direct, total: total, leftOver: false, by: plan.by, choices: open,
-                                   asks: !plan.settled && direct.count >= worthAsking && open.contains { asked.contains($0.facet) }))
+            out.append(ChapterLine(path: p, title: book.title(p), files: rest ? [] : direct, total: total, leftOver: false, by: plan.by, choices: open, divided: divided,
+                                   asks: !divided && !plan.settled && direct.count >= worthAsking && open.contains { asked.contains($0.facet) }))
             for c in inner { add(c, used: plan.by.map { used.union([$0]) } ?? used) }
-            if rest { out.append(ChapterLine(path: p, title: "Not sorted yet", files: direct, total: direct.count, leftOver: true, by: nil, choices: [], asks: false)) }
+            if rest { out.append(ChapterLine(path: p, title: "Not sorted yet", files: direct, total: direct.count, leftOver: true, by: nil, choices: [], divided: false, asks: false)) }
         }
         add([], used: [])
         return out
@@ -272,12 +304,30 @@ extension Store {
     /// What each file says about itself, for dividing a collection.
     public func facts(of files: [FileRecord]) -> [Int64: [Facet: String]] {
         var out: [Int64: [Facet: String]] = [:]
-        for f in files { out[f.id] = Facet.facts(of: f, page: (try? excerpt(fileID: f.id, maxChars: 1500)) ?? "") }
+        // For a whole library the pages are read in one go.
+        let pages = files.count > 300 ? excerpts(maxChars: 1500) : nil
+        func read(_ f: FileRecord) -> [Facet: String] {
+            let page = pages.map { $0[f.id] ?? "" } ?? ((try? excerpt(fileID: f.id, maxChars: 1500)) ?? "")
+            return Store.factsSeen.get("\(f.name)|\(f.mtime)", page) { Facet.facts(of: f, page: page) }
+        }
+        guard files.count > 8 else { for f in files { out[f.id] = read(f) }; return out }
+        // A few thousandths of a second each, and a plan asks about every file of a folder.
+        var all = [[Facet: String]](repeating: [:], count: files.count)
+        all.withUnsafeMutableBufferPointer { p in
+            let place = UncheckedBox(p.baseAddress!)
+            DispatchQueue.concurrentPerform(iterations: files.count) { place.value[$0] = read(files[$0]) }
+        }
+        for (f, a) in zip(files, all) { out[f.id] = a }
         return out
+    }
+    private static let factsSeen = Memo<[Facet: String]>()
+    /// The inside of a collection as it is shown: what the person arranged, and the way that suits the files for the rest.
+    public func arrangedBook(_ label: String, files: [FileRecord]) -> ChapterBook {
+        Chapters.arranged(files.map(\.id), facts: facts(of: files), book: chapterBook(label))
     }
     /// The folders a file's chapters stand for, inside the folder of its collection.
     func chapterFolders(of files: [FileRecord], label: String) -> (folders: [Int64: [String]], paths: [Int64: [String]]) {
-        let book = chapterBook(label)
+        let book = arrangedBook(label, files: files)
         guard !book.isEmpty else { return ([:], [:]) }
         let facts = facts(of: files)
         var out: [Int64: [String]] = [:], paths: [Int64: [String]] = [:]

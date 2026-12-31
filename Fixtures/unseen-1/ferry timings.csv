@@ -1,0 +1,6 @@
+from,to,departs,arrives,class,fare,note
+Port Blair,Havelock,08:00,09:30,premium,1450,report 60 min before
+Port Blair,Havelock,14:00,16:20,government boat,600,counter booking only
+Havelock,Neil Island,10:15,11:15,premium,1100,good for seniors
+Neil Island,Port Blair,15:30,17:00,premium,1450,last one of the day
+Neil Island,Port Blair,07:00,09:00,government boat,550,upper deck closed

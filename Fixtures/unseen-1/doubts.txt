@@ -1,0 +1,5 @@
+- COUNT(*) vs COUNT(column) -> second one ignores NULLs. ok cleared
+- why is my average wrong when integers are divided? multiply by 1.0
+- what is an index really, sir said "back page of a textbook". when does it become slower?
+- subquery or CTE, which one do they want in the test
+- dashboard tool keeps showing the date as text

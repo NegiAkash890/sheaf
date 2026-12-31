@@ -37,12 +37,31 @@ public final class RelationshipEngine: @unchecked Sendable {
             while j < n { sims.append(VectorMath.dot(vectors[i], vectors[j])); j += stride }
             skip = j - n
         }
-        sims.sort()
+        return line(sims)
+    }
+    private static func line(_ all: [Float]) -> Float {
+        let sims = all.sorted()
         let median = sims[sims.count / 2]
         let deviations = sims.map { abs($0 - median) }.sorted()
         let mad = deviations[deviations.count / 2]
         // The floor is low enough for EmbeddingGemma, whose similarities run lower than Nomic's.
         return min(0.9, max(Float(ProcessInfo.processInfo.environment["SHEAF_SIM_FLOOR"].flatMap(Double.init) ?? 0.42), median + 1.3 * 1.4826 * mad))
+    }
+
+    /// The same, for vectors in one block.
+    static func calibrate(_ t: VectorTable) -> Float {
+        let n = t.count
+        guard n >= 4 else { return 0.7 }
+        let pairs = n * (n - 1) / 2, stride = max(1, pairs / 60_000)
+        var sims: [Float] = []
+        sims.reserveCapacity(min(pairs, 60_000) + n)
+        var skip = 0
+        for i in 0..<(n - 1) {
+            var j = i + 1 + skip
+            while j < n { sims.append(t.dot(i, j)); j += stride }
+            skip = j - n
+        }
+        return line(sims)
     }
 
     /// A file's similarity to its k-th closest file, or -1 when there are fewer than k others.
@@ -60,77 +79,86 @@ public final class RelationshipEngine: @unchecked Sendable {
     /// If the library's overall similarity profile has shifted noticeably, every
     /// file is refreshed so all relationships use the same threshold.
     public func update(fileIDs requested: [Int64]) throws {
-        let vectors = try groupingVectors()
+        let table = try groupingTable()
         var fileIDs = requested
         let threshold: Float
         if let fixed = config.minSimilarity { threshold = fixed } else {
-            let fresh = RelationshipEngine.calibrate(vectors.map { $0.vector })
+            let fresh = RelationshipEngine.calibrate(table)
             if let old = store.setting("similarityThreshold").flatMap(Float.init), abs(old - fresh) <= 0.02 {
                 threshold = old
             } else {
                 threshold = fresh
                 store.setSetting("similarityThreshold", String(fresh))
-                fileIDs = vectors.map { $0.id }
+                fileIDs = table.ids
             }
         }
-        let byID = Dictionary(uniqueKeysWithValues: vectors.map { ($0.id, $0.vector) })
-        // Each file's similarity to its k-th closest file, for the "each other's closest" test. Worked out only
-        // for the files being updated and the few they link to: one new file compares about 13 files with the
-        // library, not every file with every other.
-        var known: [Int64: Float] = [:]
-        func kth(_ id: Int64) -> Float {
-            if let s = known[id] { return s }
-            guard let v = byID[id] else { return 0 }
-            let s = RelationshipEngine.kthSimilarity(of: id, v, among: vectors, k: config.mutualK)
-            known[id] = s
-            return s
-        }
+        // Each file's closest files, and its similarity to its k-th closest for the "each other's closest" test. Worked out only for
+        // the files being updated and then for the few they link to, many at a time.
+        let k = config.mutualK, most = config.maxPerFile
+        var near: [Int: VectorTable.Near] = [:]
+        let mine = fileIDs.compactMap { table.row[$0] }
+        for (r, n) in zip(mine, table.nearest(mine, k: k, line: threshold, most: most)) { near[r] = n }
+        var others = Set<Int>()
+        for n in near.values { for b in n.best where near[b.row] == nil { others.insert(b.row) } }
+        let rest = others.sorted()
+        for (r, n) in zip(rest, table.nearest(rest, k: k, line: threshold, most: 0)) { near[r] = n }
+        // The same pair can come out a hair apart, depending on which of the two was asked about.
+        let hair: Float = 0.00001
+
         let entityIndex = try store.entityIndex()
         let names = try store.entityNames()
-        let n = max(vectors.count, 1)
+        let n = max(table.count, 1)
+        // A name found in many files links everything to everything and says nothing about any one pair, so only reasonably rare
+        // names create relationships.
+        let limit = n >= 20 ? max(6, Int(config.commonEntityShare * Double(n) / 7)) : max(2, n / 2)
         var entitiesOf: [Int64: [Int64]] = [:]
-        for (e, fs) in entityIndex { for f in fs { entitiesOf[f, default: []].append(e) } }
+        for (e, fs) in entityIndex where fs.count >= 2 && (fs.count <= limit || n < 6) { for f in fs { entitiesOf[f, default: []].append(e) } }
+        // One file after another: what a file was tied to goes, and it picks its own ties. So of any two files, the one that comes later
+        // decides whether they are tied. When all files are done, only its pick is written, instead of also the one that would go again.
+        let everything = fileIDs.count >= table.count && Set(fileIDs).isSuperset(of: table.ids)
+        var turn: [Int64: Int] = [:]
+        if everything { for (i, id) in fileIDs.enumerated() { turn[id] = i } }
 
         try store.db.transaction {
+            if everything { try store.db.run("DELETE FROM relationships") }
             for id in fileIDs {
-                try store.deleteRelationships(fileID: id)
-                guard let v = byID[id] else { continue }
+                if !everything { try store.deleteRelationships(fileID: id) }
+                guard let r = table.row[id], let own = near[r] else { continue }
+                let now = turn[id] ?? 0
+                func undoneLater(_ other: Int64) -> Bool { everything && (turn[other] ?? -1) > now }
 
-                var sims: [(Int64, Float)] = []
-                for o in vectors where o.id != id {
-                    let s = VectorMath.dot(v, o.vector)
-                    if s >= threshold { sims.append((o.id, s)) }
-                }
-                for (o, s) in sims.sorted(by: { $0.1 > $1.1 }).prefix(config.maxPerFile) {
+                for b in own.best where !undoneLater(table.ids[b.row]) {
                     // Only a pair that are among each other's closest files counts fully. A generic file
                     // ("notes.txt") is close to many files without any of them being close to it, and
                     // would otherwise tie unrelated groups together.
-                    let mutual = s >= kth(o) && s >= kth(id)
-                    let w = mutual ? s : s - 0.06
-                    try store.upsertRelationship(id, o, kind: "semantic", weight: Double(w),
-                                                 explanation: "Their content is \(Int((s * 100).rounded()))% similar in meaning.")
+                    let mutual = b.s + hair >= (near[b.row]?.kth ?? 0) && b.s + hair >= own.kth
+                    let w = mutual ? b.s : b.s - 0.06
+                    try store.upsertRelationship(id, table.ids[b.row], kind: "semantic", weight: Double(w),
+                                                 explanation: "Their content is \(Int((b.s * 100).rounded()))% similar in meaning.")
                 }
 
                 var shared: [Int64: [(name: String, idf: Double)]] = [:]
                 for e in entitiesOf[id] ?? [] {
                     let fs = entityIndex[e] ?? []
-                    // A name found in many files links everything to everything and says nothing
-                    // about any one pair, so only reasonably rare names create relationships.
-                    let limit = n >= 20 ? max(6, Int(config.commonEntityShare * Double(n) / 7)) : max(2, n / 2)
-                    guard fs.count >= 2, fs.count <= limit || n < 6 else { continue }
                     let idf = log(1 + Double(n) / Double(fs.count))
                     for o in fs where o != id { shared[o, default: []].append((names[e] ?? "?", idf)) }
                 }
+                guard !shared.isEmpty else { continue }
                 let norm = 2 * log(1 + Double(n))
-                let strongest = shared.sorted { a, b in a.value.reduce(0) { $0 + $1.idf } > b.value.reduce(0) { $0 + $1.idf } }
-                for (o, list) in strongest.prefix(config.maxPerFile) {
-                    let w = min(1, list.reduce(0) { $0 + $1.idf } / norm)
-                    let top = list.sorted { $0.idf > $1.idf }.prefix(4).map { $0.name }
-                    try store.upsertRelationship(id, o, kind: "entity", weight: w,
+                let sums = shared.map { (o: $0.key, sum: $0.value.reduce(0) { $0 + $1.idf }, list: $0.value) }
+                for item in sums.sorted(by: { ($0.sum, $1.o) > ($1.sum, $0.o) }).prefix(config.maxPerFile) where !undoneLater(item.o) {
+                    let top = item.list.sorted { $0.idf > $1.idf }.prefix(4).map { $0.name }
+                    try store.upsertRelationship(id, item.o, kind: "entity", weight: min(1, item.sum / norm),
                                                  explanation: "Both mention \(top.joined(separator: ", ")).")
                 }
             }
         }
+    }
+
+    /// The vectors grouping uses, as one block.
+    func groupingTable() throws -> VectorTable {
+        guard ProcessInfo.processInfo.environment["SHEAF_CLUSTER_VEC"] == "1" else { return try store.groupingTable() }
+        return VectorTable(try groupingVectors())
     }
 
     /// The vectors grouping uses: the grouping (clustering) vectors when nearly every file has one,
@@ -149,7 +177,7 @@ public final class RelationshipEngine: @unchecked Sendable {
     public func rebuildAll() throws {
         try store.db.run("DELETE FROM relationships")
         try store.db.run("DELETE FROM settings WHERE key='similarityThreshold'")
-        try update(fileIDs: try store.fileVectors().map { $0.id })
+        try update(fileIDs: try store.vectorTable().ids)
     }
 
     /// Combined strength per file pair, used for clustering and the graph view.

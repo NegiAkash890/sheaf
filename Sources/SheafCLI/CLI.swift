@@ -36,13 +36,14 @@ struct CLI {
             let ai = await AIConfig.makeClient(store: store)
             if ProcessInfo.processInfo.environment["SHEAF_EMBED_MODEL"] == nil {
                 let n = await AIConfig.reconcileVectors(store: store, client: ai)
-                if n > 0 { print("embedding model changed: \(n) files queued to be read again") }
+                if n > 0 { print("another reader: the vectors of \(n) files were made again"); try RelationshipEngine(store: store).rebuildAll() }
             }
             store.setSetting("summariseEverything", a.contains("--thorough") ? "1" : "0")
             let t0 = Date()
             let s = await Indexer(store: store, ai: ai).indexPending(progress: { p in
                 if !p.current.isEmpty { print("[\(p.done + 1)/\(p.total)] \(p.current)") }
             })
+            Stage.report.forEach { print($0) }
             print(String(format: "looking at pictures %.0fs, reading %.0fs, embedding %.0fs", s.lookSeconds, s.readSeconds, s.embedSeconds))
             for x in s.slowest.sorted(by: { $0.seconds > $1.seconds }).prefix(6) { print(String(format: "  slow: %.1fs  %@", x.seconds, x.name)) }
             print("of which identical copies reused: \(s.reusedCopies), known by name only: \(s.nameOnly)")
@@ -146,6 +147,28 @@ struct CLI {
             let ai = await AIConfig.makeClient(store: store)
             let cs = try await ClusterEngine(store: store, ai: ai).recluster()
             print("groups: \(cs.count)")
+        case "kind":
+            // What the writing model in use takes each name for: `kind "Riya Kapoor" Pune`.
+            let v = EntityVerifier(store: store, ai: await AIConfig.makeClient(store: store))
+            for n in a { print("\(n)\t\(await v.ask(n) ?? "-")") }
+        case "make-room":
+            // What the app does by itself after an update: vectors packed, a copy of the library as it was, the file written anew.
+            let n = store.packOldVectors()
+            print("vectors packed: \(n), file written anew: \(store.giveBackSpace())")
+        case "dispatch":
+            // What a dispatch folder would hold. Nothing is copied.
+            let r = DispatchRequest.read(a.joined(separator: " "), collections: try store.clusters().map { ($0.id, $0.label) })
+            print("\(r.name)\(r.isUsual ? " (the usual papers)" : "")")
+            for d in await DispatchFinder(store: store, ai: await AIConfig.makeClient(store: store)).find(r) {
+                print("\(d.need.title), up to \(d.need.most): \(d.picked.count) of \(d.files.count)")
+                for f in d.files.prefix(12) { print("  \(d.picked.contains(f.id) ? "x" : "-") \(f.name)") }
+            }
+        case "name-again":
+            // As "Name the collections again" in Settings: new names from the writing model in use. Names typed by hand stay.
+            let ai = await AIConfig.makeClient(store: store), engine = ClusterEngine(store: store, ai: ai), t0 = Date()
+            let n = try engine.dropGivenNames()
+            _ = try await engine.nameUnnamed()
+            print("\(n) collections named by \(ai.chatModel) in \(Int(Date().timeIntervalSince(t0))) s")
         case "rebuild":
             let ai = await AIConfig.makeClient(store: store)
             try RelationshipEngine(store: store).rebuildAll()

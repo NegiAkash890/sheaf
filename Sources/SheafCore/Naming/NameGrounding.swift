@@ -24,6 +24,32 @@ enum NameGrounding {
         s.lowercased().split(whereSeparator: { !$0.isLetter }).map(String.init).filter { $0.count >= 3 }
     }
 
+    /// A year in a suggested name that is neither on the page nor in the name the file has: writing models make them up ("Budget 2024").
+    /// The rest of the name stays. "2024-25" stands on "2024", "FY 24-25" or "14/03/24".
+    static func withoutInventedYears(_ name: String, page: String, fileName: String) -> String {
+        guard enabled else { return name }
+        let have = page + " " + fileName
+        func said(_ year: String) -> Bool {
+            if have.contains(year) { return true }
+            // Written short on the page: 14/03/24, Mar '24, FY24-25.
+            return have.range(of: "(?:[/.'’-]|FY\\s?|AY\\s?)" + year.suffix(2) + "(?!\\d)", options: [.regularExpression, .caseInsensitive]) != nil
+        }
+        guard let r = try? NSRegularExpression(pattern: "(?<!\\d)((?:19|20)\\d\\d)(?:\\s?[-–/]\\s?(?:(?:19|20)?\\d\\d))?(?!\\d)") else { return name }
+        var out = name, cut = false
+        for m in r.matches(in: name, range: NSRange(name.startIndex..., in: name)).reversed() {
+            guard let y = Range(m.range(at: 1), in: name), let all = Range(m.range, in: name), !said(String(name[y])) else { continue }
+            out.removeSubrange(out.index(out.startIndex, offsetBy: name.distance(from: name.startIndex, to: all.lowerBound))..<out.index(out.startIndex, offsetBy: name.distance(from: name.startIndex, to: all.upperBound)))
+            cut = true
+        }
+        guard cut else { return name }
+        // What it leaves behind: "Budget ()", "Report for", "Trip - ".
+        out = out.replacingOccurrences(of: "\\(\\s*\\)|\\[\\s*\\]", with: " ", options: .regularExpression)
+            .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression).trimmingCharacters(in: CharacterSet(charactersIn: " -–_,"))
+        // "Report for June" loses the month with its year, and then the "for".
+        for _ in 0..<3 { out = out.replacingOccurrences(of: "(?i)\\s+(for|of|in|from|the|year|fy|ay|january|february|march|april|may|june|july|august|september|october|november|december)$", with: "", options: .regularExpression) }
+        return out.trimmingCharacters(in: CharacterSet(charactersIn: " -–_,"))
+    }
+
     static func mostlyLatin(_ s: String) -> Bool {
         var letters = 0, latin = 0
         for u in s.unicodeScalars where CharacterSet.letters.contains(u) { letters += 1; if u.value < 0x250 { latin += 1 } }

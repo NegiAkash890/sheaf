@@ -82,11 +82,11 @@ final class AppState: ObservableObject {
     }
     /// Who People shows, which book is open in Collections (-1 is "Not in a collection") and which folder in Library. They are kept
     /// here, not in the screens, so Back returns to them.
-    @Published var openName: Int64? { didSet { if oldValue != openName { navChanged(place { $0.openName = oldValue }) } } }
-    @Published var openBook: Int64? { didSet { if oldValue != openBook { navChanged(place { $0.openBook = oldValue }) } } }
+    @Published var openName: Int64? { didSet { if oldValue != openName { startsAtTop(openName.map { "name-\($0)" }); navChanged(place { $0.openName = oldValue }) } } }
+    @Published var openBook: Int64? { didSet { if oldValue != openBook { startsAtTop(openBook.map { "book-\($0)" }); navChanged(place { $0.openBook = oldValue }) } } }
     /// The collection on the Canvas. It stays when you leave, so the Canvas is as you left it.
     @Published var openCanvas: Int64? { didSet { if oldValue != openCanvas { navChanged(place { $0.openCanvas = oldValue }) } } }
-    @Published var openFolder: String? { didSet { if oldValue != openFolder { navChanged(place { $0.openFolder = oldValue }) } } }
+    @Published var openFolder: String? { didSet { if oldValue != openFolder { startsAtTop(openFolder.map { "library-" + $0 }); navChanged(place { $0.openFolder = oldValue }) } } }
     /// Who People should open on, when they were asked for by name.
     @Published var focusName: Int64?
     /// What ">" can jump to. See prepareOffers.
@@ -172,8 +172,12 @@ final class AppState: ObservableObject {
             if graphPath != here.graphPath { graphPath = here.graphPath }
         }
         steps.update(moved)
+        for (old, to) in known where old != to { for k in ["book-", "library-book-", "canvas-"] { LeftOff.shared.rename(k + "\(old)", to: k + "\(to)") } }
         navBefore = navBefore.map(moved)
     }
+
+    /// What is opened anew starts at the top; on the way back it is where it was left.
+    private func startsAtTop(_ key: String?) { if !navigating, let key { LeftOff.shared.forget(key) } }
 
     /// Several changes made together (say, a group and the screen it opens) count as one step.
     private func navChanged(_ before: NavPlace) {
@@ -238,7 +242,34 @@ final class AppState: ObservableObject {
     private(set) var filesRevision = 0
     private(set) var clustersRevision = 0
     @Published var files: [FileRecord] = [] { didSet { filesRevision &+= 1 } }
-    @Published var allFiles: [Int64: FileRecord] = [:]
+    @Published var allFiles: [Int64: FileRecord] = [:] { didSet { everyRevision &+= 1 } }
+    private var everyRevision = 0
+    private let glanceKept = Kept<Int, Glance>(), waitingKept = Kept<Int, Int>()
+    /// Counts and short lists of the files on screen.
+    var glance: Glance { glanceKept.get(filesRevision) { Glance(files) } }
+
+    /// Where each file on screen is, by collection: asked for every row of every list.
+    private let homesKept = Kept<Int, [Int64: Int]>(), looseKept = Kept<[Int], Int>()
+    private var homes: [Int64: Int] {
+        homesKept.get(clustersRevision) {
+            var out: [Int64: Int] = [:]
+            for (i, c) in clusters.enumerated() { for f in c.memberIDs where out[f] == nil { out[f] = i } }
+            return out
+        }
+    }
+    /// Files in the collections on screen.
+    var placedCount: Int { homes.count }
+    /// Files that were read and are in no collection.
+    var looseCount: Int {
+        looseKept.get([filesRevision, clustersRevision]) { let h = homes; return glance.read.reduce(0) { $0 + (h[$1.id] == nil ? 1 : 0) } }
+    }
+    /// The collections that are easiest to make a first folder of.
+    var easyToOrganise: [Cluster] {
+        easyKept.get([everyRevision, clustersRevision]) { FirstSteps.easyToOrganise(clusters, paths: allFiles.mapValues(\.path)) }
+    }
+    private let easyKept = Kept<[Int], [Cluster]>()
+    /// Lists the screens have worked out. Kept here, because a screen forgets everything when another is opened.
+    let groupsCache = GroupsCache(), nodeCache = NodeCache(), offersKept = Kept<String, [QuickOffer]>()
     @Published var selectedRoot: Int64?
     /// The "Report a Problem" sheet, and a crash from last time waiting to be reported or dismissed.
     @Published var reportingProblem = false
@@ -267,7 +298,13 @@ final class AppState: ObservableObject {
             }
         }
     }
-    @Published var busy = false
+    @Published var busy = false {
+        didSet {
+            guard oldValue, !busy, newsWaiting else { return }
+            newsWaiting = false
+            if !cancelFlag { readNews() }
+        }
+    }
     /// The last run was cut short (quit, crash, sleep, Stop) and this one carries on from it.
     @Published var resumedRun = false
     /// Files read so far in the current reading pass, before they are saved in a batch.
@@ -311,7 +348,8 @@ final class AppState: ObservableObject {
     @Published var previewURL: URL?
     /// Bumped by Find (⌘F) so the search field opens and takes the cursor, from any screen.
     @Published var searchTick = 0
-    @Published var relationships: [Relationship] = []
+    @Published var relationships: [Relationship] = [] { didSet { tiesRevision &+= 1 } }
+    private var tiesRevision = 0
 
     @Published var ollamaRunning = false
     @Published var installedModels: [String] = []
@@ -337,7 +375,12 @@ final class AppState: ObservableObject {
     @Published var pullError: String?
     @Published var embedModel = ""
 
-    @Published var query = ""
+    /// What is typed in the search fields. See Typing.
+    let typing = Typing()
+    var query: String {
+        get { typing.query }
+        set { if typing.query != newValue { typing.query = newValue } }
+    }
     @Published var hits: [SearchHit] = [] { didSet { moreShown = 0 } }
     /// How many of the weaker matches "Show more" has revealed.
     @Published var moreShown = 0
@@ -368,15 +411,26 @@ final class AppState: ObservableObject {
     @Published var scope: String?
 
     @Published var planID: Int64?
-    @Published var planOps: [PlanOp] = []
-    @Published var planFolders: [PlanFolder] = []
+    @Published var planOps: [PlanOp] = [] { didSet { planRevision &+= 1 } }
+    @Published var planFolders: [PlanFolder] = [] { didSet { planRevision &+= 1 } }
+    private(set) var planRevision = 0
+    /// The plan sorted into folders, as the Organise screen last drew it. A screen forgets everything when another is opened.
+    var planLayout: (key: [Int], layout: OrganiseView.Layout)?
+    var planKey: [Int] { [planRevision, clustersRevision] }
     /// Files Sheaf thinks belong in groups the user has shaped by hand.
     @Published var suggestions: [GroupSuggestion] = []
+    /// Set to open Dispatch.
+    @Published var dispatching: DispatchStart?
+    /// The collection whose copies are looked through, and the files that are given names.
+    @Published var copying: Cluster?
+    @Published var naming: NamingStart?
+    /// What could be put in order in the collections that were opened.
+    @Published var tidy: [Int64: Tidy] = [:]
     /// A group that Groups should open and scroll to.
     @Published var focusGroup: Int64?
     /// When set, Library lists only this group's files.
     @Published var libraryGroup: Int64? {
-        didSet { if oldValue != libraryGroup { navChanged(place { $0.libraryGroup = oldValue }) } }
+        didSet { if oldValue != libraryGroup { startsAtTop(libraryGroup.map { "library-book-\($0)" }); navChanged(place { $0.libraryGroup = oldValue }) } }
     }
     /// The file under the pointer, so Space can preview it without a click first.
     var hoveredFileID: Int64?
@@ -401,9 +455,11 @@ final class AppState: ObservableObject {
         firstSteps = isSample ? FirstSteps(done: Set(FirstStep.allCases), established: true) : store.firstSteps()
         interrupted = (sample || shotSample) ? [] : ((try? FileOperator(store: store).recoverInterrupted()) ?? [])
         if !isSample {
-            watcher = FolderWatcher { [weak self] paths in
-                guard let self, self.ownChanges.newsIn(paths, under: self.roots.map(\.path)) else { return }
-                self.foldersChanged()
+            watcher = FolderWatcher { [weak self] paths, more in
+                guard let self else { return }
+                let news = self.ownChanges.news(paths, under: self.roots.map(\.path))
+                guard more || !news.isEmpty else { return }
+                self.foldersChanged(more ? nil : news)
             }
             // A drive that comes back is looked at again, and one that leaves is shown as not connected.
             for name in [NSWorkspace.didMountNotification, NSWorkspace.didUnmountNotification] {
@@ -413,13 +469,19 @@ final class AppState: ObservableObject {
             }
             applyShortcut()
         }
+        // Read here and now, so the first thing the window shows is your books. A very large library follows a moment later.
+        roots = (try? store.roots()) ?? []
+        if store.fileCount() < 20_000 { firstLook() }
         reload()
         if !isSample {
             // Back from System Settings, perhaps with Apple Intelligence turned on; or macOS has finished getting it.
             NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.checkApple() }
             }
-            Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in Task { @MainActor in if self?.waitingForApple == true { self?.checkApple() } } }
+            Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in Task { @MainActor in if self?.waitingForApple == true { self?.checkApple() } } }.tolerance = 30
+            NotificationCenter.default.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.restSoon() }
+            }
         }
         // Diagnostics: SHEAF_SECTION=Graph opens straight on one screen so each can be profiled alone.
         if let name = ProcessInfo.processInfo.environment["SHEAF_SECTION"], let sec = Section(rawValue: name) { section = sec }
@@ -433,10 +495,88 @@ final class AppState: ObservableObject {
                 }
             }
         }
+        // Known without asking anyone, so nothing has to wait for the model server to answer.
+        if AIConfig.readsByItself(store: store) { ai.embedModel = WordReader.name; embedModel = WordReader.name }
+        followFolders()
+        // What came, went or changed while Sheaf was closed. The look itself is a fraction of a second, and runs aside.
+        if !isSample, watchFolders, !roots.isEmpty { foldersChanged(after: 1) }
+        checkOldNames()
+        makeRoom()
         Task {
             await refreshAI()
+            // The writing model that was chosen needs its server. Nothing else starts it when Sheaf reads by itself.
+            if !isSample, readsByItself, needsOllama, !ollamaRunning, findOllamaBinary() != nil {
+                startOllama()
+                for _ in 0..<15 where !ollamaRunning { try? await Task.sleep(for: .seconds(1)); await refreshAI(reconcile: false) }
+            }
             guard !isSample, !dropProgramFiles() else { return }
             resumeNaming(); readPhotos()
+        }
+    }
+
+    /// What was organised with an earlier version, or changed while Sheaf was closed, is shown the way it stands in its folder.
+    private func followFolders() {
+        guard !isSample else { return }
+        let store = self.store
+        Task {
+            guard await Task.detached(priority: .userInitiated, operation: { (try? store.followKeptFolders()) ?? false }).value else { return }
+            graphRevision += 1; chaptersRevision += 1
+            reload()
+        }
+    }
+
+    /// A minute after Sheaf was last in front, it gives back the memory that only makes the next thing quick.
+    private func restSoon() {
+        resting?.cancel()
+        resting = Task {
+            try? await Task.sleep(for: .seconds(60), tolerance: .seconds(15))
+            guard !Task.isCancelled, !NSApp.isActive, !busy, !scanning, !changingFiles else { return }
+            await rest()
+        }
+    }
+    func rest() async {
+        let store = self.store
+        QuickLookThumbs.shared.rest()
+        await Task.detached(priority: .utility) {
+            store.forgetVectors(); SemanticSearch.rest(store); WordReader.shared?.rest()
+            malloc_zone_pressure_relief(nil, 0)
+        }.value
+        warmedAt = .distantPast
+    }
+    private var resting: Task<Void, Never>?
+
+    /// Makes the library smaller, while Sheaf is open but nobody is looking at it: vectors of an earlier version first, then the room
+    /// that is left over in the file.
+    private func makeRoom() {
+        guard !isSample else { return }
+        let store = self.store
+        Task {
+            try? await Task.sleep(for: .seconds(20))
+            await Task.detached(priority: .background) { store.packOldVectors() }.value
+            let own = ProcessInfo.processInfo.environment["SHEAF_DB"] == nil
+            if own, !files.isEmpty { UserDefaults.standard.set(true, forKey: "libraryHadFiles") }
+            for _ in 0..<240 {
+                if !NSApp.isActive, !busy, !changingFiles, !scanning {
+                    await Task.detached(priority: .background) { store.giveBackSpace() }.value
+                    // Once a week, whether the library is whole. Damage deep inside shows itself only when that page is needed.
+                    if own, await Task.detached(priority: .background, operation: { store.isDamaged(every: 7) }).value {
+                        UserDefaults.standard.set(true, forKey: "libraryDamaged")
+                        alert = "Sheaf found damage in its library. Your files are fine. Quit Sheaf and open it again, and it offers to start a fresh one."
+                    }
+                    return
+                }
+                try? await Task.sleep(for: .seconds(30), tolerance: .seconds(15))
+            }
+        }
+    }
+
+    /// Looks over the names in the library when there are new ones since last time. It used to hold up the window.
+    private func checkOldNames() {
+        guard !isSample else { return }
+        let store = self.store
+        Task {
+            let n = await Task.detached(priority: .utility) { store.correctEntityTypesIfNeeded() }.value
+            if n > 0 { namesRevision += 1; graphRevision += 1 }
         }
     }
 
@@ -456,7 +596,13 @@ final class AppState: ObservableObject {
     private static func openStore(_ path: String) -> Store {
         while true {
             let problem: String
-            do { return try Store(path: path) } catch { problem = "\(error)" }
+            // The names in it are checked once the window is there.
+            // A library that was found damaged while Sheaf was open, or that lost all it had: an empty file would open as a new library.
+            let size = (try? FileManager.default.attributesOfItem(atPath: path)[.size] as? NSNumber)?.int64Value
+            let d = UserDefaults.standard, own = ProcessInfo.processInfo.environment["SHEAF_DB"] == nil
+            let blank = own && size == 0 && d.bool(forKey: "libraryHadFiles")
+            if blank || (own && d.bool(forKey: "libraryDamaged")) { d.set(false, forKey: "libraryDamaged"); problem = blank ? "The library is empty." : "A check found damage in it." }
+            else { do { return try Store(path: path, correctNames: false) } catch { problem = "\(error)" } }
             let a = NSAlert()
             a.messageText = "Sheaf could not open its library"
             a.informativeText = "Your files are fine. Another copy of Sheaf may be open, or the library may be damaged. Starting fresh keeps the old library beside the new one and reads your folders again.\n\n\(problem)"
@@ -466,6 +612,7 @@ final class AppState: ObservableObject {
             switch a.runModal() {
             case .alertFirstButtonReturn: continue
             case .alertThirdButtonReturn:
+                UserDefaults.standard.set(false, forKey: "libraryHadFiles")
                 let stamp = Int(Date().timeIntervalSince1970)
                 for ext in ["", "-wal", "-shm"] { try? FileManager.default.moveItem(atPath: path + ext, toPath: "\(path).old-\(stamp)\(ext)") }
             default: exit(0)
@@ -497,28 +644,61 @@ final class AppState: ObservableObject {
         foldersChanged()
     }
 
-    /// Something changed on disk. Wait for the burst of changes to settle, then rescan
-    /// (read-only) and read whatever is new.
-    private func foldersChanged() {
+    /// What changed since the last look, and whether only a look at the whole folder will do.
+    private var changedPaths = Set<String>(), wholeLook = false
+
+    /// Something changed on disk. Wait a moment for the burst of changes to settle, then look at what changed (read-only) and
+    /// read whatever is new. Without paths the whole folder is looked at.
+    private func foldersChanged(_ paths: [String]? = nil, after wait: Double = 0.25) {
+        if let paths { changedPaths.formUnion(paths) } else { wholeLook = true }
         pendingRescan?.cancel()
         let work = DispatchWorkItem { [weak self] in
             guard let self, self.watchFolders else { return }
-            guard !self.busy, !self.changingFiles else { self.foldersChanged(); return }      // try again after the current run
-            self.scan {
-                // Counted in the library itself: the lists on screen are refreshed a moment later.
-                let ready = self.store.readable((try? self.store.pendingFiles()) ?? []).count
-                guard ready > 0 else { return }
-                Task { @MainActor in
-                    await self.refreshAI()
-                    // Nobody asked for this run, so a model that is not there is no reason for a message.
-                    guard self.searchReady else { self.readAhead(); return }
-                    self.watchedNew = ready
-                    self.runIndex()
-                }
-            }
+            // Try again after the current run.
+            guard !self.busy, !self.changingFiles, !self.scanning else { self.foldersChanged([], after: 1.5); return }
+            let list = Array(self.changedPaths), whole = self.wholeLook || list.isEmpty
+            self.changedPaths = []; self.wholeLook = false
+            if whole { self.scan { self.readNews() } } else { self.look(at: list) }
         }
         pendingRescan = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 4, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + wait, execute: work)
+    }
+
+    /// A look at a few changed files. It takes a moment, so nothing on screen says it is going on.
+    private func look(at paths: [String]) {
+        scanning = true
+        let store = self.store
+        Task {
+            let (seen, moved) = await Task.detached(priority: .userInitiated) { () -> (ScanSummary?, Bool) in
+                let s = Scanner.scanChanged(store: store, paths: paths)
+                return (s, s != nil && ((try? store.followKeptFolders()) ?? false))
+            }.value
+            if moved { graphRevision += 1; chaptersRevision += 1 }
+            scanning = false
+            guard let s = seen else { foldersChanged(after: 0); return }          // waits while something else is going on
+            if !s.growing.isEmpty { foldersChanged(s.growing, after: 2) }       // still being written
+            guard s.added + s.changed + s.removed + s.followed + s.returned > 0 else { return }
+            reload()
+            readNews()
+        }
+    }
+
+    /// Reads what a look at the folders found.
+    private var newsWaiting = false
+    private func readNews() {
+        let store = self.store
+        Task { @MainActor in
+            // Counted in the library itself: the lists on screen are refreshed a moment later.
+            let ready = await Task.detached(priority: .userInitiated) { store.readable((try? store.pendingFiles()) ?? []).count }.value
+            guard ready > 0 else { return }
+            await refreshAI()
+            // Nobody asked for this run, so a model that is not there is no reason for a message.
+            guard searchReady else { readAhead(); return }
+            // These may have come too late for the list that is being read now. They are next.
+            guard !busy else { newsWaiting = true; return }
+            watchedNew = ready
+            runIndex()
+        }
     }
 
     // MARK: Editing groups by hand
@@ -589,7 +769,9 @@ final class AppState: ObservableObject {
         return l.isEmpty ? "a collection" : "“\(l)”"
     }
 
-    func move(_ ids: [Int64], toGroup id: Int64?) {
+    func move(_ files: [Int64], toGroup id: Int64?) {
+        // Let go over the collection they are in already, or taken out of none: nothing to change.
+        let ids = files.filter { f in id == nil ? allClusters.contains { $0.memberIDs.contains(f) } : !(allClusters.first { $0.id == id }?.memberIDs.contains(f) ?? false) }
         guard !ids.isEmpty else { return }
         let what = ids.count == 1 ? (allFiles[ids[0]]?.name ?? "1 file") : "\(ids.count) files"
         groupChange(id == nil ? "Took \(what) out of their collection" : "Moved \(what) to \(groupName(id))") {
@@ -670,7 +852,7 @@ final class AppState: ObservableObject {
         guard let c = clusters.first(where: { $0.id == id }), !c.label.isEmpty else { return }
         let files = c.memberIDs.compactMap { allFiles[$0] }.filter { !$0.missing }, store = self.store
         let lines = await Task.detached(priority: .userInitiated) {
-            Chapters.contents(files.map(\.id), facts: store.facts(of: files), book: store.chapterBook(c.label))
+            Chapters.contents(files.map(\.id), facts: store.facts(of: files), book: store.arrangedBook(c.label, files: files))
         }.value
         guard !Task.isCancelled, contents[id] != lines else { return }
         withAnimation(Motion.standard) { contents = contents.filter { k, _ in clusters.contains { $0.id == k } }; contents[id] = lines }
@@ -679,9 +861,11 @@ final class AppState: ObservableObject {
     /// Every change to the inside of a collection goes through here, so each can be undone.
     private func changeChapters(_ c: Cluster, _ text: String, joining: [Int64] = [], _ edit: (inout ChapterBook) -> Void) {
         let before = store.chapterBook(c.label)
-        var book = before
+        // The change is made to what is on screen, also where Sheaf divided it by itself.
+        var book = store.arrangedBook(c.label, files: c.memberIDs.compactMap { allFiles[$0] })
+        let was = book
         edit(&book)
-        guard book != before || !joining.isEmpty else { return }
+        guard book != was || !joining.isEmpty else { return }
         // Taken before anything changes, so one Undo takes all of it back: the chapters, the files that joined, and the keeping.
         let snap = try? store.takeGroupSnapshot()
         if !joining.isEmpty { try? store.move(fileIDs: joining, toCluster: c.id); graphRevision += 1 }
@@ -746,6 +930,12 @@ final class AppState: ObservableObject {
         if here != .library { out.append(StampAction("Show in Library", "square.grid.2x2") { self.showInLibrary(group: c.id) }) }
         if here != .graph { out.append(StampAction("Show in Graph", "point.3.connected.trianglepath.dotted") { self.showInGraph(group: c.id) }) }
         out.append(StampAction("Make a Folder", "folder.badge.plus", off: c.label.isEmpty || !canPlan) { self.gather(c.id) })
+        out.append(StampAction("Name Files", "pencil", off: c.memberIDs.isEmpty) { [self] in
+            let files = c.memberIDs.compactMap { allFiles[$0] }, waiting = ClearerNames.waiting(files)
+            nameFiles((waiting.isEmpty ? files : waiting).map(\.id), in: c)
+        })
+        out.append(StampAction("Find Copies", "doc.on.doc", off: c.memberIDs.count < 2) { self.copying = c })
+        out.append(StampAction("Dispatch", "shippingbox", off: c.memberIDs.isEmpty) { self.dispatch(c.label, files: c.label.isEmpty ? c.memberIDs : []) })
         return out
     }
 
@@ -761,7 +951,7 @@ final class AppState: ObservableObject {
 
     /// Where the Graph is: empty for the overview of all groups, then each step taken.
     @Published var graphPath: [GraphPlace] = [] {
-        didSet { if oldValue != graphPath { navChanged(place { $0.graphPath = oldValue }) } }
+        didSet { if oldValue != graphPath { startsAtTop(LeftOff.graph(graphPath)); navChanged(place { $0.graphPath = oldValue }) } }
     }
     /// The files the Graph is listing, in order, so arrow keys in Quick Look follow it.
     var graphOrder: [Int64] = []
@@ -791,15 +981,19 @@ final class AppState: ObservableObject {
     }
 
     private var namesCache: (key: String, names: GraphNames)?
+    /// Goes up when the names in the files may be others than before: something was read, checked, or came back.
+    @Published private(set) var namesRevision = 0
+    /// Moving files between collections changes no names, so the list is not worked out again for it.
+    var namesKey: String { "\(files.count)-\(namesRevision)-\(readMark)" }
     /// Only the names that are certain (see NameChecker), for the People screen. Worked out in the background and kept.
     /// The checked names if they are already worked out for the current files, without waiting.
     func cachedConfidentNames() -> GraphNames? {
-        guard let c = namesCache, c.key == "\(files.count)-\(graphRevision)-\(readMark)" else { return nil }
+        guard let c = namesCache, c.key == namesKey else { return nil }
         return c.names
     }
 
     func confidentNames() async -> GraphNames {
-        let key = "\(files.count)-\(graphRevision)-\(readMark)"
+        let key = namesKey
         if let c = namesCache, c.key == key { return c.names }
         let raw = await graphBundle().names
         let store = self.store
@@ -828,6 +1022,8 @@ final class AppState: ObservableObject {
     func graphBundleIfCached() -> GraphBundle? { graphCache.flatMap { $0.key == graphKey ? $0.bundle : nil } }
 
     func graphBundle() async -> GraphBundle {
+        // The ties are read a moment after the lists. One look at both is enough.
+        while tiesBehind, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(15)) }
         let key = graphKey
         if let c = graphCache, c.key == key { return c.bundle }
         let store = self.store, rel = relationships, cl = clusters, fs = files, looseID = GraphView.looseID
@@ -853,6 +1049,31 @@ final class AppState: ObservableObject {
         }.value
         graphCache = (key, bundle)
         return bundle
+    }
+
+    /// The numbers on the Overview, read off the main thread and kept while nothing they count has changed.
+    private var metricsKept: (key: String, value: LibraryMetrics)?
+    var metricsKey: String { "\(files.count)-\(clusters.count)-\(graphRevision)-\(transactions.count)-\(historyRevision)-\(readMark)-\(busy)" }
+    /// The last ones, even when newer ones are on their way: better than a row of zeros.
+    var metricsIfKnown: LibraryMetrics? { metricsKept?.value }
+    func metrics() async -> LibraryMetrics {
+        let key = metricsKey, store = self.store
+        if let m = metricsKept, m.key == key { return m.value }
+        let m = await Task.detached(priority: .userInitiated) { store.metrics() }.value
+        metricsKept = (key, m)
+        return m
+    }
+
+    /// The dates Radar found, kept until something is read or a new day begins.
+    private var radarKept: (key: String, items: [RadarItem])?
+    var radarKey: String { "\(namesKey)-\(Calendar.current.startOfDay(for: Date()).timeIntervalSince1970)" }
+    var radarIfKnown: [RadarItem]? { radarKept.flatMap { $0.key == radarKey ? $0.items : nil } }
+    func radar() async -> [RadarItem] {
+        let key = radarKey, store = self.store
+        if let r = radarKept, r.key == key { return r.items }
+        let items = await Task.detached(priority: .userInitiated) { store.radar() }.value
+        radarKept = (key, items)
+        return items
     }
 
     /// What the Graph shows for the folder on screen.
@@ -895,8 +1116,27 @@ final class AppState: ObservableObject {
         do { try store.renamePlanFolder(planID: pid, folder: folder, to: name); reload() } catch { alert = "\(error)" }
     }
 
+    /// Sends proposed moves to another folder of the plan, or a new one. One step, with one Undo.
     func retarget(_ opIDs: [Int64], to folder: String) {
-        do { for id in opIDs { try store.retarget(opID: id, toFolder: folder) }; reload() } catch { alert = "\(error)" }
+        let wanted = Set(opIDs)
+        let ops = planOps.filter { wanted.contains($0.id) && ($0.dst as NSString).deletingLastPathComponent != folder }
+        guard !ops.isEmpty, let plan = planID else { return }
+        let what = ops.count == 1 ? (ops[0].dst as NSString).lastPathComponent : "\(ops.count) files"
+        let text = "\(what) will go to “\(FolderTrail.tidy((folder as NSString).lastPathComponent))”"
+        let snap = try? store.takeGroupSnapshot()
+        do {
+            let before = try store.retarget(opIDs: ops.map(\.id), toFolder: folder)
+            graphRevision += 1; chaptersRevision += 1; reload()
+            guard let snap else { return }
+            offerUndo(text) { [weak self] in
+                guard let self else { return }
+                guard self.planID == plan else { self.alert = "The plan has changed since then, so this can’t be undone"; return }
+                do {
+                    try self.store.putBack(before, snapshot: snap)
+                    self.graphRevision += 1; self.chaptersRevision += 1; self.reload(); self.status = "Undone: " + text
+                } catch { self.alert = "\(error)" }
+            }
+        } catch { alert = "\(error)" }
     }
 
     /// Offered after you rename a paper whose kind has a naming recipe: name the others that way too?
@@ -952,6 +1192,11 @@ final class AppState: ObservableObject {
     var libraryOrder: [Int64] = []
     /// Organise rows in the order they are shown, so the arrow keys in Quick Look follow the list on screen.
     var organiseOrder: [Int64] = []
+    /// The same for People and Radar.
+    var shownOrder: [Section: [Int64]] = [:]
+    /// The open book as it is laid out: its parts from top to bottom, and how many files stand side by side.
+    var bookGrids: [[Int64]] = []
+    var bookColumns = 1
     private var previewKeyMonitor: Any?
     private var scrollMonitor: Any?
 
@@ -962,19 +1207,21 @@ final class AppState: ObservableObject {
         case .library where !libraryOrder.isEmpty: return libraryOrder
         case .organise where !organiseOrder.isEmpty: return organiseOrder
         case .graph where !graphOrder.isEmpty: return graphOrder
-        default: return files.map(\.id)
+        case .groups: return bookGrids.flatMap { $0 }
+        case .library, .organise, .graph: return files.map(\.id)
+        // Any other list would lead to a file that is nowhere on the screen.
+        default: return shownOrder[section] ?? []
         }
     }
 
-    /// While Quick Look is open, the up and down arrows move to the previous or next file in the
-    /// list on screen and the preview follows, as in Finder. Returns false when there is nothing to do.
-    func stepPreview(_ delta: Int) -> Bool {
+    /// While Quick Look is open, the arrow keys move to the previous or next file on screen and the preview follows, as in Finder.
+    /// In a book, where files stand side by side, they go the way they point. Returns false when there is no preview.
+    func stepPreview(_ key: GridSteps.Key) -> Bool {
         guard let url = previewURL else { return false }
-        let order = listOrder
-        guard let i = order.firstIndex(where: { allFiles[$0]?.path == url.path })
-                ?? selectedFileID.flatMap({ order.firstIndex(of: $0) }) else { return false }
-        let j = i + delta
-        guard order.indices.contains(j), let f = allFiles[order[j]] else { return true }   // at either end: stay
+        let inBook = section == .groups, grids = inBook ? bookGrids : [listOrder], order = grids.flatMap { $0 }
+        // At either end, and for a file that is not in the list, the preview stays where it is.
+        guard let now = order.first(where: { allFiles[$0]?.path == url.path }) ?? selectedFileID.flatMap({ order.contains($0) ? $0 : nil }),
+              let to = GridSteps.next(from: now, key, in: grids, columns: inBook ? bookColumns : 1), let f = allFiles[to] else { return true }
         selectedFileID = f.id
         hoveredFileID = nil
         if FileManager.default.fileExists(atPath: f.path) { previewURL = URL(fileURLWithPath: f.path) }
@@ -991,89 +1238,153 @@ final class AppState: ObservableObject {
         }
         previewKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let self, event.modifierFlags.intersection([.command, .option, .control]).isEmpty else { return event }
-            let delta: Int
+            // M: send the chosen file somewhere else, unless a letter is being typed or a question is open.
+            if event.charactersIgnoringModifiers == "m", !((event.window?.firstResponder as? NSTextView)?.isEditable ?? false),
+               let w = event.window, w.canBecomeMain, w.attachedSheet == nil, w.sheetParent == nil {
+                return MainActor.assumeIsolated { Moving.shared.askForChosen(self) } ? nil : event
+            }
+            let step: GridSteps.Key
             switch event.keyCode {
             case 49:                // space: Quick Look, unless a text field is being typed in
                 if event.modifierFlags.contains(.shift) { return event }
                 if let tv = event.window?.firstResponder as? NSTextView, tv.isEditable { return event }
                 MainActor.assumeIsolated { self.togglePreview() }
                 return nil
-            case 125: delta = 1     // down arrow
-            case 126: delta = -1    // up arrow
+            case 123: step = .left
+            case 124: step = .right
+            case 125: step = .down
+            case 126: step = .up
             default: return event
             }
-            let handled = MainActor.assumeIsolated { self.stepPreview(delta) }
+            let handled = MainActor.assumeIsolated { self.stepPreview(step) }
             return handled ? nil : event
         }
     }
 
     // MARK: Data
 
-    /// Everything the screens need, read in one go. Its types are written out: older compilers give up on working them out
-    /// for themselves in one long expression.
+    /// The lists every screen is made of, read and prepared in one go, away from the main thread. Its types are written out:
+    /// older compilers give up on working them out for themselves in one long expression.
     private struct Snapshot: Sendable {
-        let roots: [RootFolder], everything: [FileRecord], allClusters: [Cluster], everyEdge: [Relationship]
-        let transactions: [FileTransaction], planOps: [PlanOp]?, planFolders: [PlanFolder]?, suggestions: [GroupSuggestion], offline: Set<Int64>
+        let roots: [RootFolder], root: Int64?
+        let allFiles: [Int64: FileRecord], files: [FileRecord], glance: Glance
+        let allClusters: [Cluster], clusters: [Cluster]
+        let transactions: [FileTransaction], planOps: [PlanOp]?, planFolders: [PlanFolder]?, offline: Set<Int64>
+        let stamps: [String: BookStamp], cloths: [Int64: Int]
+        /// The same as what is on screen already.
+        let sameFiles: Bool, sameClusters: Bool
 
-        init(store: Store, plan: Int64?) {
-            roots = (try? store.roots()) ?? []
-            everything = (try? store.files()) ?? []
-            allClusters = (try? store.clusters()) ?? []
-            everyEdge = (try? store.allRelationships()) ?? []
+        init(store: Store, plan: Int64?, root wanted: Int64?, cloths n: Int, shown: (files: [FileRecord], all: Int, clusters: [Cluster])) {
+            let folders: [RootFolder] = (try? store.roots()) ?? []
+            let root: Int64? = folders.contains { $0.id == wanted } ? wanted : nil
+            let everything: [FileRecord] = (try? store.files()) ?? []
+            let mine: [FileRecord] = root == nil ? everything : everything.filter { $0.rootID == root }
+            let every: [Cluster] = (try? store.clusters()) ?? []
+            let books: [Cluster]
+            if root == nil { books = every } else {
+                // A folder is selected: every screen shows only what belongs to that folder.
+                let inScope = Set(mine.map(\.id))
+                books = every.compactMap { c in
+                    var c = c; c.memberIDs = c.memberIDs.filter(inScope.contains); return c.memberIDs.isEmpty ? nil : c
+                }
+            }
+            let kept = store.cloths(for: every.map(\.label), outOf: n)
+            cloths = Dictionary(every.enumerated().map { i, c in (c.id, kept[c.label.lowercased()] ?? i % n) }, uniquingKeysWith: { a, _ in a })
+            stamps = store.stamps()
+            roots = folders; self.root = root
+            allFiles = Dictionary(everything.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+            sameFiles = root == nil && shown.all == everything.count && shown.files == mine
+            files = mine
+            glance = Glance(mine)
+            allClusters = every; clusters = books
+            sameClusters = shown.clusters == books
             transactions = (try? store.transactions()) ?? []
             planOps = plan.flatMap { try? store.planOps($0) }
             planFolders = plan.flatMap { try? store.planFolders($0) }
-            suggestions = (try? store.suggestions()) ?? []
             offline = store.offlineRoots()
         }
     }
 
+    /// What joins the files. There is much more of it, and only a few screens show it, so it is read after the lists.
+    private struct Ties: Sendable {
+        let relationships: [Relationship], ofFile: [Int64: [Int32]], suggestions: [GroupSuggestion]
+        init(store: Store, inScope: Set<Int64>?) {
+            var all: [Relationship] = (try? store.allRelationships()) ?? []
+            if let inScope { all = all.filter { inScope.contains($0.a) && inScope.contains($0.b) } }
+            relationships = all
+            ofFile = Ties.index(all)
+            let s: [GroupSuggestion] = (try? store.suggestions()) ?? []
+            suggestions = inScope.map { i in s.filter { i.contains($0.fileID) } } ?? s
+        }
+        static func index(_ all: [Relationship]) -> [Int64: [Int32]] {
+            var out: [Int64: [Int32]] = [:]
+            for (i, r) in all.enumerated() { out[r.a, default: []].append(Int32(i)); out[r.b, default: []].append(Int32(i)) }
+            return out
+        }
+    }
+
     private var reloadTicket = 0
+    /// The lists on screen are newer than the ties.
+    private var tiesBehind = false
+    private let tiesKept = Kept<Int, [Int64: [Int32]]>()
+
+    /// The first look at the library, before the window opens.
+    private func firstLook() {
+        apply(Snapshot(store: store, plan: nil, root: nil, cloths: Look.cloths.count, shown: ([], -1, [])), ownFiles: false, ownClusters: false)
+    }
 
     /// Reads everything the screens need on a background thread, then applies it in one go on the
     /// main thread. A newer call supersedes an older one still in flight, so a burst of reloads costs one.
     func reload() {
         reloadTicket += 1
         let ticket = reloadTicket
-        let store = self.store, pid = self.planID
+        let store = self.store, pid = planID, root = selectedRoot, n = Look.cloths.count
+        let shown = (files: files, all: allFiles.count, clusters: clusters), was = [filesRevision, everyRevision, clustersRevision]
+        tiesBehind = true
         Task {
-            let snap = await Task.detached(priority: .userInitiated) { Snapshot(store: store, plan: pid) }.value
+            let snap = await Task.detached(priority: .userInitiated) { Snapshot(store: store, plan: pid, root: root, cloths: n, shown: shown) }.value
             guard ticket == reloadTicket else { return }          // a newer reload is coming
-            let offline = snap.offline.union(refusedRoots)
-            if offlineRoots != offline { offlineRoots = offline }
-            apply(snap.roots, snap.everything, snap.allClusters, snap.everyEdge, snap.transactions,
-                  snap.planOps, snap.planFolders, snap.suggestions)
+            guard selectedRoot == root else { reload(); return }
+            // Lists that did not change stay as they are, so what the screens worked out from them stands.
+            apply(snap, ownFiles: snap.sameFiles && was[0] == filesRevision && was[1] == everyRevision,
+                  ownClusters: snap.sameClusters && was[2] == clustersRevision)
+            let scope = snap.root == nil ? nil : Set(snap.files.map(\.id))
+            let ties = await Task.detached(priority: .userInitiated) { Ties(store: store, inScope: scope) }.value
+            guard ticket == reloadTicket else { return }
+            if relationships != ties.relationships { relationships = ties.relationships }
+            tiesKept.put(tiesRevision, ties.ofFile)
+            if suggestions != ties.suggestions { suggestions = ties.suggestions }
+            tiesBehind = false
+            if !busy { _ = await graphBundle() }           // ready before the Graph or Overview is opened
         }
     }
 
-    private func apply(_ r: [RootFolder], _ everything: [FileRecord], _ all: [Cluster], _ everyEdge: [Relationship],
-                       _ tx: [FileTransaction], _ ops: [PlanOp]?, _ folders: [PlanFolder]?, _ sugg: [GroupSuggestion]) {
-        roots = r
-        if let sel = selectedRoot, !roots.contains(where: { $0.id == sel }) { selectedRoot = nil }
-        allFiles = Dictionary(uniqueKeysWithValues: everything.map { ($0.id, $0) })
-        files = selectedRoot == nil ? everything : everything.filter { $0.rootID == selectedRoot }
-        allClusters = all
-        stamps = store.stamps()
-        bindBooks()
-        if selectedRoot == nil {
-            clusters = allClusters; relationships = everyEdge
-        } else {
-            // A folder is selected: every screen shows only what belongs to that folder.
-            let inScope = Set(files.map { $0.id })
-            clusters = allClusters.compactMap { c in
-                var c = c; c.memberIDs = c.memberIDs.filter(inScope.contains); return c.memberIDs.isEmpty ? nil : c
-            }
-            relationships = everyEdge.filter { inScope.contains($0.a) && inScope.contains($0.b) }
-        }
+    private func apply(_ s: Snapshot, ownFiles: Bool, ownClusters: Bool) {
+        objectWillChange.send()         // small things read straight from the library are shown again too
+        if roots != s.roots { roots = s.roots }
+        let offline = s.offline.union(refusedRoots)
+        if offlineRoots != offline { offlineRoots = offline }
+        if selectedRoot != s.root { selectedRoot = s.root }
+        if !ownFiles { allFiles = s.allFiles; files = s.files }
+        glanceKept.put(filesRevision, s.glance)
+        allClusters = s.allClusters
+        if stamps != s.stamps { stamps = s.stamps }
+        clothOf = s.cloths
+        if !ownClusters { clusters = s.clusters }
         if let h = highlightedGroup, !clusters.contains(where: { $0.id == h }) { highlightedGroup = nil }
         if let g = libraryGroup, !clusters.contains(where: { $0.id == g }) { quietly { libraryGroup = nil } }
-        transactions = tx
+        if transactions != s.transactions { transactions = s.transactions }
         if !roots.isEmpty { finish(.folder) }
         watcher?.watch(watchFolders ? roots.map { $0.path } : [])
-        if planID != nil { planOps = ops ?? []; planFolders = folders ?? [] } else { planFolders = [] }
-        suggestions = sugg.filter { s in selectedRoot == nil || allFiles[s.fileID]?.rootID == selectedRoot }
-        if !busy { status = summaryLine(); Task { _ = await graphBundle() } }   // ready before the Graph or Overview is opened
+        let ops = planID == nil ? planOps : s.planOps ?? [], folders = planID == nil ? [] : s.planFolders ?? []
+        if planOps != ops { planOps = ops }
+        if planFolders != folders { planFolders = folders }
+        if !busy { status = summaryLine() }
+        // One without a name is named at once, whatever left it that way. Tried once each, so it cannot go round in circles.
+        let blank = Set(s.allClusters.filter { $0.label.isEmpty }.map(\.id))
+        if !busy, aiChecked, !isSample, !blank.isSubset(of: triedToName) { triedToName.formUnion(blank); resumeNaming() }
     }
+    private var triedToName = Set<Int64>()
 
     private var lastClusterRefresh = Date.distantPast
     /// Naming progress: re-read the collections at most twice a second, off the main thread.
@@ -1082,14 +1393,16 @@ final class AppState: ObservableObject {
         lastClusterRefresh = Date()
         let store = self.store
         Task {
-            let c = await Task.detached { (try? store.clusters()) ?? [] }.value
-            guard let root = self.selectedRoot else { self.clusters = c; return }
+            var c = await Task.detached { (try? store.clusters()) ?? [] }.value
             // With one folder chosen, only its collections are shown, also while they are being named.
-            self.clusters = c.compactMap { c in
-                var c = c
-                c.memberIDs = c.memberIDs.filter { self.allFiles[$0]?.rootID == root }
-                return c.memberIDs.isEmpty ? nil : c
+            if let root = self.selectedRoot {
+                c = c.compactMap { c in
+                    var c = c
+                    c.memberIDs = c.memberIDs.filter { self.allFiles[$0]?.rootID == root }
+                    return c.memberIDs.isEmpty ? nil : c
+                }
             }
+            if self.clusters != c { self.clusters = c }
         }
     }
 
@@ -1109,19 +1422,25 @@ final class AppState: ObservableObject {
     }
 
     var selectedFile: FileRecord? { selectedFileID.flatMap { allFiles[$0] } }
-    var pendingCount: Int { allFiles.values.filter { $0.status == .pending }.count }
+    var pendingCount: Int { waitingKept.get(everyRevision) { allFiles.values.reduce(0) { $0 + ($1.status == .pending ? 1 : 0) } } }
 
-    func cluster(of id: Int64) -> Cluster? { clusters.first { $0.memberIDs.contains(id) } }
-    func entities(of id: Int64) -> [Entity] { (try? store.entities(fileID: id)) ?? [] }
+    func cluster(of id: Int64) -> Cluster? { homes[id].flatMap { clusters.indices.contains($0) ? clusters[$0] : nil } }
+    func entities(of id: Int64) -> [Entity] { namesOfKept.get("\(id)-\(namesRevision)-\(everyRevision)") { (try? store.entities(fileID: id)) ?? [] } }
+    private let namesOfKept = Kept<String, [Entity]>(), relatedKept = Kept<[Int], [RelatedFile]>()
+    /// What goes with a file, the strongest first.
     func related(to id: Int64) -> [RelatedFile] {
-        var by: [Int64: [Relationship]] = [:]
-        for r in relationships where r.a == id || r.b == id { by[r.other(id), default: []].append(r) }
-        return by.compactMap { (o, rs) in
-            allFiles[o].map { RelatedFile(file: $0, relationships: rs.sorted { $0.kind > $1.kind }, strength: rs.reduce(0) { $0 + $1.weight }) }
-        }.sorted { $0.strength > $1.strength }
+        relatedKept.get([Int(id), tiesRevision, everyRevision]) {
+            let ties = tiesKept.get(tiesRevision) { Ties.index(relationships) }
+            var by: [Int64: [Relationship]] = [:]
+            for i in ties[id] ?? [] { let r = relationships[Int(i)]; by[r.other(id), default: []].append(r) }
+            return by.compactMap { (o, rs) in
+                allFiles[o].map { RelatedFile(file: $0, relationships: rs.sorted { $0.kind > $1.kind }, strength: rs.reduce(0) { $0 + $1.weight }) }
+            }.sorted { ($0.strength, $1.id) > ($1.strength, $0.id) }
+        }
     }
     func membershipReason(_ id: Int64) -> String? {
         guard let c = cluster(of: id) else { return nil }
+        if store.inKeptFolder(id) { return "You organised it into this collection's folder, so it stays here." }
         if (try? store.pins()[id]) != nil { return "You put it here, so Sheaf leaves it here." }
         if let label = cluster(of: id)?.label, let why = store.taughtReason(fileID: id, label: label) { return why }
         return try? ClusterEngine.explainMembership(fileID: id, cluster: c, store: store)
@@ -1233,10 +1552,6 @@ final class AppState: ObservableObject {
     /// Which cloth a collection is bound in, the same on every screen.
     func cloth(_ id: Int64) -> Int { clothOf[id] ?? 0 }
     private var clothOf: [Int64: Int] = [:]
-    private func bindBooks() {
-        let kept = store.cloths(for: allClusters.map(\.label), outOf: Look.cloths.count)
-        clothOf = Dictionary(allClusters.enumerated().map { i, c in (c.id, kept[c.label.lowercased()] ?? i % Look.cloths.count) }, uniquingKeysWith: { a, _ in a })
-    }
     /// The cloth the next new collection would take: the one used least.
     var nextCloth: Int {
         var used = [Int](repeating: 0, count: Look.cloths.count)
@@ -1386,8 +1701,8 @@ final class AppState: ObservableObject {
 
     func scan(reread: Bool = false, then: (() -> Void)? = nil) {
         guard !busy else { return }
-        // Files are on the move just now: look a moment later, or one could be caught halfway.
-        guard !changingFiles else {
+        // Files are on the move just now, or being looked at: look a moment later, or one could be caught halfway.
+        guard !changingFiles, !scanning else {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.scan(reread: reread, then: then) }
             return
         }
@@ -1399,12 +1714,14 @@ final class AppState: ObservableObject {
             // A folder that is not connected keeps its files as they are, and the others are scanned all the same.
             let total = Scanner.scanAll(store: store)
             if reread { _ = try? store.markReadablePending() }
+            let moved = (try? store.followKeptFolders()) ?? false
             await MainActor.run {
                 self.busy = false
                 self.scanning = false
                 self.closedFolders = total.unreadableFolders
                 self.onlyInCloud = total.onlyInCloud
                 self.refusedRoots = Set(total.offlineRoots)
+                if moved { self.graphRevision += 1; self.chaptersRevision += 1 }
                 self.reload()
                 if total.added + total.changed + total.removed > 0 {
                     self.status += " · scan found \(total.added) new, \(total.changed) changed, \(total.removed) removed"
@@ -1417,20 +1734,64 @@ final class AppState: ObservableObject {
     // MARK: AI
 
     func refreshAI(reconcile: Bool = true) async {
+        func set<T: Equatable>(_ at: ReferenceWritableKeyPath<AppState, T>, _ v: T) { if self[keyPath: at] != v { self[keyPath: at] = v } }
         let client = await AIConfig.makeClient(store: store)
         ai = client
-        ollamaRunning = await client.isRunning()
-        installedModels = AppState.withApple((try? await client.installedModels()) ?? [])
-        appleState = AppleModel.state
-        chatModel = client.chatModel
-        embedModel = client.embedModel
-        visionModel = client.visionModel
-        visionModels = client.visionModels
-        undescribedPhotos = visionModel == nil ? 0 : ((try? store.undescribedImages().count) ?? 0)
-        photosWaiting = client.pictureModel.map { m in (try? store.photosWithoutVector(tag: OllamaClient.pictureTag(m)).count) ?? 0 } ?? 0
-        // A different embedding model than the one that made the stored vectors: read everything again.
-        if reconcile, !isSample, await AIConfig.reconcileVectors(store: store, client: client) > 0 { reload() }
-        aiChecked = true
+        set(\.ollamaRunning, await client.isRunning())
+        set(\.installedModels, AppState.withApple((try? await client.installedModels()) ?? []))
+        set(\.appleState, AppleModel.state)
+        set(\.chatModel, client.chatModel)
+        set(\.embedModel, client.embedModel)
+        set(\.visionModel, client.visionModel)
+        set(\.visionModels, client.visionModels)
+        let library = store, looks = client.visionModel != nil, tag = client.pictureModel.map(OllamaClient.pictureTag)
+        let (undescribed, waiting) = await Task.detached(priority: .userInitiated) {
+            (looks ? ((try? library.undescribedImages().count) ?? 0) : 0, tag.map { (try? library.photosWithoutVector(tag: $0).count) ?? 0 } ?? 0)
+        }.value
+        set(\.undescribedPhotos, undescribed)
+        set(\.photosWaiting, waiting)
+        // Another reader than the one that made the vectors in the library: they are made again, from the text that is there.
+        if reconcile, !isSample, Indexer.isStale(store, for: client), client.readsByItself || OllamaClient.has(client.embedModel, in: installedModels) {
+            if ((try? store.counts().indexed) ?? 0) == 0 { store.setSetting("vectorsModel", OllamaClient.vectorsTag(client.embedModel)) } else { remakeVectors() }
+        }
+        set(\.aiChecked, true)
+    }
+
+    /// Files are read by Sheaf itself: nothing to install, start or download.
+    var readsByItself: Bool { WordReader.isBuiltIn(embedModel) }
+    /// Something Sheaf uses needs the model server: the search model, or a writing model that was chosen and downloaded.
+    var needsOllama: Bool { !readsByItself || (store.setting("chatModel").map { $0 != AppleModel.name } ?? false) }
+    /// A writing model is here and can be asked now.
+    var writerReady: Bool { canWriteNames && (ollamaRunning || chatModel == AppleModel.name) }
+
+    /// Another reader was chosen: what it makes of every passage takes the place of what the last one did, then the collections are sorted anew.
+    private func remakeVectors() {
+        guard !busy, !changingFiles else { return }
+        busy = true; progress = 0; status = "Reading your files the new way"
+        _cancel.value = false
+        let store = self.store, ai = self.ai
+        Task {
+            let done = await Task.detached(priority: .userInitiated) { () -> Bool in
+                let n = try? await Indexer(store: store, ai: ai).remakeVectors(progress: { d, t in
+                    Task { @MainActor in if self.busy, self.timeToTell("remake") { self.progress = t == 0 ? nil : Double(d) / Double(t) } }
+                }, isCancelled: { self.cancelFlag })
+                guard n != nil, !self.cancelFlag else { return false }
+                try? RelationshipEngine(store: store).rebuildAll()
+                return true
+            }.value
+            busy = false; progress = nil
+            graphRevision += 1
+            if done { runIndex() } else { reload() }
+        }
+    }
+
+    /// Progress is told for every file and every piece of a download. A few times a second is all anyone can see.
+    private var toldAt: [String: Date] = [:]
+    private func timeToTell(_ what: String) -> Bool {
+        let now = Date()
+        if let t = toldAt[what], now.timeIntervalSince(t) < 0.25 { return false }
+        toldAt[what] = now
+        return true
     }
 
     var describePhotos: Bool {
@@ -1454,7 +1815,7 @@ final class AppState: ObservableObject {
     }
     func getPhotoSearch() {
         store.setSetting("describeImages", "1")
-        download([OllamaClient.pictureModel])
+        if readsByItself { startSetup(reader: OllamaClient.pictureModel) } else { download([OllamaClient.pictureModel]) }
     }
     /// The search model without sight, once the one with sight does its work.
     var oldSearchModelIsSpare: Bool { ai.pictureModel != nil && OllamaClient.has(OllamaClient.defaultEmbedModel, in: installedModels) }
@@ -1468,15 +1829,31 @@ final class AppState: ObservableObject {
 
     /// Looks at photos in the background when nothing else is running. Reading files comes first: it stops this
     /// after the photo in hand, and it carries on when the reading is done.
+    /// With Sheaf's own reader, a picture model that is on this Mac describes the photos after everything has been read.
+    private func describePhotosAside() {
+        guard photoTask == nil, !busy, !isSample, ollamaRunning, readsByItself, describePhotos, ai.visionModel != nil else { return }
+        let store = self.store, ai = self.ai, stop = Flag()
+        stopPhotos = stop
+        photoTask = Task { @MainActor in
+            let n = await Task.detached(priority: .utility) {
+                await Indexer(store: store, ai: ai).describePhotos(progress: { done, total in
+                    Task { @MainActor in if self.photoTask != nil, self.timeToTell("photos") { self.photoProgress = (done, total) } }
+                }, isCancelled: { stop.value })
+            }.value
+            photoTask = nil; photoProgress = nil
+            if n > 0 { reload() }
+        }
+    }
+
     func readPhotos() {
-        guard photoTask == nil, !busy, !isSample, ollamaRunning, ai.pictureModel != nil else { return }
+        guard photoTask == nil, !busy, !isSample, ollamaRunning, ai.pictureModel != nil else { describePhotosAside(); return }
         guard photosWaiting > 0 else { sortPhotos(); return }
         let store = self.store, ai = self.ai, stop = Flag()
         stopPhotos = stop
         photoTask = Task { @MainActor in
             await Task.detached(priority: .utility) {
                 await Indexer(store: store, ai: ai).readPictures(progress: { done, total in
-                    Task { @MainActor in if self.photoTask != nil { self.photoProgress = (done, total) } }
+                    Task { @MainActor in if self.photoTask != nil, self.timeToTell("photos") { self.photoProgress = (done, total) } }
                 }, isCancelled: { stop.value })
             }.value
             photoTask = nil; photoProgress = nil
@@ -1538,6 +1915,7 @@ final class AppState: ObservableObject {
     }
     /// What setup still has to download, in MB: Ollama and the search model. A writing model is offered afterwards.
     func setupMB(photos: Bool) -> Double {
+        if readsByItself { return 0 }
         var mb = ollamaRunning || findOllamaBinary() != nil ? 0 : 185.0
         if !OllamaClient.has(embedModel.isEmpty ? OllamaClient.defaultEmbedModel : embedModel, in: installedModels) {
             mb += AppState.sizeMB(of: photos ? OllamaClient.pictureModel : OllamaClient.defaultEmbedModel)
@@ -1601,11 +1979,8 @@ final class AppState: ObservableObject {
         }
     }
 
-    var modelsReady: Bool {
-        ollamaRunning && OllamaClient.has(embedModel, in: installedModels) && OllamaClient.has(chatModel, in: installedModels)
-    }
     /// Enough to read files and search them: the writing model only names collections, later.
-    var searchReady: Bool { ollamaRunning && OllamaClient.has(embedModel, in: installedModels) }
+    var searchReady: Bool { readsByItself || (ollamaRunning && OllamaClient.has(embedModel, in: installedModels)) }
 
     /// Apple's model counts as installed when macOS has it ready: nothing has to be downloaded.
     private static func withApple(_ list: [String]) -> [String] { AppleModel.state == .ready ? list + [AppleModel.name] : list }
@@ -1629,18 +2004,13 @@ final class AppState: ObservableObject {
     func chooseTier(_ t: ModelTier) {
         wantedTier = t
         if OllamaClient.has(t.model, in: installedModels) { setChatModel(t.model) }
-        else if ollamaRunning { download([t.model], useChat: t.model) }
+        else if let w = Writer.allCases.first(where: { $0.tier == t }) { fetch([w], thenUse: w) }
     }
 
     func setEmbedModel(_ m: String) {
         guard m != embedModel else { return }
-        let same = OllamaClient.vectorsTag(m) == OllamaClient.vectorsTag(embedModel)
-        store.setSetting("embedModel", m); ai.embedModel = m; embedModel = m
-        if same { Task { await refreshAI() }; return }
-        // Vectors from different models are not comparable: everything must be re-read.
-        _ = try? store.markAllPending()
-        store.setSetting("vectorsModel", OllamaClient.vectorsTag(m))
-        reload()
+        Indexer.choose(m, in: store)
+        Task { await refreshAI() }          // makes the vectors again when the two do not read alike
     }
 
     /// Installs Ollama inside Sheaf's own folder. Returns an error message, or nil when it worked.
@@ -1670,6 +2040,9 @@ final class AppState: ObservableObject {
             }
         }
     }
+
+    /// The search model being fetched to take over from Sheaf's own reader, kept so that Try Again goes on with it.
+    private var setupReader: String?
 
     // MARK: First-run setup in the background
 
@@ -1718,15 +2091,23 @@ final class AppState: ObservableObject {
     }
 
     /// Installs Ollama if needed, starts it, then downloads the search model: enough to read, search and gather. Safe to call again after a failure.
-    func startSetup() {
+    /// `reader` fetches a search model for someone whose files Sheaf reads itself, and changes to it once it is here.
+    func startSetup(reader: String? = nil) {
         guard !settingUp else { return }
+        let wanted = reader ?? setupReader
+        guard wanted != nil || !readsByItself else {
+            if OllamaClient.has(plannedChat, in: installedModels) { setChatModel(plannedChat) }
+            if !isSample, !roots.isEmpty, !busy { understand() }
+            return
+        }
+        setupReader = wanted
         settingUp = true
         setupError = nil; pullError = nil; setupNote = nil
         Task {
             await refreshAI()
             // With photo search chosen, one model is fetched for text and photos instead of the plain one.
-            let plain = embedModel.isEmpty ? OllamaClient.defaultEmbedModel : embedModel
-            let embed = wantsPhotoSearch && canSearchPhotos && !OllamaClient.has(plain, in: installedModels) ? OllamaClient.pictureModel : plain
+            let plain = wanted ?? (embedModel.isEmpty ? OllamaClient.defaultEmbedModel : embedModel)
+            let embed = wanted == nil && wantsPhotoSearch && canSearchPhotos && !OllamaClient.has(plain, in: installedModels) ? OllamaClient.pictureModel : plain
             let chat = plannedChat
             let needOllama = !ollamaRunning && findOllamaBinary() == nil
             var plan: [(name: String, mb: Double)] = []
@@ -1751,8 +2132,9 @@ final class AppState: ObservableObject {
             if chat == AppleModel.name { setChatModel(chat) }
             if !OllamaClient.has(embed, in: installedModels) { await pullInParallel([embed]) }
             if OllamaClient.has(chat, in: installedModels) { setChatModel(chat) }
+            if let wanted, OllamaClient.has(wanted, in: installedModels) { Indexer.choose(wanted, in: store); setupReader = nil }
             await refreshAI()
-            if !searchReady { setupError = pullError ?? "A model did not finish downloading. Try again." }
+            if !searchReady || setupReader != nil { setupError = pullError ?? "A model did not finish downloading. Try again." }
             settingUp = false
             // Setup promised "Sheaf reads your folders": once the models are here, start reading the
             // folders chosen in setup instead of waiting for a click on Read Files.
@@ -1766,6 +2148,7 @@ final class AppState: ObservableObject {
     /// folders, the writing model names whatever collections are waiting. Neither waits for the other.
     func modelArrived(_ m: String) {
         guard !isSample, OllamaClient.has(m, in: installedModels), ollamaRunning else { return }
+        if readsByItself, m.contains("embed") { return }          // the change to it comes at the end of its setup
         if m == embedModel || OllamaClient.has(embedModel, in: [m]) || (m == OllamaClient.pictureModel && !OllamaClient.has(embedModel, in: installedModels)) {
             if !busy, !roots.isEmpty, files.contains(where: { $0.status == .pending && !$0.missing }) { understand() }
         } else if OllamaClient.has(plannedChat, in: [m]) {
@@ -1783,7 +2166,7 @@ final class AppState: ObservableObject {
                 group.addTask { @MainActor in
                     do {
                         try await client.pull(m) { fraction, _ in
-                            Task { @MainActor in if self.pulls[m] != nil { self.pulls[m] = .some(fraction) } }
+                            Task { @MainActor in if self.pulls[m] != nil, self.timeToTell(m) { self.pulls[m] = .some(fraction) } }
                         }
                     } catch { self.pullError = "\(error)" }
                     self.pulls[m] = nil
@@ -1849,9 +2232,11 @@ final class AppState: ObservableObject {
         busy = true
         _cancel.value = false
         progress = 0
-        status = "Checking local models"
+        status = "Getting ready"
         let store = self.store
         Task {
+            // A look at the folders that began just before this may find more to read.
+            while scanning { try? await Task.sleep(for: .milliseconds(30)) }
             await refreshAI()
             guard searchReady else {
                 busy = false; progress = nil
@@ -1863,14 +2248,26 @@ final class AppState: ObservableObject {
                 return
             }
             let ai = self.ai, engine = namer()
+            // The first time, books appear while the rest is still being read: after 40 files, then 160, 640 and so on. They have
+            // plain names and are made again from everything at the end.
+            let early = EarlyBooks(store: store, ai: ai)
+            if early.isNew {
+                status = "Looking for papers that belong together"
+                await Task.detached(priority: .userInitiated) {
+                    await early.quickly(isCancelled: { self.cancelFlag }) { await MainActor.run { self.reload() } }
+                }.value
+            }
             let summary = await Task.detached { () -> IndexSummary in
-                let s = await Indexer(store: store, ai: ai).indexPending(progress: { p in
+                let s = await Indexer(store: store, ai: ai).indexPending(newestFirst: true, progress: { p in
                     Task { @MainActor in
+                        guard self.busy, self.timeToTell("reading") || p.done >= p.total else { return }
                         self.progress = p.total == 0 ? nil : Double(p.done) / Double(p.total)
                         self.liveRead = p.done
                         if !p.current.isEmpty { self.status = "Reading \(self.watchedNew > 0 ? "new files, " : "")\(p.done + 1) of \(p.total)" }
                         self.refreshFilesThrottled()
                     }
+                }, pause: { sofar in
+                    if await early.make(from: sofar.touched) { await MainActor.run { self.graphRevision += 1; self.reload() } }
                 }, isCancelled: { self.cancelFlag })
                 return s
             }.value
@@ -1878,9 +2275,11 @@ final class AppState: ObservableObject {
             progress = nil
             let err: String? = await Task.detached {
                 do {
+                    if summary.touched.isEmpty, store.isSorted { return nil }          // nothing came, went or was changed
                     await Indexer(store: store, ai: ai).fillClusterVectors(isCancelled: { self.cancelFlag })
                     // Files removed on disk also change the graph, so refresh even when nothing new was read.
-                    try RelationshipEngine(store: store).update(fileIDs: summary.touched)
+                    if !self.cancelFlag, try early.clear() { try RelationshipEngine(store: store).rebuildAll() }
+                    else { try RelationshipEngine(store: store).update(fileIDs: summary.touched.sorted()) }
                     try await engine.recluster(progress: { done, total in
                         Task { @MainActor in
                             guard total > 0 else { return }
@@ -1889,17 +2288,18 @@ final class AppState: ObservableObject {
                             self.refreshClustersThrottled()       // groups appear as they are named
                         }
                     }, isCancelled: { self.cancelFlag })
+                    if !self.cancelFlag { store.rememberSorted() }
                     return nil
                 } catch { return "\(error)" }
             }.value
             busy = false
             if !cancelFlag { UserDefaults.standard.set(false, forKey: "sheafRunActive") }
             resumedRun = false
-            if !summary.touched.isEmpty { graphRevision += 1 }      // names and dates from what was just read
+            if !summary.touched.isEmpty { graphRevision += 1; namesRevision += 1 }      // names and dates from what was just read
             reload()
             finishedReading()
             // Collections made before the writing model arrived get their names now.
-            if !namer().waitingForNames().isEmpty, !cancelFlag { resumeNaming() } else { checkNames() }
+            if !cancelFlag { resumeNaming() } else { checkNames() }
             await refreshAI(reconcile: false)
             if !cancelFlag { readPhotos() }
             if let e = err ?? (summary.failed > 0 ? summary.firstError : nil) {
@@ -1913,13 +2313,15 @@ final class AppState: ObservableObject {
     func resumeNaming() {
         guard !busy, aiChecked else { checkNames(); return }
         let engine = namer()
-        let tidied = (try? engine.tidyNames()) ?? 0
-        guard !engine.waitingForNames().isEmpty else { if tidied > 0 { reload() }; checkNames(); return }
-        // Stop was for the run it was pressed in, not for every one after it.
-        _cancel.value = false
-        busy = true; progress = 0; status = "Naming collections"
-        stopPhotos.value = true
         Task {
+            // It goes through every name in the library, so not on the main thread.
+            let (tidied, waiting) = await Task.detached(priority: .userInitiated) { ((try? engine.tidyNames()) ?? 0, !engine.waitingForNames().isEmpty) }.value
+            guard !busy else { return }
+            guard waiting else { if tidied > 0 { reload() }; checkNames(); return }
+            // Stop was for the run it was pressed in, not for every one after it.
+            _cancel.value = false
+            busy = true; progress = 0; status = "Naming collections"
+            stopPhotos.value = true
             _ = try? await engine.nameUnnamed(progress: { done, total in
                 Task { @MainActor in
                     guard total > 0 else { return }
@@ -1948,13 +2350,13 @@ final class AppState: ObservableObject {
     /// model is already on this Mac and nothing else is running; answers are saved, so this is a few seconds once.
     private var checkingNames = false
     func checkNames() {
-        guard !busy, !checkingNames, ollamaRunning, OllamaClient.has(chatModel, in: installedModels) else { return }
+        guard !busy, !checkingNames, writerReady else { return }
         checkingNames = true
         let store = self.store, ai = self.ai
         Task {
             let n = await EntityVerifier(store: store, ai: ai).run()
             checkingNames = false
-            if n > 0 { graphRevision += 1 }
+            if n > 0 { graphRevision += 1; namesRevision += 1 }
         }
     }
 
@@ -1970,15 +2372,21 @@ final class AppState: ObservableObject {
     private func refreshFilesThrottled() {
         guard !refreshingFiles, Date() >= nextFileRefresh else { return }
         refreshingFiles = true
-        let store = self.store, ticket = reloadTicket, started = Date()
+        let store = self.store, ticket = reloadTicket, started = Date(), root = selectedRoot
         Task {
-            let everything = await Task.detached(priority: .utility) { try? store.files() }.value
+            typealias Lists = (all: [Int64: FileRecord], files: [FileRecord], glance: Glance, read: Int)
+            let lists = await Task.detached(priority: .utility) { () -> Lists? in
+                guard let everything = try? store.files() else { return nil }
+                let mine = root == nil ? everything : everything.filter { $0.rootID == root }
+                return (Dictionary(everything.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a }), mine, Glance(mine),
+                        everything.reduce(0) { $0 + ($1.status == .indexed ? 1 : 0) })
+            }.value
             refreshingFiles = false
             // A full reload started meanwhile is newer than this list.
-            if let everything, ticket == reloadTicket {
-                allFiles = Dictionary(uniqueKeysWithValues: everything.map { ($0.id, $0) })
-                files = selectedRoot == nil ? everything : everything.filter { $0.rootID == selectedRoot }
-                let read = everything.reduce(0) { $0 + ($1.status == .indexed ? 1 : 0) }
+            if let lists, ticket == reloadTicket, root == selectedRoot {
+                allFiles = lists.all; files = lists.files
+                glanceKept.put(filesRevision, lists.glance)
+                let read = lists.read
                 if section == .people || section == .radar, read != readMarkAt.files, Date().timeIntervalSince(readMarkAt.date) > 8 {
                     readMarkAt = (read, Date())
                     readMark += 1
@@ -2029,7 +2437,7 @@ final class AppState: ObservableObject {
     /// full run is in progress so the two do not compete for the model.
     func deepen(_ id: Int64) {
         guard let f = allFiles[id], f.status == .indexed, !f.deep, f.extractMethod != "metadata",
-              !busy, !deepening.contains(id), ollamaRunning else { return }
+              !busy, !deepening.contains(id), writerReady else { return }
         deepening.insert(id)
         let store = self.store, ai = self.ai
         Task {
@@ -2077,7 +2485,17 @@ final class AppState: ObservableObject {
             if let mention, ask.isEmpty {
                 return (try engine.files(for: Thing(kind: .group, refID: mention.id, name: mention.label, detail: "group", fileCount: members?.count ?? 0)), [])
             }
+            // The words are looked up at once. The meaning needs the model, which may have to wake up first: when it takes longer
+            // than a blink, what the words found is shown until the rest is there.
+            let quick = Task.detached { try? await engine.search(ask, within: members, pictures: false, meaning: false) }
+            let slow = Task {
+                try? await Task.sleep(for: .milliseconds(120))
+                guard !Task.isCancelled, let first = await quick.value, !first.isEmpty, !Task.isCancelled else { return }
+                await MainActor.run { self.showFirst(first, for: q, run: run) }
+            }
+            defer { slow.cancel(); quick.cancel() }
             let found = try await engine.search(ask, within: members, patience: patience)
+            try Task.checkCancellation()
             return (found, mention == nil ? try engine.things(for: ask, hits: found) : [])
         }
         searchWork = work
@@ -2089,7 +2507,7 @@ final class AppState: ObservableObject {
                 if q != hitsQuery || scope != nil { foundBy = nil }
                 hits = found; things = related; scope = nil; hitsQuery = q
                 if foundWays.count < 2 { foundBy = nil }
-            case .failure(let error): hits = []; things = []; alert = "\(error)"
+            case .failure(let error): hits = []; things = []; if !(error is CancellationError) { alert = "\(error)" }
             }
             searching = false
             searched = true
@@ -2098,6 +2516,23 @@ final class AppState: ObservableObject {
             if !now.isEmpty && now != q { runSearch() }
         }
     }
+
+    /// What the words alone found, while the search by meaning is still at it.
+    private func showFirst(_ found: [SearchHit], for q: String, run: Int) {
+        guard run == searchRun, searching else { return }
+        if q != hitsQuery || scope != nil { foundBy = nil; things = [] }
+        hits = found; scope = nil; hitsQuery = q
+        searched = true
+    }
+
+    /// Called when a search field gets the cursor: the first search is then as quick as the next.
+    func warmSearch() {
+        guard readsByItself || ollamaRunning || !aiChecked, Date().timeIntervalSince(warmedAt) > 240 else { return }
+        warmedAt = Date()
+        let engine = SemanticSearch(store: store, ai: ai)
+        Task.detached(priority: .userInitiated) { await engine.warmUp() }
+    }
+    private var warmedAt = Date.distantPast
 
     /// Shows every file connected to a name or group.
     /// The name or group whose files Search is showing ("name-12", "group-3"), so its tag stays highlighted.
@@ -2122,11 +2557,18 @@ final class AppState: ObservableObject {
     func findSimilar(to id: Int64) {
         guard let f = allFiles[id] else { return }
         foundBy = nil
-        hits = (try? SemanticSearch(store: store, ai: ai).similar(to: id)) ?? []
         things = []
-        scope = "Files similar to \(f.name)"
-        searched = true
         section = .search
+        // It takes the place of a search that is still going on, and gives way to a later one.
+        searchWork?.cancel(); searchRun += 1; searching = false
+        let engine = SemanticSearch(store: store, ai: ai), run = searchRun
+        Task {
+            let found = await Task.detached(priority: .userInitiated) { (try? engine.similar(to: id)) ?? [] }.value
+            guard run == searchRun else { return }
+            hits = found
+            scope = "Files similar to \(f.name)"
+            searched = true
+        }
     }
 
     // MARK: Organise
@@ -2238,8 +2680,13 @@ final class AppState: ObservableObject {
     func applyPlan() {
         guard let pid = planID, !busy else { return }
         let store = self.store
-        changeFiles("Moving files", { try FileOperator(store: store).apply(planID: pid) }) { [weak self] r in
+        changeFiles("Moving files", { () -> FileOperator.ApplyResult in
+            let r = try FileOperator(store: store).apply(planID: pid)
+            _ = try? store.followKeptFolders()
+            return r
+        }) { [weak self] r in
             guard let self else { return }
+            graphRevision += 1; chaptersRevision += 1
             if r.rolledBack {
                 alert = "Something went wrong, so every change was undone. Nothing was moved. (\(r.error ?? ""))"
             } else if !r.stuck.isEmpty {
@@ -2257,6 +2704,27 @@ final class AppState: ObservableObject {
                     "• \(($0.op.src as NSString).lastPathComponent): \($0.reason)"
                 }.joined(separator: "\n")
             }
+        }
+    }
+
+    /// Gives files other names where they are, as one step with one Undo.
+    func renameFiles(_ names: [(Int64, String)]) {
+        guard !names.isEmpty else { return }
+        // A plan knows files by where they are.
+        if planID != nil { discardPlan() }
+        let store = self.store
+        changeFiles("Renaming files", { () -> [FileOperator.ApplyResult] in try FileOperator(store: store).rename(names.map { (fileID: $0.0, name: $0.1) }) }) { [weak self] results in
+            guard let self else { return }
+            graphRevision += 1; chaptersRevision += 1; historyRevision &+= 1
+            reload()
+            let good = results.filter { !$0.rolledBack && $0.moved > 0 }, n = good.reduce(0) { $0 + $1.moved }, changes = good.map(\.txID)
+            if n > 0 {
+                offerUndo(n == 1 ? "Renamed 1 file" : "Renamed \(n) files") { [weak self] in for t in changes { self?.rollback(t) } }
+                if !busy { status = n == 1 ? "Renamed 1 file" : "Renamed \(n) files" }
+            }
+            let left = results.flatMap(\.skipped)
+            if results.contains(where: \.rolledBack) { alert = "Something went wrong, so those files have their old names back." }
+            else if !left.isEmpty { alert = "\(left.count) \(left.count == 1 ? "file kept its" : "files kept their") name:\n" + left.prefix(6).map { "• \(($0.op.src as NSString).lastPathComponent): \($0.reason)" }.joined(separator: "\n") }
         }
     }
 
@@ -2286,8 +2754,20 @@ final class AppState: ObservableObject {
         let store = self.store, ai = self.ai, stop = stopReading
         readAheadTask = Task { @MainActor in
             await Task.detached(priority: .utility) {
+                // Papers that say what they are make books as they are read, before there is any AI on this Mac.
+                var next = 40
+                func books(_ done: Int, _ total: Int) {
+                    guard done >= next || done >= total else { return }
+                    next = max(next, done) * 3
+                    if EarlyBooks.fromPapers(store: store) { Task { @MainActor in self.reload() } }
+                }
                 await Indexer(store: store, ai: ai).readAhead(progress: { done, total, _ in
-                    Task { @MainActor in self.readAheadProgress = total == 0 || done >= total ? nil : (done, total) }
+                    books(done, total)
+                    // Radar and the numbers on Home fill in as pages are read.
+                    Task { @MainActor in
+                        if done >= total || Date().timeIntervalSince(self.readMarkAt.date) > 8 { self.readMarkAt.date = Date(); self.readMark += 1 }
+                    }
+                    Task { @MainActor in if done >= total || self.timeToTell("ahead") { self.readAheadProgress = total == 0 || done >= total ? nil : (done, total) } }
                 }, isCancelled: { stop.value })
             }.value
             self.readAheadProgress = nil; self.readAheadTask = nil
@@ -2324,7 +2804,7 @@ final class AppState: ObservableObject {
         quickWinsTask = Task { @MainActor in
             let result = await Task.detached(priority: .utility) {
                 QuickWins.analyse(files: snapshot) { done, total in
-                    Task { @MainActor in self.quickWinsProgress = (done, total) }
+                    Task { @MainActor in if self.quickWinsTask != nil, self.timeToTell("wins") { self.quickWinsProgress = (done, total) } }
                 }
             }.value
             self.quickWins = result; self.quickWinsProgress = nil; self.quickWinsTask = nil
@@ -2364,15 +2844,17 @@ final class AppState: ObservableObject {
     private func takeOffLists(_ gone: Set<Int64>) {
         guard !gone.isEmpty else { return }
         files.removeAll { gone.contains($0.id) }
-        for id in gone { allFiles[id] = nil }
-        hits.removeAll { gone.contains($0.file.id) }
+        var left = allFiles
+        for id in gone { left[id] = nil }
+        allFiles = left
+        if hits.contains(where: { gone.contains($0.file.id) }) { hits.removeAll { gone.contains($0.file.id) } }
         clusters = clusters.map { c in var c = c; c.memberIDs.removeAll(where: gone.contains); return c }
     }
 
     private func trashConfirmed(_ list: [FileRecord]) {
         let store = self.store, ids = list.map(\.id), first = list[0].name
         changeFiles("Moving files to the Trash", touching: list.map(\.path), { () -> (FileOperator.TrashResult, Set<Int64>) in
-            let r = try FileOperator(store: store).trash(fileIDs: ids)
+            let r = try FileOperator(store: store).trash(fileIDs: ids, seen: list)
             return (r, Set(ids.filter { (try? store.file($0))?.missing == true }))
         }) { [weak self] outcome in
             guard let self else { return }
@@ -2380,7 +2862,7 @@ final class AppState: ObservableObject {
             if let s = selectedFileID, ids.contains(s) { selectedFileID = nil }
             takeOffLists(gone)
             if quickWins != nil { quickWins = nil; findQuickWins() }
-            graphRevision += 1
+            graphRevision += 1; namesRevision += 1
             reload()
             if r.trashed > 0 {
                 let tx = r.txID
@@ -2407,15 +2889,17 @@ final class AppState: ObservableObject {
             // Files coming back from the Trash need their relationships worked out again.
             let returning = ((try? store.journal(txID: tx)) ?? []).filter { $0.op == "trash" && $0.state == "done" }.compactMap(\.fileID)
             let r = try FileOperator(store: store).rollback(txID: tx)
+            _ = try? store.followKeptFolders()
             if !returning.isEmpty { try? RelationshipEngine(store: store).update(fileIDs: returning) }
             return (r, !returning.isEmpty, returning.contains { (try? store.file($0))?.status == .pending })
         }) { [weak self] outcome in
             guard let self else { return }
             let (r, ties, unread) = outcome
-            if ties { graphRevision += 1 }
+            if ties { graphRevision += 1; namesRevision += 1 }
             if lastApplied == tx { lastApplied = nil }
             interrupted.removeAll { $0 == tx }
             planID = nil; planOps = []
+            historyRevision &+= 1; graphRevision += 1; chaptersRevision += 1
             reload()
             if section == .search, !query.isEmpty { runSearch() }     // it belongs in the results again
             if unread { foldersChanged() }          // it went before it had been read
@@ -2439,12 +2923,14 @@ final class AppState: ObservableObject {
                 if e.op == "trash", let f = e.fileID { trashed.append(f) }
             }
             if !trashed.isEmpty { try? RelationshipEngine(store: store).update(fileIDs: trashed) }
+            _ = try? store.followKeptFolders()
             return (back, !trashed.isEmpty, trashed.contains { (try? store.file($0))?.status == .pending })
         }) { [weak self] outcome in
             guard let self else { return }
             let (back, ties, unread) = outcome
-            if ties { graphRevision += 1 }
+            if ties { graphRevision += 1; namesRevision += 1 }
             planID = nil; planOps = []
+            graphRevision += 1; chaptersRevision += 1
             reload()
             historyRevision &+= 1
             if unread { foldersChanged() }

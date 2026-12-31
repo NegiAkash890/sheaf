@@ -69,6 +69,12 @@ import Testing
     try await ms("Link one new file") { try links.update(fileIDs: [files[count / 2].id]) }
 
     let engine = ClusterEngine(store: store, ai: OllamaClient(embedModel: "sheaf-no-such-model-test"))
+    var at = DispatchTime.now().uptimeNanoseconds
+    engine.stage = { what in
+        let now = DispatchTime.now().uptimeNanoseconds
+        print("SPEED |   sorting: \(what) | \(String(format: "%.0f", Double(now - at) / 1e6))")
+        at = now
+    }
     try await ms("Sort into collections, without names") { _ = try await engine.recluster(isCancelled: { true }) }
     // Names so that plans can be made.
     for (i, c) in try store.clusters().enumerated() { try store.nameCluster(c.id, label: "Collection \(i + 1)", description: "", rationale: "") }
@@ -79,6 +85,11 @@ import Testing
     await ms("Canvas for 40 files") { _ = PassageLinker.load(store: store, fileIDs: some); _ = PassageChecks.load(store: store, fileIDs: some) }
 
     var plan: Int64 = 0
+    try await ms("  plan: what each file says of itself") { _ = store.facts(of: try store.files()) }
+    try await ms("  plan: the chapters of every collection") { for c in try store.clusters() { _ = store.chapterFolders(of: try c.memberIDs.compactMap { try store.file($0) }, label: c.label) } }
+    try await ms("  plan: why each file is where it is") {
+        for c in try store.clusters() { for f in c.memberIDs { _ = try ClusterEngine.explainMembership(fileID: f, cluster: c, store: store, includeRationale: false); _ = ClusterEngine.briefReason(fileID: f, cluster: c, store: store) } }
+    }
     try await ms("Make a plan in Organise") { plan = try Organizer(store: store).propose(rootID: root.id, rename: false) }
     let ops = try store.planOps(plan)
     // Up to 0.1.7 every tick read all of this again. Now a tick is only the first line.
@@ -88,4 +99,28 @@ import Testing
         _ = try store.planOps(plan); _ = try store.planFolders(plan); _ = try store.suggestions()
     }
     try await ms("Move the files of that plan") { _ = try FileOperator(store: store).apply(planID: plan) }
+}
+
+/// How long the small model takes. SHEAF_SPEED=1 swift test -c release -Xswiftc -enable-testing --filter speedOfTheSmallModel
+@Test func speedOfTheSmallModel() throws {
+    guard ProcessInfo.processInfo.environment["SHEAF_SPEED"] == "1", let r = WordReader.shared, let m = r.model else { return }
+    let words = "rent agreement pottery kiln invoice total amount flat Pune lease monthly glaze firing booking hotel the and of to in for with ticket paid receipt school doctor report solar pump survey".split(separator: " ")
+    var seed: UInt64 = 7
+    func next(_ n: Int) -> Int { seed = seed &* 6364136223846793005 &+ 1442695040888963407; return Int(seed >> 33) % n }
+    let texts = (0..<1000).map { _ in (0..<(20 + next(80))).map { _ in String(words[next(words.count)]) }.joined(separator: " ") }
+    func time(_ what: String, _ n: Int, _ work: () -> Void) {
+        let t = Date(), c = clock(); work()
+        let s = Date().timeIntervalSince(t)
+        print("SPEED | \(what) | \(Int(s * 1000)) ms, \(Int(Double(n) / s)) a second, processor \(Int(Double(clock() - c) / Double(CLOCKS_PER_SEC) / s * 100)) %")
+    }
+    time("small model: into pieces", 1000) { for t in texts { _ = m.pieces(of: t) } }
+    print("SPEED | pieces | \(texts.reduce(0) { $0 + m.pieces(of: $1).count })")
+    for _ in 0..<2 {
+        time("small model: 1,000 passages, cores", 1000) { _ = m.plain(texts, on: .cores) }
+        time("small model: 1,000 passages, graphics", 1000) { _ = m.plain(texts, on: .graphics) }
+    }
+    time("small model: 50 questions, one by one", 50) { for i in 0..<50 { _ = m.plain([texts[i].split(separator: " ").prefix(7).joined(separator: " ")]) } }
+    m.rest()
+    time("small model: waking up, and one question", 1) { _ = m.plain(["pottery"]) }
+    time("the whole reader: 1,000 passages", 1000) { _ = r.read(texts) }
 }

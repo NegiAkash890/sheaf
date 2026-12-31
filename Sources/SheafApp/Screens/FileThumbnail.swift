@@ -9,12 +9,13 @@ import SheafCore
 @MainActor
 final class QuickLookThumbs {
     static let shared = QuickLookThumbs()
-    private let cache = NSCache<NSString, NSImage>()
+    private let cache = { let c = NSCache<NSString, NSImage>(); c.totalCostLimit = 48 << 20; return c }()
     private var failed = Set<String>()
     private var inflight: [String: Task<NSImage?, Never>] = [:]
 
     private func key(_ path: String, _ size: CGSize) -> String { "\(path)|\(Int(size.width))x\(Int(size.height))" }
 
+    func rest() { cache.removeAllObjects() }
     func cached(_ path: String, _ size: CGSize) -> NSImage? { cache.object(forKey: key(path, size) as NSString) }
 
     func load(_ path: String, size: CGSize, scale: CGFloat) async -> NSImage? {
@@ -32,7 +33,7 @@ final class QuickLookThumbs {
         inflight[k] = t
         let img = await t.value
         inflight[k] = nil
-        if let img { cache.setObject(img, forKey: k as NSString) } else { failed.insert(k) }
+        if let img { cache.setObject(img, forKey: k as NSString, cost: Int(img.size.width * scale * img.size.height * scale) * 4) } else { failed.insert(k) }
         return img
     }
 }

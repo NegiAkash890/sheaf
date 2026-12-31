@@ -7,7 +7,7 @@ struct RadarView: View {
     @EnvironmentObject var state: AppState
     @State private var items: [RadarItem] = []
     @State private var loaded = false
-    @State private var picked: String?
+    @Remembered("radar.picked") private var picked: String? = nil
 
     struct Bucket: Identifiable { let id: String; let items: [RadarItem] }
 
@@ -38,6 +38,7 @@ struct RadarView: View {
             } else {
                 if let next { band(next) } else { InkHeader("Nothing coming up", detail: "Every date Sheaf found has passed") }
                 ScrollViewReader { proxy in
+                    let order = buckets.flatMap(\.items).map(\.fileID).reduce(into: [Int64]()) { if !$0.contains($1) { $0.append($1) } }
                     HStack(alignment: .top, spacing: 0) {
                         ScrollView {
                             LazyVStack(alignment: .leading, spacing: 0) {
@@ -49,6 +50,7 @@ struct RadarView: View {
                             }
                             .padding(Gap.page)
                             .frame(maxWidth: .infinity, alignment: .topLeading)
+                            .keepsPlace("radar")
                         }
                         // The year stays put while the list moves. It only scrolls by itself in a window too short to hold it.
                         ScrollView {
@@ -58,17 +60,19 @@ struct RadarView: View {
                                 withAnimation(Motion.standard) { proxy.scrollTo(id, anchor: .center) }
                             }
                             .padding(.vertical, Gap.page).padding(.leading, Gap.inside).padding(.trailing, Gap.page)
+                            .keepsPlace("radar-year")
                         }
                         .scrollIndicators(.never).scrollBounceBehavior(.basedOnSize)
                         .frame(width: 372 + Gap.inside + Gap.page)
                     }
+                    .onChange(of: order, initial: true) { _, o in state.shownOrder[.radar] = o }
                 }
             }
         }
         .navigationTitle("Radar")
-        .task(id: "\(state.files.count)-\(state.graphRevision)-\(state.readMark)") {
-            let store = state.store
-            items = await Task.detached(priority: .userInitiated) { store.radar() }.value
+        .onAppear { if let r = state.radarIfKnown { items = r; loaded = true } }
+        .task(id: state.radarKey) {
+            items = await state.radar()
             loaded = true
         }
     }

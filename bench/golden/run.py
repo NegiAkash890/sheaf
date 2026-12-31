@@ -4,7 +4,7 @@ Usage: python3 bench/golden/run.py "<label>" <chat model|keywords> [embed model]
 Writes bench/golden/runs/<label>.json with every group, name and search result, for side-by-side review."""
 import itertools, json, os, re, shutil, sqlite3, subprocess, sys, time
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-CLI = os.path.join(ROOT, ".build/debug/sheaf-cli")
+CLI = os.environ.get("SHEAF_CLI") or os.path.join(ROOT, ".build/debug/sheaf-cli")
 SET = os.environ.get("SHEAF_SET", "golden")   # "holdout" is a second made-up folder that nothing was tuned on
 G = json.load(open(os.path.join(ROOT, "bench/golden", SET + ".json")))
 label, chat = sys.argv[1], sys.argv[2]

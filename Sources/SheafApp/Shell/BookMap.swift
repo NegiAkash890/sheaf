@@ -196,7 +196,7 @@ extension GraphicsContext {
         var chosen: (GraphicsContext.ResolvedText, CGSize)?
         for s in [min(18, w * 0.105), w * 0.092, w * 0.08] {
             let size = max(8, s)
-            let t = resolve(Text(label.isEmpty ? "Naming" : label).font(.system(size: size, weight: .semibold)).foregroundStyle(Theme.deep))
+            let t = resolve(Text(label.isEmpty ? "Name?" : label).font(.system(size: size, weight: .semibold)).foregroundStyle(Theme.deep))
             let longest = (label.components(separatedBy: " ").max { $0.count < $1.count } ?? label)
             let word = resolve(Text(longest).font(.system(size: size, weight: .semibold))).measure(in: CGSize(width: 1000, height: 100))
             let m = t.measure(in: CGSize(width: inner, height: size * 1.3 * 3))

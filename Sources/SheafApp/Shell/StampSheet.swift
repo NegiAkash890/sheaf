@@ -153,10 +153,10 @@ struct NameInPlace: View {
                 .onAppear { text = collection.label; DispatchQueue.main.async { focused = true } }
                 .onChange(of: focused) { _, now in if !now, editing { save() } }
         } else {
-            Text(collection.label.isEmpty ? "Naming" : collection.label).font(font).lineLimit(1).truncationMode(.middle)
+            Text(collection.label.isEmpty ? "Name?" : collection.label).font(font).lineLimit(1).truncationMode(.tail)
                 .contentShape(Rectangle())
                 .onTapGesture(count: clicks) { editing = true }
-                .help(clicks == 1 ? "Click to rename" : "Double-click to rename")
+                .help(collection.label + "\n" + (clicks == 1 ? "Click to rename" : "Double-click to rename"))
                 .accessibilityAction(named: "Rename") { editing = true }
         }
     }

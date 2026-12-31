@@ -6,7 +6,7 @@ struct LifeBrowser: View {
     @EnvironmentObject private var state: AppState
     @Environment(\.dismiss) private var dismiss
     @State private var entries: [LifeEntry] = []
-    @State private var path: [String] = []
+    @Remembered("life.path") private var path: [String] = []
     @State private var query = ""
     @State private var loading = true
     @State private var failed = false
@@ -18,6 +18,8 @@ struct LifeBrowser: View {
     private func label(_ parts: [String]) -> String {
         labels[parts.joined(separator: "\u{1F}")] ?? parts.last ?? "All areas"
     }
+
+    private func spot(_ parts: [String]) -> String { "life-" + parts.joined(separator: "\u{1F}") }
 
     private func rename(_ text: String) {
         let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -113,6 +115,7 @@ struct LifeBrowser: View {
                     if query.isEmpty {
                         ForEach(keys, id: \.self) { key in
                             Button {
+                                LeftOff.shared.forget(spot(path + [key]))
                                 path.append(key)
                             } label: {
                                 HStack {
@@ -148,7 +151,7 @@ struct LifeBrowser: View {
                         }.buttonStyle(.plain)
                         Rule()
                     }
-                }.padding(.trailing, 10)
+                }.padding(.trailing, 10).keepsPlace(spot(path))
             }.id(path)
         }
     }

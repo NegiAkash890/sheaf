@@ -77,7 +77,7 @@ public struct QueryParts: Equatable {
     public static func parse(_ query: String) -> QueryParts {
         var p = QueryParts()
         let full = NSRange(query.startIndex..., in: query)
-        let quote = try! NSRegularExpression(pattern: "[\"“”]([^\"“”]{2,}?)[\"“”]")
+        let quote = Patterns.get("[\"“”]([^\"“”]{2,}?)[\"“”]")!
         for m in quote.matches(in: query, range: full) {
             if let r = Range(m.range(at: 1), in: query) {
                 let t = query[r].trimmingCharacters(in: .whitespaces)
@@ -149,30 +149,80 @@ public final class SemanticSearch: @unchecked Sendable {
         return out
     }
 
-    /// The stored passages held in memory between searches as one block of numbers, so a search is
-    /// a single matrix-vector product on the Mac's vector unit instead of reading every vector from disk.
+    /// The vectors of all passages, held in memory between searches as one block, one byte a number. A search is a few products of a
+    /// matrix and a vector. The words of a passage stay in the library and are fetched only for the results that are shown.
     final class PassageIndex {
         let key: String
-        let chunkIDs: [Int64], fileIDs: [Int64], texts: [String]
         let dim: Int
-        let matrix: [Float]
-        let row: [Int64: Int]
-        init(key: String, rows: [(chunkID: Int64, fileID: Int64, text: String, vector: Data)]) {
-            self.key = key
-            let d = rows.first.map { $0.vector.count / MemoryLayout<Float>.size } ?? 0
-            var m: [Float] = []; m.reserveCapacity(rows.count * d)
-            var c: [Int64] = [], f: [Int64] = [], t: [String] = []
-            for r in rows where d > 0 && r.vector.count == d * MemoryLayout<Float>.size {
-                m.append(contentsOf: VectorMath.decode(r.vector)); c.append(r.chunkID); f.append(r.fileID); t.append(r.text)
+        let chunkIDs: [Int64], fileIDs: [Int64]
+        /// Which file each passage belongs to, as a number from 0, so that a search counts in lists instead of dictionaries.
+        let slot: [Int32]
+        let files: [Int64]
+        /// A passage of a few words, and one that holds nothing but Apple's picture labels.
+        let tiny: [Bool], onlyLabels: [Bool]
+        private let numbers: [Int8]
+        private let scale: [Float]
+        /// Passages are saved in the order of their ids, so a place is found by halving.
+        func row(_ chunk: Int64) -> Int? {
+            var lo = 0, hi = chunkIDs.count - 1
+            while lo <= hi {
+                let mid = (lo + hi) / 2, v = chunkIDs[mid]
+                if v == chunk { return mid }
+                if v < chunk { lo = mid + 1 } else { hi = mid - 1 }
             }
-            dim = d; matrix = m; chunkIDs = c; fileIDs = f; texts = t
-            row = Dictionary(c.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
+            return nil
         }
+
+        /// `read` hands over each passage: its id, its file, its vector as stored, whether it is tiny, and whether it is only labels.
+        init(key: String, room: Int, read: (_ add: (Int64, Int64, UnsafeRawBufferPointer, Bool, Bool) -> Void) throws -> Void) rethrows {
+            var ids: [Int64] = [], of: [Int64] = [], small: [Bool] = [], labels: [Bool] = []
+            var all: [Int8] = [], sizes: [Float] = [], d = 0
+            try read { chunk, file, bytes, isTiny, isLabels in
+                let n = VectorMath.dimension(bytes)
+                if d == 0 { d = n; all.reserveCapacity(n * room) }
+                guard n == d, n > 0 else { return }
+                if VectorMath.isPacked(bytes) {
+                    sizes.append(VectorMath.packedScale(bytes))
+                    all.append(contentsOf: VectorMath.packedNumbers(bytes))
+                } else {
+                    // Stored by an earlier version, one number in four bytes.
+                    var v = [Float](repeating: 0, count: n)
+                    v.withUnsafeMutableBufferPointer { VectorMath.unpack(bytes, into: $0.baseAddress!) }
+                    let (ints, s) = VectorMath.shrink(v)
+                    sizes.append(s); all.append(contentsOf: ints)
+                }
+                ids.append(chunk); of.append(file); small.append(isTiny); labels.append(isLabels)
+            }
+            var place: [Int64: Int32] = [:], names: [Int64] = [], slots: [Int32] = []
+            slots.reserveCapacity(of.count)
+            for f in of {
+                if let p = place[f] { slots.append(p); continue }
+                let p = Int32(names.count)
+                place[f] = p; names.append(f); slots.append(p)
+            }
+            self.key = key; dim = d; chunkIDs = ids; fileIDs = of; slot = slots; files = names
+            tiny = small; onlyLabels = labels; numbers = all; scale = sizes
+        }
+
         /// Similarity of the query to every passage (vectors are normalised, so this is the cosine).
         func scores(_ q: [Float]) -> [Float] {
-            var out = [Float](repeating: 0, count: chunkIDs.count)
-            guard q.count == dim, !out.isEmpty else { return out }
-            vDSP_mmul(matrix, 1, q, 1, &out, 1, vDSP_Length(chunkIDs.count), 1, vDSP_Length(dim))
+            let n = chunkIDs.count, d = dim
+            var out = [Float](repeating: 0, count: n)
+            guard q.count == d, n > 0 else { return out }
+            let step = 256
+            var wide = [Float](repeating: 0, count: min(step, n) * d)
+            numbers.withUnsafeBufferPointer { all in
+                var from = 0
+                while from < n {
+                    let m = min(step, n - from)
+                    vDSP_vflt8(all.baseAddress! + from * d, 1, &wide, 1, vDSP_Length(m * d))
+                    out.withUnsafeMutableBufferPointer { o in
+                        vDSP_mmul(wide, 1, q, 1, o.baseAddress! + from, 1, vDSP_Length(m), 1, vDSP_Length(d))
+                    }
+                    from += m
+                }
+            }
+            vDSP_vmul(out, 1, scale, 1, &out, 1, vDSP_Length(n))
             return out
         }
     }
@@ -187,7 +237,7 @@ public final class SemanticSearch: @unchecked Sendable {
             let key = store.passageKey()
             lock.lock(); defer { lock.unlock() }
             if let c = map[ObjectIdentifier(store)], c.key == key { return c }
-            let built = PassageIndex(key: key, rows: try store.passageRows())
+            let built = try store.passageIndex(key: key)
             map[ObjectIdentifier(store)] = built
             return built
         }
@@ -196,10 +246,37 @@ public final class SemanticSearch: @unchecked Sendable {
             let key = store.pictureKey(tag: tag)
             lock.lock(); defer { lock.unlock() }
             if let c = pictures[ObjectIdentifier(store)], c.key == key { return c }
-            let built = PassageIndex(key: key, rows: try store.pictureRows(tag: tag))
+            let built = try store.pictureIndex(tag: tag, key: key)
             pictures[ObjectIdentifier(store)] = built
             return built
         }
+        func forget(_ store: Store) { lock.lock(); map[ObjectIdentifier(store)] = nil; pictures[ObjectIdentifier(store)] = nil; lock.unlock() }
+    }
+
+    /// Lets go of what is only kept to make the next search quick. It is made again when a search field gets the cursor.
+    public static func rest(_ store: Store) { PassageCache.shared.forget(store) }
+
+    /// What a search meant, by the model that said so and the words, so that going back to a search does not ask the model again.
+    final class Meanings: @unchecked Sendable {
+        static let shared = Meanings()
+        private let lock = NSLock()
+        private var kept: [String: [Float]] = [:]
+        private var order: [String] = []
+        func get(_ k: String) -> [Float]? { lock.lock(); defer { lock.unlock() }; return kept[k] }
+        func keep(_ k: String, _ v: [Float]) {
+            lock.lock(); defer { lock.unlock() }
+            if kept.updateValue(v, forKey: k) == nil { order.append(k) }
+            if order.count > 60 { kept[order.removeFirst()] = nil }
+        }
+    }
+
+    /// Gets everything a first search needs, so it is as quick as the next: the model in memory, the passages, and Apple's word tagger.
+    /// Called when a search field gets the cursor.
+    public func warmUp() async {
+        _ = QueryParts.parse("rent agreement")
+        _ = QueryFilters.parse("rent agreement")
+        _ = try? PassageCache.shared.index(for: store)
+        _ = try? await vector("rent agreement", patience: nil)
     }
 
     /// Hybrid search. Meaning (the query embedded and compared with every passage) is combined with
@@ -208,6 +285,11 @@ public final class SemanticSearch: @unchecked Sendable {
     /// or not running), words alone still find files.
     /// Meaning-only results below this z-score are held back as noise.
     public static var noiseZ: Double { Double(ProcessInfo.processInfo.environment["SHEAF_NOISE_Z"] ?? "") ?? 2.2 }
+
+    /// How much the words themselves count beside the meaning. As much, with either reader; with the table of words alone it was three times.
+    static func trustInWords(_ ai: OllamaClient) -> Double {
+        ProcessInfo.processInfo.environment["SHEAF_WORDS_COUNT"].flatMap(Double.init) ?? 1
+    }
 
     /// How close a photo must be to the words typed to count as showing them. Measured on 100 real photos: the right
     /// ones scored 0.71 or more, the best wrong ones 0.67 or less when nothing fitting was there.
@@ -230,8 +312,13 @@ public final class SemanticSearch: @unchecked Sendable {
     /// The meaning of the words, from the local model. With `patience`, gives up after that many seconds: while files are being read
     /// the model has a queue, and exact words now are worth more than meaning in half a minute.
     private func vector(_ words: String, patience: Double?) async throws -> [Float]? {
-        let ai = self.ai
-        guard let patience else { return try await ai.embed([words], kind: .query).first }
+        let ai = self.ai, key = ai.embedModel + "|" + words
+        if let known = Meanings.shared.get(key) { return known }
+        guard let patience else {
+            let v = try await ai.embed([words], kind: .query).first
+            if let v { Meanings.shared.keep(key, v) }
+            return v
+        }
         return try await withThrowingTaskGroup(of: [Float]?.self) { group in
             group.addTask { try await ai.embed([words], kind: .query).first }
             group.addTask {
@@ -245,19 +332,20 @@ public final class SemanticSearch: @unchecked Sendable {
 
     /// A word for a kind of file narrows the search to that kind. When nothing of that kind fits the other words, the words are
     /// looked for in every file instead: "spreadsheet training certificate" may be a PDF.
+    /// Without `meaning` only words count and no model is asked: the answer that is there at once, while the full one is on its way.
     public func search(_ query: String, limit: Int = 200, within: Set<Int64>? = nil, patience: Double? = nil,
-                       pictures: Bool = true) async throws -> [SearchHit] {
-        let hits = try await find(query, limit: limit, within: within, patience: patience, filtering: true, pictures: pictures)
+                       pictures: Bool = true, meaning: Bool = true) async throws -> [SearchHit] {
+        let hits = try await find(query, limit: limit, within: within, patience: patience, filtering: true, pictures: pictures, meaning: meaning)
         guard hits.allSatisfy({ $0.weak }) else { return hits }
         let filters = QueryFilters.parse(query)
         guard filters.onlyKinds, !filters.rest.trimmingCharacters(in: .whitespaces).isEmpty else { return hits }
-        let wide = try await find(query, limit: limit, within: within, patience: patience, filtering: false, pictures: pictures)
+        let wide = try await find(query, limit: limit, within: within, patience: patience, filtering: false, pictures: pictures, meaning: meaning)
         guard wide.contains(where: { !$0.weak }) else { return hits }
         return wide.map { h in var h = h; h.beyondKind = true; return h }
     }
 
     private func find(_ query: String, limit: Int, within: Set<Int64>?, patience: Double?, filtering: Bool,
-                      pictures: Bool) async throws -> [SearchHit] {
+                      pictures: Bool, meaning: Bool) async throws -> [SearchHit] {
         var q = QueryFilters.plain(query.trimmingCharacters(in: .whitespacesAndNewlines))
         guard !q.isEmpty else { return [] }
         // Kind, age, size, folder and name ("pkg files", "pdfs from last week about rent") are filters,
@@ -276,12 +364,14 @@ public final class SemanticSearch: @unchecked Sendable {
         let parts = QueryParts.parse(q)
         var qv: [Float]?
         var embedError: Error?
-        do { qv = try await vector(q, patience: patience) } catch { embedError = error }
+        if meaning { do { qv = try await vector(q, patience: patience) } catch { embedError = error } }
+        // A search that was dropped for a newer one stops here instead of finishing for nobody.
+        try Task.checkCancellation()
         if qv == nil, parts.all.isEmpty { if let embedError { throw embedError }; return [] }
 
         // 1. Exact words in the whole text and in names. Rare words count for more than common ones.
         let index = try PassageCache.shared.index(for: store)
-        let n = Double(max(1, store.searchableFileCount(), Set(index.fileIDs).count))
+        let n = Double(max(1, store.searchableFileCount(), index.files.count))
         var holders: [String: Set<Int64>] = [:]
         var inName: [Int64: Bool] = [:]
         var idf: [String: Double] = [:]
@@ -303,6 +393,7 @@ public final class SemanticSearch: @unchecked Sendable {
         var lexical: [Int64: Double] = [:]
         for t in parts.all { for f in holders[t] ?? [] { lexical[f, default: 0] += (idf[t] ?? 0) / idfTotal } }
 
+        let trust = SemanticSearch.trustInWords(ai)
         // 2. Meaning: the best passage of every embedded file. Words that sit in that same passage
         //    count for more than words found elsewhere in the file.
         var bestSim: [Int64: (sim: Double, row: Int)] = [:]
@@ -311,16 +402,21 @@ public final class SemanticSearch: @unchecked Sendable {
             let sims = index.scores(qv)
             var near = [Double](repeating: 0, count: sims.count)
             for t in parts.all {
-                for i in store.chunkIDs(containing: t).compactMap({ index.row[$0] }) { near[i] += (idf[t] ?? 0) / idfTotal }
+                let share = (idf[t] ?? 0) / idfTotal * trust
+                for c in store.chunkIDs(containing: t) { if let i = index.row(c) { near[i] += share } }
             }
+            var top = [Double](repeating: -2, count: index.files.count), topRow = [Int](repeating: -1, count: index.files.count)
+            var plain = [Double](repeating: -2, count: index.files.count)
             for i in 0..<sims.count {
                 // A passage of a few words ("documentation.", a bare file name) sits close to every short
                 // query; it counts for less.
-                let tiny = index.texts[i].count < 60 ? 0.06 : 0
-                let fid = index.fileIDs[i], v = Double(sims[i]) + 0.08 * near[i] - tiny
-                if v > (bestSim[fid]?.sim ?? -2) { bestSim[fid] = (v, i) }
-                about[fid] = max(about[fid] ?? -2, Double(sims[i]) - tiny)
+                let own = Double(sims[i]) - (index.tiny[i] ? 0.06 : 0)
+                let f = Int(index.slot[i]), v = own + 0.08 * near[i]
+                if v > top[f] { top[f] = v; topRow[f] = i }
+                if own > plain[f] { plain[f] = own }
             }
+            bestSim.reserveCapacity(top.count); about.reserveCapacity(top.count)
+            for (f, id) in index.files.enumerated() where topRow[f] >= 0 { bestSim[id] = (top[f], topRow[f]); about[id] = plain[f] }
         }
 
         // Photos that show what was typed. Compared on their own, against a fixed line, so the scores of
@@ -334,7 +430,7 @@ public final class SemanticSearch: @unchecked Sendable {
             for (i, s) in photos.scores(qv).enumerated() {
                 let f = photos.fileIDs[i]
                 if Double(s) >= line { shows[f] = Double(s) }
-                if let b = bestSim[f], SemanticSearch.onlyLabels(index.texts[b.row]) { seen[f] = Double(s) + (Double(s) >= line ? SemanticSearch.pictureLift : 0) }
+                if let b = bestSim[f], index.onlyLabels[b.row] { seen[f] = Double(s) + (Double(s) >= line ? SemanticSearch.pictureLift : 0) }
             }
         }
 
@@ -370,7 +466,7 @@ public final class SemanticSearch: @unchecked Sendable {
         for f in candidates {
             let lex = lexical[f] ?? 0, named = inName[f] ?? false
             let meaning = seen[f] ?? max(bestSim[f]?.sim ?? 0, shows[f] ?? 0)
-            let base = qv != nil ? meaning + 0.05 * lex + (named ? 0.03 : 0) : lex + (named ? 0.1 : 0)
+            let base = qv != nil ? meaning + 0.05 * trust * lex + (named ? 0.03 : 0) : lex + (named ? 0.1 : 0)
             scored.append((f, base + (picks[f]?.nudge ?? 0), isExact(f)))
         }
         // Exact matches first, then files named with every word typed ("meeting" → "Notes for meeting.txt"),
@@ -381,13 +477,15 @@ public final class SemanticSearch: @unchecked Sendable {
         guard !top.isEmpty else { return [] }
         let topLoose = top.first { !$0.exact }?.base ?? top.first!.base
 
+        let records = try store.files(ids: top.map(\.fid))
+        let texts = store.passageTexts(top.compactMap { bestSim[$0.fid].map { index.chunkIDs[$0.row] } })
         return try top.enumerated().compactMap { (rank, item) in
-            guard let f = try store.file(item.fid) else { return nil }
+            guard let f = records[item.fid] else { return nil }
             let matched = parts.all.filter { holders[$0]?.contains(item.fid) ?? false }
             // The passage shown: the best passage by meaning, unless it does not contain the words that
             // matched; then the excerpt around those words, which also tells the page.
             var passage = "", page: Int?
-            let chunk = bestSim[item.fid].map { index.texts[$0.row] }
+            let chunk = bestSim[item.fid].flatMap { texts[index.chunkIDs[$0.row]] }
             let chunkHasWords = chunk.map { c in matched.contains { c.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) != nil } } ?? false
             if let hit = pages[item.fid], !matched.isEmpty, chunk == nil || !chunkHasWords {
                 passage = hit.snippet; page = hit.page > 0 ? hit.page : nil
@@ -431,7 +529,7 @@ public final class SemanticSearch: @unchecked Sendable {
 
     /// Files that pass the filters when nothing else was asked: newest first, with size and date.
     func listing(_ ids: Set<Int64>, filters: QueryFilters, limit: Int) throws -> [SearchHit] {
-        let files = try ids.compactMap { try store.file($0) }.sorted { $0.mtime > $1.mtime }.prefix(limit)
+        let files = try store.files(ids: Array(ids)).values.sorted { $0.mtime > $1.mtime }.prefix(limit)
         let df = DateFormatter(); df.dateStyle = .medium; df.timeStyle = .none
         let label = filters.filters.map(\.label).joined(separator: " · ")
         return files.map { f in
@@ -450,7 +548,8 @@ public final class SemanticSearch: @unchecked Sendable {
         var seen = Set<String>()
         let words = SemanticSearch.words(query)
         // 1. Groups whose name matches the words typed.
-        for c in try store.clusters() where !c.label.isEmpty {
+        let clusters = try store.clusters()
+        for c in clusters where !c.label.isEmpty {
             let label = c.label.lowercased()
             if words.contains(where: { label.contains($0) }) {
                 out.append(Thing(kind: .group, refID: c.id, name: c.label, detail: "group", fileCount: c.memberIDs.count))
@@ -458,7 +557,6 @@ public final class SemanticSearch: @unchecked Sendable {
         }
         // 1b. Collections the best results belong to: where the answer lives, even when its name
         //     does not contain the words typed.
-        let clusters = try store.clusters()
         var inGroup: [Int64: Int] = [:]
         let top = hits.filter { !$0.weak }.prefix(8)
         for h in top { for c in clusters where c.memberIDs.contains(h.file.id) { inGroup[c.id, default: 0] += 1 } }
@@ -495,8 +593,9 @@ public final class SemanticSearch: @unchecked Sendable {
         case .name: ids = try store.fileIDs(entityID: thing.refID)
         case .group: ids = try store.clusters().first { $0.id == thing.refID }?.memberIDs ?? []
         }
+        let records = try store.files(ids: ids)
         return try ids.compactMap { id in
-            guard let f = try store.file(id) else { return nil }
+            guard let f = records[id] else { return nil }
             let why = thing.kind == .name ? "Mentions \(thing.name)" : "In the collection “\(thing.name)”"
             return SearchHit(file: f, score: 1, passage: try f.summary ?? store.excerpt(fileID: id, maxChars: 160), why: why)
         }
@@ -504,10 +603,10 @@ public final class SemanticSearch: @unchecked Sendable {
 
     /// Files most like a given file, by the meaning of their content. No model call.
     public func similar(to fileID: Int64, limit: Int = 12) throws -> [SearchHit] {
-        let vectors = try store.fileVectors()
-        guard let v = vectors.first(where: { $0.id == fileID })?.vector else { return [] }
-        let ranked = vectors.filter { $0.id != fileID }.map { ($0.id, VectorMath.dot(v, $0.vector)) }
-            .sorted { $0.1 > $1.1 }.prefix(limit)
+        let table = try store.groupingTable()
+        guard let r = table.row[fileID] else { return [] }
+        let near = table.nearest([r], k: 0, line: -1, most: limit)[0]
+        let ranked = near.best.map { (table.ids[$0.row], $0.s) }
         return try ranked.compactMap { (id, s) in
             guard s > 0.5, let f = try store.file(id) else { return nil }
             return SearchHit(file: f, score: Double(s), passage: try f.summary ?? store.excerpt(fileID: id, maxChars: 160),

@@ -1,0 +1,22 @@
+LEAD ASSESSOR PROGRAMME – MODULE 2
+Hazard analysis and critical control points: reading a plan like an assessor
+
+You will rarely be asked to write a plan in this role. You will be asked whether the plan in front of you is honest. This handout gives the order in which to read one.
+
+1. Start with the flow diagram, not with the table. Walk the line with the diagram in your hand. If the diagram shows six steps and you count eight, every page after that is suspect. Rework loops and overnight holding are the two steps most often left out.
+
+2. Ask how each hazard was judged. A team that marks everything "low" has not done an analysis, it has done typing. Look for evidence: complaint records, swab results, supplier history, published guidance.
+
+3. Check that the critical points are really critical. If losing control at this step can make somebody ill, and no later step will fix it, it is critical. Metal detection after packing usually qualifies. Hand washing usually does not, it is a prerequisite programme and lives elsewhere.
+
+4. Look at limits. "Properly cooked" is not a limit. "Core temperature of 75 degrees for at least 30 seconds" is. A limit must be something a tired person on the night shift can measure.
+
+5. Follow the monitoring. Who measures, with what, how often, and where is it written? Pick one day at random from the last quarter and ask for that day's sheet. Do not let the site choose the day.
+
+6. Corrective action. The question is not only "did you adjust the oven" but "where did the product go that was made since the last good reading?" If nobody can answer, you have a major finding.
+
+7. Verification. Calibration certificates, internal reviews, and the yearly test of the recall procedure. A mock recall that took four hours is fine. A mock recall that nobody remembers is not.
+
+Exercise for the group: the sample plan of a frozen peas line is in the annexure. Three errors have been planted in it. Find them, grade each as major or minor, and write one of them up in the format taught in Module 1: requirement, failure, evidence.
+
+Time: 40 minutes. Please do not use the word "etc." in a finding.
