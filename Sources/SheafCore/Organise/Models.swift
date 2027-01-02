@@ -3,7 +3,11 @@ import Foundation
 public struct RootFolder: Identifiable, Hashable {
     public var id: Int64
     public var path: String
-    public var name: String { (path as NSString).lastPathComponent }
+    /// "Downloads", and "D:" for a whole drive.
+    public var name: String {
+        let n = path.split(separator: "/").last.map(String.init) ?? path
+        return n.isEmpty ? path : n
+    }
 }
 
 public enum FileStatus: String {
@@ -23,6 +27,8 @@ public struct FileRecord: Identifiable, Hashable {
     public var status: FileStatus
     public var summary: String?
     public var docType: String?
+    /// The kind of document as it is shown. The writing model puts it in its own words, sometimes with a small first letter.
+    public var shownType: String? { docType.map { $0.prefix(1).uppercased() + $0.dropFirst() } }
     public var topics: [String]
     public var suggestedName: String?
     public var extractMethod: String?

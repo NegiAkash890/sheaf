@@ -31,7 +31,7 @@ issues=$(gh api "repos/$REPO" --jq .open_issues_count)
 
 # Downloads per release file (checksum files included, listed separately in the releases CSV).
 releases_json=$(gh api "repos/$REPO/releases" --paginate | jq -s '[.[][]]')
-dl=$(echo "$releases_json" | jq '[.[].assets[] | select(.name|endswith(".dmg")) | .download_count] | add // 0')
+dl=$(echo "$releases_json" | jq '[.[].assets[] | select(.name|endswith(".dmg") or endswith("-Windows-Setup.exe")) | .download_count] | add // 0')
 # README badge: app downloads only. The update feed and the checksum files are not downloads of the app,
 # so they stay out of this number (they are still listed in the releases CSV).
 BADGES="$(dirname "$OUT")/badges"; mkdir -p "$BADGES"

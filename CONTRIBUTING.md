@@ -9,7 +9,7 @@ Thanks for helping. A few things keep Sheaf trustworthy; please hold to them.
 - **No mock AI in shipped paths.** Unit tests cover deterministic logic with synthetic vectors; anything that claims to exercise understanding must call a real local model (see `IntegrationTests`).
 
 ## Where things are
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): the engine is in `Sources/SheafCore` (grouped by stage), the app in `Sources/SheafApp`.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): the engine is in `Sources/SheafCore` (grouped by stage), the Mac app in `Sources/SheafApp`, the Windows app in `windows`.
 
 ## Getting started
 ```
@@ -25,4 +25,4 @@ Integration tests run when Ollama is reachable with the default models and are s
 - By contributing you agree your work is licensed under Apache 2.0.
 
 ## Reporting bugs
-Use GitHub Issues. Include macOS version, Mac model and memory, Ollama version and model names. Do not attach private files; describe them instead.
+Use GitHub Issues. Include your system and its version, the model and memory of the computer, Ollama version and model names. Do not attach private files; describe them instead.

@@ -1685,6 +1685,13 @@ final class AppState: ObservableObject {
 
     var skippedFolderCount: Int { store.skippedFolders().count }
 
+    /// Asks first, and says which collections of the person's own lose files by it.
+    func askToRemove(_ root: RootFolder) {
+        let own = (try? store.ownCollections(with: root.id)) ?? []
+        let some = own.prefix(3).map { "“\($0)”" }.joined(separator: ", ") + (own.count > 3 ? " and \(own.count - 3) more" : "")
+        let lost = own.isEmpty ? "" : " Collections you made lose these files: \(some). Adding the folder again does not bring them back."
+        Ask.run("Remove \(root.name) from Sheaf?", "Its files stay where they are. Sheaf only stops reading them." + lost, confirm: "Remove", art: .folder(root.path)) { [weak self] in self?.removeRoot(root.id) }
+    }
     func removeRoot(_ id: Int64) {
         try? store.removeRoot(id)
         reload()
@@ -2208,7 +2215,7 @@ final class AppState: ObservableObject {
     func rescanEverything() {
         guard !busy, !roots.isEmpty else { return }
         let n = (try? store.counts().total) ?? 0
-        Ask.run("Read all \(n) files again?", "Sheaf reads every file again with the current AI and makes the collections again, keeping their names where it can. Your files are not changed. A large library takes a while.",
+        Ask.run("Read all \(n) files again?", "Sheaf reads every file again with the current AI and sorts them again. Collections you made or named keep their files, names and logos. The others may change. Your files are not changed. A large library takes a while.",
                       confirm: "Read Again", art: .wheat) { [weak self] in
             guard let self, !busy, !roots.isEmpty else { return }
             scan(reread: true) { [weak self] in self?.runIndex() }

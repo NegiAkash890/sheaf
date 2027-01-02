@@ -1,4 +1,7 @@
 import Foundation
+#if os(Windows)
+import WinSDK
+#endif
 
 /// Which file it is, not only where it is. Written down when Sheaf moves one, so that Undo never takes another file that has come to
 /// stand in the same place for it.
@@ -11,7 +14,12 @@ struct FileMark: Equatable {
     /// The mark of the ordinary file at a path. Nil for a folder, a link, or nothing.
     static func at(_ path: String) -> FileMark? {
         guard let a = try? FileManager.default.attributesOfItem(atPath: path), a[.type] as? FileAttributeType == .typeRegular else { return nil }
-        return FileMark(number: (a[.systemFileNumber] as? NSNumber)?.uint64Value ?? 0, born: (a[.creationDate] as? Date)?.timeIntervalSince1970 ?? 0,
+        #if os(Windows)
+        let number = WindowsRules.number(path)        // Swift's library gives only its lower half, which Windows hands out again
+        #else
+        let number = (a[.systemFileNumber] as? NSNumber)?.uint64Value ?? 0
+        #endif
+        return FileMark(number: number, born: (a[.creationDate] as? Date)?.timeIntervalSince1970 ?? 0,
                         size: (a[.size] as? NSNumber)?.int64Value ?? -1, changed: (a[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0)
     }
 
@@ -25,6 +33,8 @@ struct FileMark: Equatable {
 
     /// How sure it is that a file with the mark `other` is this one. 2: the very file. 1: as good as: the same content and date (copied
     /// back from a backup), or saved anew by a program that kept the day it was made. 0: another file.
+    /// Windows gives a file that takes the name of one gone less than 15 seconds ago the birth of that one, just so that files saved anew
+    /// keep it. So there a new file counts as the old one saved anew for that long.
     func matches(_ other: FileMark) -> Int {
         let sameBirth = abs(born - other.born) < 0.000_01
         if number != 0, number == other.number, sameBirth { return 2 }
@@ -39,6 +49,25 @@ struct FileMark: Equatable {
 
 /// One copy of Sheaf moves files at a time, also when two are open on the same library. The system lets go of the lock when a program
 /// ends, however it ends, so one that crashed never stands in the way.
+#if os(Windows)
+struct MoveLock {
+    // Nobody else may open the file while this handle does. Windows closes it when the program ends.
+    private let handle: HANDLE?
+    init?(library: String, wait: Double) {
+        guard !library.isEmpty, library != ":memory:" else { handle = nil; return }
+        let until = Date().addingTimeInterval(wait)
+        while true {
+            let h = (library + ".moving").withCString(encodedAs: UTF16.self) { CreateFileW($0, DWORD(GENERIC_READ) | DWORD(GENERIC_WRITE), 0, nil, DWORD(OPEN_ALWAYS), DWORD(FILE_ATTRIBUTE_NORMAL), nil) }
+            if h != INVALID_HANDLE_VALUE { handle = h; return }
+            // Any other trouble than somebody holding it is no reason to refuse.
+            guard GetLastError() == DWORD(ERROR_SHARING_VIOLATION) else { handle = nil; return }
+            guard Date() < until else { return nil }
+            Sleep(20)
+        }
+    }
+    func release() { if let handle { CloseHandle(handle) } }
+}
+#else
 struct MoveLock {
     private let handle: Int32
     /// Nil when another one is moving files and did not finish in time.
@@ -57,3 +86,4 @@ struct MoveLock {
     }
     func release() { if handle >= 0 { flock(handle, LOCK_UN); close(handle) } }
 }
+#endif

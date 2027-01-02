@@ -47,7 +47,11 @@ extension Store {
         let place = place
         guard !place.isEmpty, !FileManager.default.fileExists(atPath: place + Store.copyEnding) else { return }
         let size = ((try? FileManager.default.attributesOfItem(atPath: place))?[.size] as? NSNumber)?.int64Value ?? 0
+        #if canImport(Darwin)
         let free = (try? URL(fileURLWithPath: place).resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?.volumeAvailableCapacityForImportantUsage ?? 0
+        #else
+        let free = ((try? FileManager.default.attributesOfFileSystem(forPath: (place as NSString).deletingLastPathComponent))?[.systemFreeSize] as? NSNumber)?.int64Value ?? 0
+        #endif
         guard free > size * 5 + (1 << 30) else { return }
         do { try db.run("VACUUM INTO ?", [.text(place + Store.copyEnding)]) } catch { try? FileManager.default.removeItem(atPath: place + Store.copyEnding) }
     }

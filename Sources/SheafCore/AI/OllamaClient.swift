@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 public struct AIError: Error, CustomStringConvertible {
     public let message: String
@@ -113,6 +116,46 @@ public final class OllamaClient: @unchecked Sendable {
                         completionHandler: @escaping (URLRequest?) -> Void) { completionHandler(nil) }
     }
 
+    #if PORTABLE
+    /// An answer that is read line by line while it comes in. Apple's URLSession does that by itself; the one on Windows hands over pieces.
+    private final class Lines: NSObject, URLSessionDataDelegate, @unchecked Sendable {
+        let lines: AsyncThrowingStream<String, Error>
+        private let out: AsyncThrowingStream<String, Error>.Continuation
+        private let lock = NSLock()
+        private var rest = Data(), begun: CheckedContinuation<URLResponse, Error>?
+        private override init() { (lines, out) = AsyncThrowingStream.makeStream(of: String.self); super.init() }
+
+        static func of(_ req: URLRequest, _ cfg: URLSessionConfiguration) async throws -> (Lines, URLResponse) {
+            let l = Lines(), session = URLSession(configuration: cfg, delegate: l, delegateQueue: nil), task = session.dataTask(with: req)
+            l.out.onTermination = { _ in task.cancel(); session.finishTasksAndInvalidate() }
+            let resp = try await withCheckedThrowingContinuation { (c: CheckedContinuation<URLResponse, Error>) in
+                l.lock.withLock { l.begun = c }
+                task.resume()
+            }
+            return (l, resp)
+        }
+        private func answer(_ r: Result<URLResponse, Error>) { lock.withLock { let c = begun; begun = nil; return c }?.resume(with: r) }
+
+        func urlSession(_ s: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse, completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
+            answer(.success(response)); completionHandler(.allow)
+        }
+        func urlSession(_ s: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+            rest.append(data)
+            while let end = rest.firstIndex(of: 10) {
+                out.yield(String(decoding: rest[rest.startIndex..<end], as: UTF8.self))
+                rest = Data(rest[rest.index(after: end)...])
+            }
+        }
+        func urlSession(_ s: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+            answer(.failure(error ?? URLError(.badServerResponse)))         // does nothing once the answer has begun
+            if !rest.isEmpty { out.yield(String(decoding: rest, as: UTF8.self)) }
+            out.finish(throwing: error)
+        }
+        func urlSession(_ s: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
+                        completionHandler: @escaping (URLRequest?) -> Void) { completionHandler(nil) }
+    }
+    #endif
+
     /// Ollama can also pass questions on to its own servers: a "cloud" model looks installed but answers from there. Sheaf never uses
     /// one. They are known by where Ollama says they run, by their name, and by their size, as there is nothing of them on the disk.
     static func isLocal(_ m: [String: Any]) -> Bool {
@@ -132,6 +175,13 @@ public final class OllamaClient: @unchecked Sendable {
     }
     private static let elsewhere = Elsewhere()
 
+    /// Where nothing listens, Swift's network library on Windows waits five minutes before it says so. So Sheaf knocks first.
+    private static func mustAnswer(_ url: URL) throws {
+        #if os(Windows)
+        guard WindowsRules.somebodyListens(port: UInt16(url.port ?? 80)) else { throw AIError("Ollama is not reachable on 127.0.0.1:11434") }
+        #endif
+    }
+
     private func request(_ path: String, body: [String: Any]?, method: String = "POST") async throws -> [String: Any] {
         // The last gate before anything from a file is sent: whatever chose the model, it has to be one on this Mac.
         if let m = body?["model"] as? String, method == "POST", path != "api/show", OllamaClient.namedCloud(m) || OllamaClient.elsewhere.has(m) {
@@ -143,6 +193,7 @@ public final class OllamaClient: @unchecked Sendable {
             req.setValue("application/json", forHTTPHeaderField: "Content-Type")
             req.httpBody = try JSONSerialization.data(withJSONObject: body)
         }
+        try OllamaClient.mustAnswer(baseURL)
         let (data, resp): (Data, URLResponse)
         do { (data, resp) = try await session.data(for: req, delegate: NoDetours.shared) }
         catch { throw AIError("Ollama is not reachable on 127.0.0.1:11434 (\(error.localizedDescription))") }
@@ -184,6 +235,7 @@ public final class OllamaClient: @unchecked Sendable {
         #if DEBUG
         OllamaClient.askedFor.add(model)
         #endif
+        try OllamaClient.mustAnswer(baseURL)
         var req = URLRequest(url: baseURL.appendingPathComponent("api/pull"))
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -192,9 +244,18 @@ public final class OllamaClient: @unchecked Sendable {
         cfg.timeoutIntervalForRequest = 600            // a stalled connection, not the whole download
         cfg.timeoutIntervalForResource = 6 * 3600
         cfg.connectionProxyDictionary = [:]
+        #if !PORTABLE
         let (bytes, resp): (URLSession.AsyncBytes, URLResponse)
-        do { (bytes, resp) = try await URLSession(configuration: cfg).bytes(for: req, delegate: NoDetours.shared) }
-        catch { throw AIError("Ollama is not reachable on 127.0.0.1:11434 (\(error.localizedDescription))") }
+        #else
+        let (bytes, resp): (Lines, URLResponse)
+        #endif
+        do {
+            #if !PORTABLE
+            (bytes, resp) = try await URLSession(configuration: cfg).bytes(for: req, delegate: NoDetours.shared)
+            #else
+            (bytes, resp) = try await Lines.of(req, cfg)
+            #endif
+        } catch { throw AIError("Ollama is not reachable on 127.0.0.1:11434 (\(error.localizedDescription))") }
         guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw AIError("Ollama could not start the download of \(model)") }
         var totals: [String: Double] = [:], done: [String: Double] = [:]
         var finished = false

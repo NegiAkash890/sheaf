@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.0
+
+- Sheaf is on Windows. The same shelf of books, with Search, People, Graph, Canvas, Radar, Organise and Dispatch, on Windows 10 and 11. Download it, open it, pick a folder. Nothing else is needed and no administrator has to agree.
+- At home on a PC: every drive and folder is there to choose from, Space opens a look at a file, and Ctrl + Alt + Space finds one from any app. What you delete goes to the Recycle Bin.
+- On Windows, Sheaf reads the words in screenshots and scans, and tells what a photo shows.
+- Word, Excel and PowerPoint files from before 2007 are read on Windows too, and so are OpenDocument and RTF files.
+- Better names on Windows come from Granite. Sheaf gets everything it needs when you choose it. Not sure which AI? Two of them name a few of your files, and you pick the names you like. Turn it off again in Settings.
+- If its library cannot be opened, Sheaf on Windows starts a new one when you say so. The old one is kept beside it.
+- On the Mac, collections you made or named are yours. They keep their files when others come and everything is sorted again, and Better Names leaves them alone. All of them are on the shelf in the sidebar, not only the largest. Windows gets this in the next update.
+- The Mac asks before a folder is removed, and says which of your collections lose files by it.
+- On both, text files that Notepad saves as Unicode are read.
+
 ## 0.2.0
 
 - Nothing to download. Sheaf comes with a reader of its own, so your first books are there half a second after you pick a folder, with the Wi-Fi off too. Before, it was a 0.5 GB download and minutes of reading.

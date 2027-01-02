@@ -60,8 +60,11 @@ private struct Dice {
     s.forgetSetting("vectorsPacked")
     try s.db.run("UPDATE chunks SET vector=?", [.blob(VectorMath.encode(v))])
     #expect(s.packOldVectors() == 1)
-    let old = try Store(path: copy)
-    #expect(try old.db.query("SELECT length(vector) n FROM chunks").first?["n"].int == 1024)
+    // Closed again after this, as Windows does not remove a file that is open.
+    do {
+        let old = try Store(path: copy)
+        #expect(try old.db.query("SELECT length(vector) n FROM chunks").first?["n"].int == 1024)
+    }
     s.forgetOldCopy()
     #expect(FileManager.default.fileExists(atPath: copy))
     s.forgetOldCopy(now: Date().addingTimeInterval(31 * 86_400))
@@ -338,7 +341,7 @@ private func state(_ s: Store) throws -> [String] {
     _ = try Scanner(store: s).scan(root: root)
     let early = EarlyBooks(store: s, ai: OllamaClient(embedModel: "sheaf-no-such-model-test"))
     var shown: [Int] = []
-    await early.quickly { shown.append((try? s.clusters().count) ?? 0) }
+    await early.quickly(seconds: 60) { shown.append((try? s.clusters().count) ?? 0) }
     // The marksheets say so in their names, the payslips only on their pages.
     #expect(shown == [1, 2])
     // Seven files are in books, so fewer than fourteen read files do not replace them.

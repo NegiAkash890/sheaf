@@ -83,6 +83,11 @@ public enum EntityRules {
     /// Ordinary English words from the system word list (/usr/share/dict/words): lowercase entries are
     /// common words, capitalised ones are proper names. Empty if the list is missing.
     static let dictionary: (common: Set<String>, proper: Set<String>) = {
+        #if PORTABLE
+        // Windows has no such list; the one that comes with Sheaf's reader does the same.
+        let l = NameFinder.lists
+        return (l.common, l.first.union(l.last).union(l.places))
+        #else
         guard let text = try? String(contentsOfFile: "/usr/share/dict/words", encoding: .utf8) else { return ([], []) }
         var common = Set<String>(), proper = Set<String>()
         for w in text.split(separator: "\n") {
@@ -90,6 +95,7 @@ public enum EntityRules {
             if f.isUppercase { proper.insert(w.lowercased()) } else { common.insert(String(w)) }
         }
         return (common, proper)
+        #endif
     }()
 
     /// A capitalised ordinary word with an ending ("Departs", "Arrives", "Included"): a word from a heading

@@ -7,6 +7,12 @@ func tempDir() -> URL {
     try! FileManager.default.createDirectory(at: u, withIntermediateDirectories: true)
     return URL(fileURLWithPath: u.resolvingSymlinksInPath().path)
 }
+/// Windows gives a new file the birth of one of the same name that went less than 15 seconds ago. This waits until it no longer does.
+func untilTheOldFileIsForgotten() {
+    #if os(Windows)
+    Thread.sleep(forTimeInterval: 17)
+    #endif
+}
 func write(_ text: String, _ url: URL) {
     try! FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
     try! text.write(to: url, atomically: true, encoding: .utf8)
@@ -227,6 +233,7 @@ func makeStore() -> Store { try! Store(path: tempDir().appendingPathComponent("t
     #expect(back.offlineRoots.isEmpty && back.unchanged == 3 && back.removed == 0)
 }
 
+#if !os(Windows)        // there a folder is not locked by the numbers this test sets
 @Test func aFolderThatCannotBeOpenedIsPassedBy() throws {
     let dir = tempDir()
     for n in ["a.txt", "locked/b.txt", "locked too/d.txt", "z/c.txt"] { write("text of \(n)", dir.appendingPathComponent(n)) }
@@ -245,3 +252,4 @@ func makeStore() -> Store { try! Store(path: tempDir().appendingPathComponent("t
     #expect(sum.unreadableFolders == 1 && sum.removed == 2 && sum.added == 1 && sum.unchanged == 1)
     #expect(try s.files().map(\.name).sorted() == ["b.txt", "c.txt", "e.txt"])
 }
+#endif

@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Docs · Sheaf</title>
-<meta name="description" content="How to install Sheaf on a Mac, get past the first-launch warning, fix common problems, and choose the AI it runs.">
+<meta name="description" content="How to install Sheaf on a Mac or a PC, get past the first-launch warning, fix common problems, and choose the AI it runs.">
 <meta name="theme-color" content="#0E3B30"><link rel="icon" href="img/icon.png"><link rel="canonical" href="https://sheaf-site-nine-rouge.vercel.app/docs.html">
-<meta property="og:type" content="website"><meta property="og:title" content="Docs · Sheaf"><meta property="og:description" content="How to install Sheaf on a Mac, get past the first-launch warning, fix common problems, and choose the AI it runs.">
+<meta property="og:type" content="website"><meta property="og:title" content="Docs · Sheaf"><meta property="og:description" content="How to install Sheaf on a Mac or a PC, get past the first-launch warning, fix common problems, and choose the AI it runs.">
 <meta property="og:image" content="https://sheaf-site-nine-rouge.vercel.app/img/og-book.png"><meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="style.css"><script defer src="/analytics.js"></script>
 </head><body>
@@ -13,8 +13,9 @@
   <a href="compare.html">Compare</a><a href="docs.html">Docs</a><a href="faq.html">FAQ</a><a href="https://github.com/NegiAkash890/sheaf">GitHub</a>
   <a class="keep" href="https://github.com/NegiAkash890/sheaf/releases/latest">Download</a>
 </div></header>
-<div class="band"><div class="wrap"><h1>Docs</h1><p>Install Sheaf, fix a problem, or see which AI it uses.</p></div></div><main id="main" class="wrap doc withtoc"><nav class="toc" aria-label="On this page"><b><a href="#installing-sheaf">Installing Sheaf</a></b><ul><li><a href="#1-download-and-verify">1. Download and verify</a></li><li><a href="#2-install">2. Install</a></li><li><a href="#3-first-launch-important">3. First launch (important)</a></li><li><a href="#4-pick-a-folder">4. Pick a folder</a></li><li><a href="#5-use-it">5. Use it</a></li><li><a href="#updating">Updating</a></li><li><a href="#uninstalling">Uninstalling</a></li></ul><b><a href="#troubleshooting">Troubleshooting</a></b><ul><li><a href="#macos-says-sheaf-cannot-be-opened">macOS says Sheaf cannot be opened</a></li><li><a href="#sheaf-says-ollama-is-not-running">Sheaf says Ollama is not running</a></li><li><a href="#the-ai-download-is-missing-or-incomplete">The AI download is missing or incomplete</a></li><li><a href="#sheaf-cannot-read-my-desktop-documents-or-downloads">Sheaf cannot read my Desktop, Documents or Downloads</a></li><li><a href="#reading-is-slow">Reading is slow</a></li><li><a href="#collections-look-wrong">Collections look wrong</a></li><li><a href="#i-want-to-undo-a-move">I want to undo a move</a></li><li><a href="#start-again-from-scratch">Start again from scratch</a></li><li><a href="#what-to-include-in-a-bug-report">What to include in a bug report</a></li></ul><b><a href="#the-ai-sheaf-uses">The AI Sheaf uses</a></b><ul><li><a href="#memory-on-smaller-macs">Memory on smaller Macs</a></li></ul></nav><div class="text"><!--text-->
+<div class="band"><div class="wrap"><h1>Docs</h1><p>Install Sheaf, fix a problem, or see which AI it uses.</p></div></div><main id="main" class="wrap doc withtoc"><nav class="toc" aria-label="On this page"><b><a href="#installing-sheaf">Installing Sheaf</a></b><ul><li><a href="#1-download-and-verify">1. Download and verify</a></li><li><a href="#2-install">2. Install</a></li><li><a href="#3-first-launch-important">3. First launch (important)</a></li><li><a href="#4-pick-a-folder">4. Pick a folder</a></li><li><a href="#5-use-it">5. Use it</a></li><li><a href="#updating">Updating</a></li><li><a href="#uninstalling">Uninstalling</a></li><li><a href="#windows">Windows</a></li></ul><b><a href="#troubleshooting">Troubleshooting</a></b><ul><li><a href="#macos-says-sheaf-cannot-be-opened">macOS says Sheaf cannot be opened</a></li><li><a href="#windows-says-it-protected-my-pc">Windows says it protected my PC</a></li><li><a href="#on-windows-the-quick-panel-does-not-open">On Windows, the quick panel does not open</a></li><li><a href="#sheaf-says-its-models-are-not-running">Sheaf says its models are not running</a></li><li><a href="#a-model-is-missing">A model is missing</a></li><li><a href="#sheaf-cannot-read-my-desktop-documents-or-downloads">Sheaf cannot read my Desktop, Documents or Downloads</a></li><li><a href="#reading-is-slow">Reading is slow</a></li><li><a href="#collections-look-wrong">Collections look wrong</a></li><li><a href="#i-want-to-undo-a-move">I want to undo a move</a></li><li><a href="#start-again-from-scratch">Start again from scratch</a></li><li><a href="#what-to-include-in-a-bug-report">What to include in a bug report</a></li></ul><b><a href="#the-ai-sheaf-uses">The AI Sheaf uses</a></b><ul><li><a href="#a-bigger-search-model">A bigger search model</a></li><li><a href="#who-writes-the-names">Who writes the names</a></li><li><a href="#finding-photos-by-what-they-show">Finding photos by what they show</a></li><li><a href="#on-windows">On Windows</a></li><li><a href="#memory-on-smaller-macs">Memory on smaller Macs</a></li></ul></nav><div class="text"><!--text-->
 <h2 class="part" id="installing-sheaf">Installing Sheaf</h2>
+<p>On a Mac, go on below. For a PC, see <a href="#windows">Windows</a>.</p>
 <h3 id="1-download-and-verify">1. Download and verify</h3>
 <p>Download <code>Sheaf-&lt;version&gt;-arm64.dmg</code> and its <code>.sha256</code> file from the Releases page, then check the download:</p>
 <pre>
@@ -26,10 +27,10 @@ shasum -a 256 -c Sheaf-&lt;version&gt;-arm64.dmg.sha256
 <p>Open the DMG and drag <b>Sheaf</b> to <b>Applications</b>.</p>
 <h3 id="3-first-launch-important">3. First launch (important)</h3>
 <p>Sheaf releases are currently <b>not signed with an Apple Developer ID and not notarised</b>. macOS Gatekeeper therefore blocks the first launch. This is expected, and Sheaf does not ask you to switch Gatekeeper off.</p>
-<ul>
+<ol>
 <li>Open Sheaf once. macOS says it cannot be opened. Choose <b>Done</b>.</li>
 <li>Open <b>System Settings &gt; Privacy &amp; Security</b>, scroll to <b>Security</b>, and choose <b>Open Anyway</b> next to the Sheaf message. Confirm with your password.</li>
-</ul>
+</ol>
 <p>Good to know:</p>
 <ul>
 <li><b>The Open Anyway button only appears after you have tried to open Sheaf once.</b> If you do not see it, open Sheaf again, then go back to Privacy &amp; Security and scroll down. It stays available for about an hour.</li>
@@ -42,30 +43,49 @@ shasum -a 256 -c Sheaf-&lt;version&gt;-arm64.dmg.sha256
 <p>Open Sheaf and pick a folder. Reading starts at once, and your first books appear within seconds. Nothing is downloaded, and nothing is moved.</p>
 <p>Three things are there if you want more. Each is one download, runs on your Mac, and can wait:</p>
 <ul>
-<li><b>Better Names</b> has an AI write the names of your books. Apple Intelligence needs no download.</li>
+<li><b>Better Names</b> has an AI write the names of your books. Apple Intelligence needs no download, Granite is 2.1 GB and Granite Light 1.25 GB.</li>
 <li><b>A bigger search model</b> in Settings understands more ways of saying the same thing. Reading a folder then takes minutes instead of seconds.</li>
 <li><b>Search photos by what is in them</b> in Settings finds "a dog on the beach", whatever the name of the photo.</li>
 </ul>
 <p>Apart from Apple Intelligence they run with <a href="https://ollama.com">Ollama</a>, a free model runner. If it is not on your Mac yet, Sheaf gets it first (about 185 MB) from Ollama's official release page on GitHub, checks it against the checksum published there and against Ollama's developer signature, and keeps it in Sheaf's own folder. If you would rather do it yourself, install Ollama from <a href="https://ollama.com/download">ollama.com/download</a> or with <code>brew install ollama</code> first; Sheaf finds either one.</p>
 <h3 id="5-use-it">5. Use it</h3>
-<p>Look through <b>Collections</b> and <b>Graph</b>, then open <b>Organise</b> to see a proposed plan. Nothing moves until you choose <b>Move Files</b>, and <b>History &gt; Undo</b> puts everything back.</p>
+<p>The Overview shows one small step at a time: find a file, open a collection, put one thing right, then make one tidy folder. <b>Organise</b> appears once you have opened a collection, and plans one collection first; after that it can plan a whole folder. Files marked <b>Loose fit</b> stay where they are unless you tick them. Close the guide with the × to see everything at once. Nothing moves until you choose <b>Move Files</b>, and <b>History &gt; Undo</b> puts everything back.</p>
 <p>macOS will ask for permission the first time Sheaf reads Desktop, Documents or Downloads.</p>
 <h3 id="updating">Updating</h3>
 <p>Download the new DMG and replace the app. If a release enables in-app updates, <b>Sheaf &gt; Check for Updates…</b> offers them; updates are never installed without your say-so.</p>
 <h3 id="uninstalling">Uninstalling</h3>
-<p>Delete <code>Sheaf.app</code> and <code>~/Library/Application Support/Sheaf</code> (this also removes the copy of Ollama that Sheaf downloaded, if it did). Your files are untouched. If you added a bigger AI, it lives in <code>~/.ollama</code>: delete that folder to remove it.</p>
-<span id="troubleshooting"></span>
+<p>Delete <code>Sheaf.app</code> and <code>~/Library/Application Support/Sheaf</code> (this also removes the copy of Ollama that Sheaf downloaded, if it did). Your files are untouched. If you downloaded a bigger AI, it lives in <code>~/.ollama</code>: delete that folder to remove it.</p>
+<h3 id="windows">Windows</h3>
+<p>For Windows 10 and 11, 64-bit, on Intel and AMD processors. Tested on Windows 11. Nothing else is needed.</p>
+<ol>
+<li><b>Download</b> <code>Sheaf-&lt;version&gt;-Windows-Setup.exe</code> from the Releases page. To check it first, open PowerShell in that folder and compare this with the SHA-256 on the page:</p>
+<p><code>Get-FileHash .\Sheaf-&lt;version&gt;-Windows-Setup.exe</code></li>
+<li><b>Open it.</b> The installer is not signed yet, so Windows says it does not know it. Choose <b>More info</b>, then <b>Run anyway</b>. It installs for you only and asks for no administrator rights.</li>
+<li><b>Pick a folder</b>, or tick several. Every drive and folder on the PC is there to choose from. Nothing is moved.</li>
+</ol>
+<ul>
+<li><b>Closing the window</b> leaves Sheaf in the corner of the taskbar, ready for the quick panel (Ctrl + Alt + Space). Turn that off in <b>Settings &gt; Window</b>.</li>
+<li><b>Better names</b> come from an AI that runs on your PC. Sheaf gets Ollama from its official release page when you choose one, checks that Ollama signed it, and keeps it in its own folder.</li>
+<li><b>Updating:</b> run the new installer. Your library stays.</li>
+<li><b>Removing:</b> <b>Settings &gt; Apps &gt; Sheaf</b>. It asks whether the library goes too. Your own files stay either way.</li>
+</ul>
+<p>Where the library is: <code>%LOCALAPPDATA%\app.sheaf.windows</code>.</p>
 <h2 class="part" id="troubleshooting">Troubleshooting</h2>
 <h3 id="macos-says-sheaf-cannot-be-opened">macOS says Sheaf cannot be opened</h3>
 <p>Expected for unsigned builds. Open Sheaf once and choose <b>Done</b>. Then open <b>System Settings &gt; Privacy &amp; Security</b>, scroll to <b>Security</b>, choose <b>Open Anyway</b> next to the Sheaf message and confirm with your password. See <a href="docs.html">Installing Sheaf</a>.</p>
-<h3 id="sheaf-says-ollama-is-not-running">Sheaf says Ollama is not running</h3>
-<p>This is only about a bigger AI you added. Sheaf's own reader is always there. If Settings says Sheaf’s models are not running, choose <b>Start</b>. If Ollama is not installed yet, get it from <a href="https://ollama.com/download">ollama.com/download</a>. In Terminal, this starts it as a background service:</p>
+<h3 id="windows-says-it-protected-my-pc">Windows says it protected my PC</h3>
+<p>Expected, because the installer is not signed yet. Choose <b>More info</b>, then <b>Run anyway</b>. See <a href="docs.html#windows">Windows</a>.</p>
+<h3 id="on-windows-the-quick-panel-does-not-open">On Windows, the quick panel does not open</h3>
+<p>Another app may already use Ctrl + Alt + Space. Close that app, then open Sheaf again. Sheaf also has to be running, in its window or beside the clock.</p>
+<h3 id="sheaf-says-its-models-are-not-running">Sheaf says its models are not running</h3>
+<p>This is only about a bigger AI you added. Sheaf's own reader is always there.</p>
+<p>Choose <b>Start</b> in Settings. If Ollama is not installed yet, get it from <a href="https://ollama.com/download">ollama.com/download</a>. In Terminal, this starts it as a background service:</p>
 <pre>
 brew services start ollama
 </pre>
 <p>To check that it answers, run <code>curl http://127.0.0.1:11434/api/tags</code>. It should print a list of installed models.</p>
-<h3 id="the-ai-download-is-missing-or-incomplete">The AI download is missing or incomplete</h3>
-<p>Check your connection and choose it again in Settings. What is there already is not downloaded twice.</p>
+<h3 id="a-model-is-missing">A model is missing</h3>
+<p>Choose it again in <b>Settings</b>; what is there already is not downloaded twice. <code>ollama list</code> in Terminal shows what is installed.</p>
 <h3 id="sheaf-cannot-read-my-desktop-documents-or-downloads">Sheaf cannot read my Desktop, Documents or Downloads</h3>
 <p>macOS asks for permission the first time. If you declined, choose <b>Open Privacy Settings</b> in Sheaf, or open <b>System Settings &gt; Privacy &amp; Security &gt; Files &amp; Folders</b> and allow Sheaf to access the folder.</p>
 <h3 id="reading-is-slow">Reading is slow</h3>
@@ -79,35 +99,74 @@ brew services start ollama
 <li>Open a <b>Grouping or naming feedback</b> issue so the grouping can be improved. Describe the files instead of attaching them.</li>
 </ul>
 <h3 id="i-want-to-undo-a-move">I want to undo a move</h3>
-<p>Open <b>History</b> and choose <b>Undo</b> for that change. Files you removed are in the Trash.</p>
+<p>Open <b>History</b> and choose <b>Undo</b> for that change. Files you removed are in the Trash, or the Recycle Bin on Windows.</p>
 <h3 id="start-again-from-scratch">Start again from scratch</h3>
-<p>Use <b>Rescan Everything…</b> to read all files again. For a full reset, quit Sheaf and delete <code>~/Library/Application Support/Sheaf</code>. Your files are not affected.</p>
+<p>Use <b>Rescan Everything…</b> to read all files again. For a full reset, quit Sheaf and delete <code>~/Library/Application Support/Sheaf</code>, or <code>%LOCALAPPDATA%\app.sheaf.windows</code> on Windows. Your files are not affected.</p>
 <h3 id="what-to-include-in-a-bug-report">What to include in a bug report</h3>
 <ul>
 <li>What you did, what you expected and what happened.</li>
 <li>The Sheaf version.</li>
-<li>Your Mac model and macOS version (<code>sw_vers</code> in Terminal).</li>
-<li>Who writes your names: Sheaf itself, Apple Intelligence or Granite.</li>
+<li>Your Mac model and macOS version (<code>sw_vers</code> in Terminal). On Windows, <b>Settings &gt; Report a Problem</b> writes this for you.</li>
+<li>The models you use (<code>ollama list</code>).</li>
 <li>Roughly how many files were in the folder.</li>
 </ul>
 <p>Please do not attach personal files. Describe them instead. Open an issue from the <a href="https://github.com/NegiAkash890/sheaf/issues/new/choose">issue page</a>.</p>
 <span id="models"></span>
 <h2 class="part" id="the-ai-sheaf-uses">The AI Sheaf uses</h2>
-<p>Nothing has to be downloaded. Sheaf comes with a reader of its own, made with the help of EmbeddingGemma 2, an open model by Google. Everything else is up to you, and all of it runs on your Mac.</p>
+<p>Nothing has to be downloaded. Sheaf comes with a reader of its own, 33 MB inside the app. It has two parts: a table that says, for each of 60,000 words, what it is about, and a small language model that reads whole sentences. Together they find what belongs together, and find a file when you ask in other words than the file uses. Everything runs on your computer, and nothing is sent anywhere.</p>
+<p>The table was made by letting EmbeddingGemma 2, an open model by Google, read words and their meanings from the WordNet dictionary, then writing down what it made of them. The small model is <a href="https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2">all-MiniLM-L6-v2</a>, an open model under the Apache 2.0 licence. Both know English best. Words it has never seen, such as names, still tie files together when they share them.</p>
+<h3 id="a-bigger-search-model">A bigger search model</h3>
+<p>EmbeddingGemma 2 itself is one click away in <b>Settings</b>. It is about 0.5 GB, and it understands more ways of saying the same thing, and more languages. Reading a thousand files takes minutes instead of seconds. When you change from one to the other, Sheaf works from the text it has already read, so no file is opened again. If you used Sheaf before it had its own reader, you have this model already and nothing changes.</p>
+<h3 id="who-writes-the-names">Who writes the names</h3>
+<p>Sheaf names your books by itself: after the kind of paper in them, a common name that fits ("Recipes", "Home Loan"), or the words your files share. For better names, choose who writes them:</p>
 <table>
-<tr><td>Size</td><td>Download</td><td>What you get</td></tr>
-<tr><td>Built in</td><td>nothing</td><td>Reading, search and collections, with plain names.</td></tr>
-<tr><td>EmbeddingGemma 2</td><td>about 0.5 GB, once</td><td>A bigger search model that understands more ways of saying the same thing, and more languages.</td></tr>
-<tr><td>Apple Intelligence</td><td>nothing more</td><td>Better names on macOS 26, written on your Mac.</td></tr>
-<tr><td>Granite</td><td>2.1 GB, once</td><td>Better names from an open model, on any Mac with Apple silicon.</td></tr>
-<tr><td>Granite Light</td><td>1.25 GB, once</td><td>Smaller and quicker, with simpler names.</td></tr>
+<thead>
+<tr>
+<th>Writer</th>
+<th>Download</th>
+<th>What you get</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Apple Intelligence</td>
+<td>nothing more</td>
+<td>Comes with macOS 26, where it is turned on. Sheaf uses only the model on your Mac.</td>
+</tr>
+<tr>
+<td>Granite</td>
+<td>2.1 GB, once</td>
+<td>An open model for any Mac with Apple silicon.</td>
+</tr>
+<tr>
+<td>Granite Light</td>
+<td>1.25 GB, once</td>
+<td>Smaller and quicker, with simpler names.</td>
+</tr>
+</tbody>
 </table>
-<p>You can switch in Settings at any time. Sheaf does not ship these models; you download the ones you choose and accept their licences.</p>
+<p>You can switch in Settings at any time. Which files belong together never depends on this choice. Sheaf does not ship these writers; setup downloads them and you accept their licences.</p>
+<h3 id="finding-photos-by-what-they-show">Finding photos by what they show</h3>
+<p>Type "a dog on the beach" and the photo comes up, whatever its name. This needs a larger version of the search model that can also see: 671 MB, in <b>Settings</b>. It then reads your documents too, in place of Sheaf's own reader.</p>
+<ul>
+<li>Photos are looked at in the background after your documents, about one a second on an M2 Mac. It can stop and carry on at any time.</li>
+<li>It reads text exactly as the plain search model does, so your documents are not read again and the plain model can be removed afterwards.</li>
+<li>Screenshots are looked at too, so "a map with a blue route" can find one. Their text is still the surest way to find them.</li>
+<li>Photos are also sorted into collections by what they show, from a fixed list of 33 subjects such as birds, food, mountains and sports. No other model is needed for this. A photo that fits none of them stays on its own.</li>
+<li>Without it, photos are still found by the text in them and by Apple's picture labels.</li>
+</ul>
+<h3 id="on-windows">On Windows</h3>
+<ul>
+<li>Sheaf's own reader is the same, and finds the same things.</li>
+<li>Words in pictures and scans are read by Windows itself. What a photo shows is told by a small model in the app, MobileNet V2 by Google, 3.6 MB, under the Apache 2.0 licence.</li>
+<li>Names can come from Granite or Granite Light, or from the model that Microsoft Edge offers on some PCs.</li>
+<li>The bigger search model and finding photos by describing them are on the Mac only for now.</li>
+</ul>
 <h3 id="memory-on-smaller-macs">Memory on smaller Macs</h3>
 <ul>
 <li>Sheaf's own reader needs almost nothing. What follows is about the AI you can add.</li>
 <li>The models are released from memory a few minutes after last use.</li>
-<li>The models are small enough to be loaded together (about 2.5 GB with Granite Light, 3 GB with Granite), leaving room for macOS and other apps.</li>
+<li>The models are small enough to be loaded together (about 2.5 GB with Granite Light, 3 GB with Granite).</li>
 </ul>
 <p>After the first time only new or changed files are read again.</p>
 <!--/text--></div></main>

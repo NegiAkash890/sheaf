@@ -172,6 +172,42 @@ public enum PassageLinker {
 
     // MARK: Lines
 
+    /// The sentences of a text one after the other, each with the space behind it.
+    static func eachSentence(_ t: String, _ use: (String, inout Bool) -> Void) {
+        #if PORTABLE
+        for s in plainSentences(t) { var stop = false; use(s, &stop); if stop { return } }
+        #else
+        // It is over when this returns, which the call itself does not promise.
+        withoutActuallyEscaping(use) { use in
+            t.enumerateSubstrings(in: t.startIndex..., options: .bySentences) { s, _, _, stop in if let s { use(s, &stop) } }
+        }
+        #endif
+    }
+    /// The same by a few rules, where the system does not know sentences: one ends at . ! ? or … before a space, unless the word is a
+    /// single letter or a usual short form, or goes on in small letters.
+    static func plainSentences(_ t: String) -> [String] {
+        let short: Set<String> = ["mr", "mrs", "ms", "dr", "st", "no", "rs", "vs", "etc", "prof", "inc", "ltd", "pvt", "co", "jr", "sr", "approx", "dept", "e.g", "i.e"]
+        let c = Array(t)
+        var out: [String] = [], from = 0, i = 0
+        while i < c.count {
+            guard ".!?…।。！？".contains(c[i]) else { i += 1; continue }
+            let mark = i
+            while i < c.count, ".!?…।。！？\"'”’)]".contains(c[i]) { i += 1 }
+            let wide = "。！？".contains(c[mark])
+            guard i < c.count, wide || c[i].isWhitespace else { continue }
+            while i < c.count, c[i].isWhitespace { i += 1 }
+            if !wide, c[mark] == "." {
+                var w = mark
+                while w > from, !c[w - 1].isWhitespace, c[w - 1] != "(" { w -= 1 }
+                let word = String(c[w..<mark]).lowercased()
+                if (word.count == 1 && c[w].isLetter) || short.contains(word) || (i < c.count && c[i].isLowercase) { continue }
+            }
+            out.append(String(c[from..<i])); from = i
+        }
+        if from < c.count { out.append(String(c[from...])) }
+        return out
+    }
+
     /// Splits pages into short readable lines: one per line of the file, long lines cut at sentences.
     static func lines(pages: [(page: Int, text: String)]) -> [Line] {
         var out: [Line] = []
@@ -181,8 +217,7 @@ public enum PassageLinker {
                 guard t.count >= 3 else { continue }
                 if t.count <= 180 { out.append(Line(page: page, text: t)); continue }
                 var current = ""
-                t.enumerateSubstrings(in: t.startIndex..., options: .bySentences) { s, _, _, _ in
-                    guard let s else { return }
+                eachSentence(t) { s, _ in
                     if current.count + s.count > 180, !current.isEmpty { out.append(Line(page: page, text: current.trimmingCharacters(in: .whitespaces))); current = "" }
                     current += s
                 }
@@ -282,8 +317,8 @@ public enum PassageLinker {
     static func firstSentence(_ text: String) -> String {
         let flat = text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: " ")
         var first = ""
-        flat.enumerateSubstrings(in: flat.startIndex..., options: .bySentences) { s, _, _, stop in
-            if let s, s.trimmingCharacters(in: .whitespaces).count >= 20 { first = s; stop = true }
+        eachSentence(flat) { s, stop in
+            if s.trimmingCharacters(in: .whitespaces).count >= 20 { first = s; stop = true }
         }
         let t = (first.isEmpty ? flat : first).trimmingCharacters(in: .whitespaces)
         return t.count > 180 ? String(t.prefix(177)) + "…" : t

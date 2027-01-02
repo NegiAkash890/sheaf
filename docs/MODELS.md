@@ -1,6 +1,6 @@
 # The AI Sheaf uses
 
-Nothing has to be downloaded. Sheaf comes with a reader of its own, 33 MB inside the app. It has two parts: a table that says, for each of 60,000 words, what it is about, and a small language model that reads whole sentences. Together they find what belongs together, and find a file when you ask in other words than the file uses. Everything runs on your Mac, and nothing is sent anywhere.
+Nothing has to be downloaded. Sheaf comes with a reader of its own, 33 MB inside the app. It has two parts: a table that says, for each of 60,000 words, what it is about, and a small language model that reads whole sentences. Together they find what belongs together, and find a file when you ask in other words than the file uses. Everything runs on your computer, and nothing is sent anywhere.
 
 The table was made by letting EmbeddingGemma 2, an open model by Google, read words and their meanings from the WordNet dictionary, then writing down what it made of them. The small model is [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2), an open model under the Apache 2.0 licence. Both know English best. Words it has never seen, such as names, still tie files together when they share them.
 
@@ -29,6 +29,13 @@ Type "a dog on the beach" and the photo comes up, whatever its name. This needs 
 - Screenshots are looked at too, so "a map with a blue route" can find one. Their text is still the surest way to find them.
 - Photos are also sorted into collections by what they show, from a fixed list of 33 subjects such as birds, food, mountains and sports. No other model is needed for this. A photo that fits none of them stays on its own.
 - Without it, photos are still found by the text in them and by Apple's picture labels.
+
+## On Windows
+
+- Sheaf's own reader is the same, and finds the same things.
+- Words in pictures and scans are read by Windows itself. What a photo shows is told by a small model in the app, MobileNet V2 by Google, 3.6 MB, under the Apache 2.0 licence.
+- Names can come from Granite or Granite Light, or from the model that Microsoft Edge offers on some PCs.
+- The bigger search model and finding photos by describing them are on the Mac only for now.
 
 ## Memory on smaller Macs
 

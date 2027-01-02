@@ -1,5 +1,9 @@
 import Foundation
+#if PORTABLE
+import CSheaf
+#else
 import Accelerate
+#endif
 
 /// A small language model that comes with Sheaf: all-MiniLM-L6-v2 (Apache 2.0), six layers, 8 bits a number. It reads whole sentences,
 /// where the table of words in WordReader only adds up words, and the two together do nearly as well as a model twenty times this size.
@@ -31,6 +35,10 @@ public final class SmallModel: @unchecked Sendable {
     final class Weights: @unchecked Sendable {
         /// The same layers for the graphics part of the chip, once they are asked for. Nil inside when it cannot be used.
         var graphics: SmallModelGraphics?? = nil
+        #if PORTABLE
+        /// The layers as Intel and AMD processors are quickest with them (see reader.c). Then `layers` stays empty.
+        var quick: Quick? = nil
+        #endif
         var place: [Float] = [], first = Norm(w: [], b: []), layers: [Layer] = [], mean: [Float] = [], turn: [Float] = []
     }
 
@@ -48,9 +56,54 @@ public final class SmallModel: @unchecked Sendable {
         data = d
     }
     private static func restSize(positions p: Int, layers l: Int, width w: Int, inner i: Int, out o: Int) -> Int {
+        p * 4 + p * w + w * 8 + layersSize(layers: l, width: w, inner: i) + w * 4 + o * w * 4
+    }
+    private static func layersSize(layers l: Int, width w: Int, inner i: Int) -> Int {
         func dense(_ rows: Int, _ columns: Int) -> Int { rows * 4 + rows * columns + rows * 4 }
-        let norm = w * 8
-        return p * 4 + p * w + norm + l * (4 * dense(w, w) + dense(i, w) + dense(w, i) + 2 * norm) + w * 4 + o * w * 4
+        return l * (4 * dense(w, w) + dense(i, w) + dense(w, i) + 2 * w * 8)
+    }
+
+    #if PORTABLE
+    final class Quick: @unchecked Sendable {
+        let it: OpaquePointer
+        init?(_ from: UnsafeRawPointer, layers: Int, width: Int, inner: Int, heads: Int, way: Int) {
+            guard way > 0, let p = sheaf_layers_make(from, Int32(layers), Int32(width), Int32(inner), Int32(heads), Int32(way)) else { return nil }
+            it = p
+        }
+        deinit { sheaf_layers_free(it) }
+    }
+    /// For the benchmarks. `way`: 0 for the plain sums, 1 for 13 bits, 3 for the best there is. `workers`: how many threads read at once.
+    public var way = ProcessInfo.processInfo.environment["SHEAF_READER_WAY"].flatMap(Int.init) ?? 3, workers: Int?
+
+    /// Each text by itself, the longest first, on every core: one text at a time stays within the memory that lies close to a core.
+    private func quickly(_ all: [[Int]], _ w: Weights, _ q: Quick) -> [[Float]] {
+        let order = all.indices.sorted { all[$0].count > all[$1].count }, longest = order.first.map { all[$0].count } ?? 0, d = width
+        var out = [[Float]](repeating: [], count: all.count)
+        out.withUnsafeMutableBufferPointer { p in
+            let slot = UncheckedBox(p.baseAddress!), turn = UncheckedBox(NSLock()), next = UncheckedBox(Counter())
+            let n = min(workers ?? ProcessInfo.processInfo.activeProcessorCount, (all.count + 1) / 2)
+            DispatchQueue.concurrentPerform(iterations: max(1, n)) { _ in
+                let x = UnsafeMutablePointer<Float>.allocate(capacity: max(1, longest * d)), size = sheaf_layers_room(q.it, Int32(longest)) + 64
+                let room = UnsafeMutableRawPointer.allocate(byteCount: size, alignment: 64)
+                defer { x.deallocate(); room.deallocate() }
+                while true {
+                    let j = turn.value.withLock { next.value.up() }
+                    guard j < order.count else { return }
+                    let ids = all[order[j]]
+                    begin(ids, x, w)
+                    sheaf_layers_run(q.it, x, Int32(ids.count), room)
+                    slot.value[order[j]] = together(x, ids.count)
+                }
+            }
+        }
+        return out
+    }
+    #endif
+    /// What a text says: what was made of its pieces added up, one long.
+    private func together(_ x: UnsafePointer<Float>, _ n: Int) -> [Float] {
+        var m = [Float](repeating: 0, count: width)
+        m.withUnsafeMutableBufferPointer { m in for r in 0..<n { vDSP_vadd(m.baseAddress!, 1, x + r * width, 1, m.baseAddress!, 1, vDSP_Length(width)) } }
+        return VectorMath.normalize(m)
     }
 
     private func weights() -> Weights {
@@ -101,7 +154,14 @@ public final class SmallModel: @unchecked Sendable {
             let r = Weights()
             r.place = rows(positions, width)
             r.first = norm()
-            for _ in 0..<layers {
+            #if PORTABLE
+            r.quick = Quick(base + at, layers: layers, width: width, inner: inner, heads: heads, way: way)
+            if r.quick != nil { at += SmallModel.layersSize(layers: layers, width: width, inner: inner) }
+            let plain = r.quick == nil ? layers : 0
+            #else
+            let plain = layers
+            #endif
+            for _ in 0..<plain {
                 let q = dense(width, width), k = dense(width, width), v = dense(width, width), o = dense(width, width), n1 = norm()
                 let up = dense(inner, width), down = dense(width, inner), n2 = norm()
                 r.layers.append(Layer(q: q, k: k, v: v, o: o, n1: n1, up: up, down: down, n2: n2))
@@ -305,12 +365,8 @@ public final class SmallModel: @unchecked Sendable {
         }
         var out: [[Float]] = [], from = 0
         for ids in all {
-            var m = [Float](repeating: 0, count: d)
-            m.withUnsafeMutableBufferPointer { m in
-                for r in 0..<ids.count { vDSP_vadd(m.baseAddress!, 1, x + (from + r) * d, 1, m.baseAddress!, 1, vDSP_Length(d)) }
-            }
+            out.append(together(x + from * d, ids.count))
             from += ids.count
-            out.append(VectorMath.normalize(m))
         }
         return out
     }
@@ -336,6 +392,13 @@ public final class SmallModel: @unchecked Sendable {
     func plain(_ texts: [String], on place: Place = .best) -> [[Float]] {
         guard !texts.isEmpty else { return [] }
         let w = weights(), all = allPieces(texts)
+        #if PORTABLE
+        if let q = w.quick {
+            let out = quickly(all, w, q)
+            lock.lock(); usedAt = Date(); lock.unlock()
+            return out
+        }
+        #endif
         if place == .graphics || (place == .best && texts.count >= 24), let g = graphics(w), let out = g.read(all, begin: { self.begin($0, $1, w) }) {
             lock.lock(); usedAt = Date(); lock.unlock()
             return out

@@ -40,6 +40,7 @@ cp -R Resources/Look "$APP/Contents/Resources/Look"
 # The table of words Sheaf reads with. Without it a new library would need a downloaded model again, so the build stops here.
 for F in words.bin model.bin names.txt; do [ -f "Resources/Reader/$F" ] || { echo "Resources/Reader/$F is missing"; exit 1; }; done
 cp -R Resources/Reader "$APP/Contents/Resources/Reader"
+rm -f "$APP/Contents/Resources/Reader/known.txt" "$APP/Contents/Resources/Reader/sees.bin"     # macOS finds names and looks at pictures itself
 # The sample library (invented files, already read) for "Explore Sheaf with Sample Files".
 if [ -f Resources/Sample/sample.sqlite ]; then
   mkdir -p "$APP/Contents/Resources/Sample"

@@ -676,7 +676,7 @@ struct GroupsView: View {
                             Text("Loose fit").font(.note).foregroundStyle(Theme.markText)
                                 .padding(.horizontal, 7).padding(.vertical, 3).background(Theme.mark)
                                 .help("Linked to only a few files here. Drag it to a better collection, or leave it.")
-                        } else if let t = f.docType, !["image", "photo", "document", "file", "text", "other"].contains(t.lowercased()) { Text(t).font(.note).foregroundStyle(Theme.soft).lineLimit(1) }
+                        } else if let t = f.shownType, !["image", "photo", "document", "file", "text", "other"].contains(t.lowercased()) { Text(t).font(.note).foregroundStyle(Theme.soft).lineLimit(1) }
                     }
                     .contentShape(Rectangle())
                 }

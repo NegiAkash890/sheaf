@@ -203,7 +203,7 @@ struct PeopleView: View {
             Text(f.name).font(.lineStrong).lineLimit(1).truncationMode(.middle).frame(width: 210, alignment: .leading)
             Group {
                 if let m = lines[f.id] { Text(marked(m)) }
-                else { Text([f.docType, f.source.map { "from \($0)" }].compactMap { $0 }.joined(separator: " · ")) }
+                else { Text([f.shownType, f.source.map { "from \($0)" }].compactMap { $0 }.joined(separator: " · ")) }
             }
             .font(.system(size: 13)).foregroundStyle(Theme.soft).lineLimit(2)
             Spacer(minLength: 0)

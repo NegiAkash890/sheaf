@@ -1,0 +1,54 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Sheaf",
+  "version": "0.3.0",
+  "identifier": "app.sheaf.windows",
+  "build": {
+    "frontendDist": "../ui"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "title": "Sheaf",
+        "width": 1200,
+        "height": 800,
+        "minWidth": 880,
+        "minHeight": 560,
+        "backgroundColor": "#FAF7F0",
+        "label": "main",
+        "visible": false,
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --enable-features=AIPromptAPI,AIPromptAPIForExtension,msEdgePromptAPI,OptimizationGuideOnDeviceModel"
+      },
+      {
+        "label": "panel",
+        "title": "Sheaf quick search",
+        "url": "panel.html",
+        "width": 700,
+        "height": 430,
+        "visible": false,
+        "decorations": false,
+        "resizable": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "center": true,
+        "backgroundColor": "#FAF7F0",
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --enable-features=AIPromptAPI,AIPromptAPIForExtension,msEdgePromptAPI,OptimizationGuideOnDeviceModel"
+      }
+    ],
+    "security": {
+      "csp": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src ipc: http://ipc.localhost"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis"
+    ],
+    "icon": [
+      "icons/icon.ico",
+      "icons/icon.png"
+    ],
+    "copyright": "Apache-2.0"
+  }
+}

@@ -1,5 +1,7 @@
 # Installing Sheaf
 
+On a Mac, go on below. For a PC, see [Windows](#windows).
+
 ## 1. Download and verify
 Download `Sheaf-<version>-arm64.dmg` and its `.sha256` file from the Releases page, then check the download:
 
@@ -47,3 +49,22 @@ Download the new DMG and replace the app. If a release enables in-app updates, *
 
 ## Uninstalling
 Delete `Sheaf.app` and `~/Library/Application Support/Sheaf` (this also removes the copy of Ollama that Sheaf downloaded, if it did). Your files are untouched. If you downloaded a bigger AI, it lives in `~/.ollama`: delete that folder to remove it.
+
+## Windows
+
+For Windows 10 and 11, 64-bit, on Intel and AMD processors. Tested on Windows 11. Nothing else is needed.
+
+1. **Download** `Sheaf-<version>-Windows-Setup.exe` from the Releases page. To check it first, open PowerShell in that folder and compare this with the SHA-256 on the page:
+
+   ```
+   Get-FileHash .\Sheaf-<version>-Windows-Setup.exe
+   ```
+2. **Open it.** The installer is not signed yet, so Windows says it does not know it. Choose **More info**, then **Run anyway**. It installs for you only and asks for no administrator rights.
+3. **Pick a folder**, or tick several. Every drive and folder on the PC is there to choose from. Nothing is moved.
+
+- **Closing the window** leaves Sheaf in the corner of the taskbar, ready for the quick panel (Ctrl + Alt + Space). Turn that off in **Settings > Window**.
+- **Better names** come from an AI that runs on your PC. Sheaf gets Ollama from its official release page when you choose one, checks that Ollama signed it, and keeps it in its own folder.
+- **Updating:** run the new installer. Your library stays.
+- **Removing:** **Settings > Apps > Sheaf**. It asks whether the library goes too. Your own files stay either way.
+
+Where the library is: `%LOCALAPPDATA%\app.sheaf.windows`.

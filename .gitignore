@@ -18,3 +18,4 @@ dist/
 .agent/
 post-images/
 __pycache__/
+.build-portable/

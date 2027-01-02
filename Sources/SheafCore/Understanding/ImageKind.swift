@@ -1,5 +1,7 @@
 import Foundation
+#if !PORTABLE
 import ImageIO
+#endif
 
 /// What kind of picture a file is, from evidence only: its name, its EXIF data and the text read from it.
 /// Collections of pictures that nobody has described are named from this ("Screenshots", "Photos 2024")
@@ -50,6 +52,9 @@ public enum ImageKind: String, CaseIterable {
     public struct Header { public var camera = false, alpha = false, year: Int? }
 
     public static func header(path: String) -> Header {
+        #if PORTABLE
+        return PictureHeader.read(path)
+        #else
         var h = Header()
         guard let src = CGImageSourceCreateWithURL(URL(fileURLWithPath: path) as CFURL, nil),
               let p = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any] else { return h }
@@ -60,6 +65,7 @@ public enum ImageKind: String, CaseIterable {
         h.alpha = (p[kCGImagePropertyHasAlpha] as? Bool) ?? false
         if let d = exif[kCGImagePropertyExifDateTimeOriginal] as? String, let y = Int(d.prefix(4)), (1990...2100).contains(y) { h.year = y }
         return h
+        #endif
     }
 
     /// The kind of a picture from its name, extension, header and the text stored for it

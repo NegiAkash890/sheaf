@@ -1,3 +1,4 @@
+#if !PORTABLE
 import Foundation
 import Accelerate
 import Metal
@@ -209,3 +210,11 @@ final class SmallModelGraphics: @unchecked Sendable {
         return broken ? nil : out
     }
 }
+#else
+
+/// Only Apple's chips are asked for help with their graphics part so far.
+final class SmallModelGraphics: @unchecked Sendable {
+    init?(_ w: SmallModel.Weights, width: Int, heads: Int, inner: Int) { return nil }
+    func read(_ all: [[Int]], begin: ([Int], UnsafeMutablePointer<Float>) -> Void) -> [[Float]]? { nil }
+}
+#endif

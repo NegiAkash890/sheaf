@@ -1,5 +1,7 @@
 import Foundation
+#if !PORTABLE
 import Accelerate
+#endif
 
 /// Sheaf's own reader: it says what a text is about without any AI being installed or running.
 ///

@@ -21,7 +21,7 @@ import Testing
     #expect((await AIConfig.makeClient(store: store).chatModel == AppleModel.name) == (AppleModel.state == .ready))
 }
 
-#if canImport(FoundationModels)
+#if canImport(FoundationModels) && !PORTABLE
 import FoundationModels
 
 @Test func everyKindOfAnswerSheafAsksForFitsApplesForm() throws {

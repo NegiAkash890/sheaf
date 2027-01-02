@@ -28,8 +28,8 @@ body:
   - type: input
     id: mac
     attributes:
-      label: Mac model and macOS version
-      placeholder: "MacBook Air M2, 8 GB, macOS 14.5"
+      label: Your computer and its system
+      placeholder: "MacBook Air M2, 8 GB, macOS 14.5, or a PC with Windows 11"
     validations:
       required: true
   - type: input

@@ -1,6 +1,9 @@
 import Foundation
 
 public enum PathSafety {
+    /// What the path of everything in a folder begins with. A whole drive ends in a stroke already: "D:/".
+    static func inside(_ folder: String) -> String { folder.hasSuffix("/") ? folder : folder + "/" }
+
     /// Makes a model-suggested name safe to use as a single path component.
     public static func sanitizeComponent(_ raw: String) -> String {
         var s = raw.precomposedStringWithCanonicalMapping
@@ -9,7 +12,11 @@ public enum PathSafety {
         s = s.replacingOccurrences(of: " {2,}", with: " ", options: .regularExpression)
         s = s.trimmingCharacters(in: CharacterSet(charactersIn: " ."))
         if s.count > 80 { s = String(s.prefix(80)).trimmingCharacters(in: CharacterSet(charactersIn: " .")) }
+        #if PORTABLE
+        return WindowsRules.name(s)
+        #else
         return s
+        #endif
     }
 
     /// Whether a moved file keeps the name it already has, or that name with a number ("report.pdf", "report 2.pdf"). Such a

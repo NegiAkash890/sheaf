@@ -1,5 +1,4 @@
 import Foundation
-import NaturalLanguage
 
 /// Keeps only the names that are certain: each candidate is checked in the sentences where it appears,
 /// by the language tools built into macOS (on this Mac, no model download). A name is kept when it is
@@ -20,21 +19,10 @@ public enum NameChecker {
     static let generic: Set<String> = ["science", "engineering", "administration", "license", "licence", "section", "software", "sciences", "studies", "technology", "marketing"]
     static let genericStart: Set<String> = ["core", "designation", "university"]
 
-    static func tag(for type: String) -> NLTag { type == "person" ? .personalName : (type == "place" ? .placeName : .organizationName) }
-
     /// Whether `name` is tagged as `type` inside `window`.
     static func tagged(_ name: String, as type: String, in window: String) -> Bool {
-        let tagger = NLTagger(tagSchemes: [.nameType])
-        tagger.string = window
-        let want = tag(for: type)
         let first = name.split(separator: " ").first.map(String.init)?.lowercased() ?? name.lowercased()
-        var hit = false
-        tagger.enumerateTags(in: window.startIndex..<window.endIndex, unit: .word, scheme: .nameType,
-                             options: [.omitWhitespace, .omitPunctuation, .joinNames]) { t, r in
-            if t == want, window[r].lowercased().contains(first) { hit = true; return false }
-            return true
-        }
-        return hit
+        return NameTags.names(window).contains { $0.type == type && $0.name.lowercased().contains(first) }
     }
 
     /// The sentence-sized window around the first mention of `name` in a file, with the name written in

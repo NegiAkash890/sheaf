@@ -29,6 +29,7 @@ public enum SourceTag {
 
     /// The stamp on one file, as a name; nil when the file has none (copied in, created here, or AirDropped).
     public static func read(_ path: String) -> String? {
+        #if canImport(Darwin)
         let size = getxattr(path, attribute, nil, 0, 0, 0)
         guard size > 0 else { return nil }
         var buf = [UInt8](repeating: 0, count: size)
@@ -36,6 +37,11 @@ public enum SourceTag {
               let list = try? PropertyListSerialization.propertyList(from: Data(buf), options: [], format: nil) as? [String]
         else { return nil }
         return name(fromURLs: list)
+        #elseif os(Windows)
+        return WindowsRules.stamp(path).flatMap { name(fromURLs: WindowsRules.addresses(inStamp: $0)) }
+        #else
+        return nil
+        #endif
     }
 
     public static func name(fromURLs urls: [String]) -> String? {

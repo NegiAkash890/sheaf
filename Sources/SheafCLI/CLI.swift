@@ -33,6 +33,10 @@ struct CLI {
             // Queues every file to be read again (nothing on disk is touched); run `index` afterwards.
             print("queued \(try store.markAllPending()) files")
         case "index":
+            #if PORTABLE
+            openEyes()
+            FullSpeed.on()
+            #endif
             let ai = await AIConfig.makeClient(store: store)
             if ProcessInfo.processInfo.environment["SHEAF_EMBED_MODEL"] == nil {
                 let n = await AIConfig.reconcileVectors(store: store, client: ai)
@@ -83,11 +87,11 @@ struct CLI {
             // reload per query.
             guard let path = a.first, let data = FileManager.default.contents(atPath: path),
                   let obj = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-                  let queries = obj["queries"] as? [[String: Any]] else { fail("search-eval <queries.json>") }
+                  let queries = obj["queries"] as? [Any] else { fail("search-eval <queries.json>") }
             let ai = await AIConfig.makeClient(store: store)
             let engine = SemanticSearch(store: store, ai: ai)
             for item in queries {
-                guard let q = item["q"] as? String else { continue }
+                guard let q = (item as? [String: Any])?["q"] as? String ?? (item as? [Any])?.first as? String else { continue }
                 let t0 = Date()
                 let hits = try await engine.search(q, limit: 5)
                 let line: [String: Any] = ["q": q, "top": hits.map { $0.file.name }, "scores": hits.map { ($0.score * 1000).rounded() / 1000 }, "z": hits.map { (($0.z ?? -9) * 10).rounded() / 10 },
@@ -114,8 +118,16 @@ struct CLI {
     func afterIndex(touched: [Int64], ai: OllamaClient) async throws {
         guard !touched.isEmpty else { return }
         await Indexer(store: store, ai: ai).fillClusterVectors()
+        let t0 = Date()
         try RelationshipEngine(store: store).update(fileIDs: touched)
-        let cs = try await ClusterEngine(store: store, ai: ai).recluster()
+        let engine = ClusterEngine(store: store, ai: ai)
+        if ProcessInfo.processInfo.environment["SHEAF_TIMES"] == "1" {
+            var last = Date()
+            print("SORT | links made | \(Int(last.timeIntervalSince(t0) * 1000)) ms")
+            engine.stage = { print("SORT | \($0) | \(Int(Date().timeIntervalSince(last) * 1000)) ms"); last = Date() }
+        }
+        let cs = try await engine.recluster()
+        engine.stage?("the rest")
         print("relationships: \(try store.allRelationships().count), groups: \(cs.count)")
     }
 
@@ -151,6 +163,42 @@ struct CLI {
             // What the writing model in use takes each name for: `kind "Riya Kapoor" Pune`.
             let v = EntityVerifier(store: store, ai: await AIConfig.makeClient(store: store))
             for n in a { print("\(n)\t\(await v.ask(n) ?? "-")") }
+        case "serve":
+            // The core for a window of its own: a line of JSON in, a line of JSON out. See LocalService.
+            #if PORTABLE
+            openEyes()
+            FullSpeed.on()
+            #endif
+            let service = LocalService(store: store) { print($0); fflush(stdout) }
+            _ = try? FileOperator(store: store).recoverInterrupted()
+            await withTaskGroup(of: Void.self) { g in while let line = readLine() { if !line.isEmpty { g.addTask { await service.handle(line) } } } }
+        case "names-in":
+            // The people, places and organisations found in each text of a folder, one line of JSON a file.
+            guard let dir = a.first else { fail("names-in <folder>") }
+            for n in try FileManager.default.contentsOfDirectory(atPath: dir).sorted() {
+                let t = TextExtractor.extract(path: dir + "/" + n, uti: nil, size: 1).text
+                let found = EntityRecognizer.recognize(t, limit: 60).map { [$0.type, $0.name] }.sorted { $0.joined() < $1.joined() }
+                let line: [String: Any] = ["file": n, "names": found, "words": SemanticSearch.words(String(t.prefix(1500)))]
+                print(String(decoding: try JSONSerialization.data(withJSONObject: line, options: [.sortedKeys, .withoutEscapingSlashes]), as: UTF8.self))
+            }
+        #if PORTABLE
+        case "reader-pace":
+            // For the benchmarks: how many texts of a folder the small model reads a second, each way it can, and how alike the answers are.
+            guard let dir = a.first, let m = WordReader.shared?.model else { fail("reader-pace <folder>") }
+            let texts = try FileManager.default.contentsOfDirectory(atPath: dir).sorted().compactMap { try? String(contentsOfFile: dir + "/" + $0, encoding: .utf8) }.filter { !$0.isEmpty }.prefix(200).map { $0 }
+            guard !texts.isEmpty else { fail("no texts there") }
+            var first: [[Float]] = []
+            print("\(texts.count) texts, \(ProcessInfo.processInfo.activeProcessorCount) threads")
+            for (most, workers) in [(0, 3), (1, 6), (3, 1), (3, 6)] {
+                m.way = most; m.workers = workers
+                m.rest(); _ = m.read(Array(texts.prefix(4)))
+                var best = Double.infinity, got: [[Float]] = []
+                for _ in 0..<2 { let t = DispatchTime.now().uptimeNanoseconds; got = m.read(texts); best = min(best, Double(DispatchTime.now().uptimeNanoseconds - t) / 1e9) }
+                if first.isEmpty { first = got }
+                let alike = zip(first, got).map { VectorMath.dot($0, $1) }
+                print(String(format: "way %d, %d workers: %.2f s, %.0f texts a second, alike %.5f at least, %.5f on average", most, workers, best, Double(texts.count) / best, alike.min() ?? 0, alike.reduce(0, +) / Float(alike.count)))
+            }
+        #endif
         case "make-room":
             // What the app does by itself after an update: vectors packed, a copy of the library as it was, the file written anew.
             let n = store.packOldVectors()

@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' ipc: http://ipc.localhost">
+<title>Sheaf</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="app.css">
+<aside aria-label="Screens"><nav id="places"></nav><section id="mine"></section><div class="side-foot" id="sidefoot"></div></aside>
+<div id="main">
+  <div id="top"><button class="tb" id="back" title="Back (Alt + ←)" aria-label="Back"></button><button class="tb" id="fwd" title="Forward (Alt + →)" aria-label="Forward"></button><button id="scope" title="Choose which folder Sheaf shows. Your files stay where they are."></button><span class="demo" id="demo" hidden>Demo</span><span style="flex:1"></span>
+    <button class="tb" id="send" title="Dispatch: copies of the papers for something, in one folder" aria-label="Dispatch"></button><button class="tb" id="check" aria-label="Check for changes"></button>
+    <form id="find" role="search"><input type="search" aria-label="Search" placeholder="A person, place, thing or idea" autocomplete="off" spellcheck="false"><div id="offers" class="float" hidden></div></form></div>
+  <div id="chosen" role="toolbar" aria-label="Chosen files" hidden></div>
+  <div style="flex:1;min-height:0;display:flex"><main id="page" tabindex="-1" style="min-width:0"><section id="beside" aria-label="Details" hidden></section></main></div>
+  <div id="foot"></div>
+</div>
+<div id="work" class="float" role="status" hidden></div>
+<div id="note" role="status"></div>
+<div id="drop" hidden><p>Let go to read this folder</p></div>
+<script src="core.js"></script><script src="icons.js"></script><script src="gather.js"></script><script src="parts.js"></script><script src="drawn.js"></script><script src="screens.js"></script><script src="setup.js"></script><script src="app.js"></script>
+</html>

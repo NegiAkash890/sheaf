@@ -1,5 +1,7 @@
 import Foundation
+#if !PORTABLE
 import Accelerate
+#endif
 
 public enum VectorMath {
     public static func encode(_ v: [Float]) -> Data {

@@ -1,5 +1,8 @@
 import Foundation
 import Testing
+#if os(Windows)
+import WinSDK
+#endif
 @testable import SheafCore
 
 /// Undo and the Trash when something else happened to the files meanwhile. A file that is not surely the one Sheaf moved is left alone.
@@ -59,9 +62,28 @@ import Testing
         #expect(r.restored == 1 && r.problems.isEmpty && sb.tree() == ["In", "In/a.txt"])
     }
 
+    #if os(Windows)
+    @Test func aFileThatIsOpenElsewhereIsLeftAndTheRestIsMoved() throws {
+        let sb = try Sandbox(["letter.txt", "bill.txt"]), op = FileOperator(store: sb.store)
+        // As Word holds a document: others may read it, and nothing else.
+        let h = (sb.dir.path + "/letter.txt").withCString(encodedAs: UTF16.self) { CreateFileW($0, DWORD(GENERIC_READ), DWORD(FILE_SHARE_READ), nil, DWORD(OPEN_EXISTING), DWORD(FILE_ATTRIBUTE_NORMAL), nil) }
+        let r = try op.apply(planID: try sb.plan([("letter.txt", "G/letter.txt"), ("bill.txt", "G/bill.txt")]))
+        #expect(r.moved == 1 && r.skipped.map(\.reason) == ["It is open in another program"])
+        #expect(text(sb.dir.path + "/letter.txt") == "content of letter.txt" && text(sb.dir.path + "/G/bill.txt") == "content of bill.txt")
+        CloseHandle(h)
+        #expect(try op.rollback(txID: r.txID).problems.isEmpty && sb.tree() == ["bill.txt", "letter.txt"])
+    }
+    @Test func nothingIsMovedOverAnotherFile() throws {
+        let sb = try Sandbox(["a.txt", "b.txt"])
+        #expect(throws: (any Error).self) { try WindowsRules.move(sb.dir.path + "/a.txt", sb.dir.path + "/b.txt") }
+        #expect(text(sb.dir.path + "/a.txt") == "content of a.txt" && text(sb.dir.path + "/b.txt") == "content of b.txt")
+    }
+    #endif
+
     @Test func anotherFileInItsNewPlaceStaysThere() throws {
         let (sb, op, tx) = try moved(["a.txt"], [("a.txt", "G/a.txt")]), new = sb.dir.path + "/G/a.txt"
         try fm.moveItem(atPath: new, toPath: sb.dir.path + "/elsewhere.txt")
+        untilTheOldFileIsForgotten()
         write("another letter altogether, of another length", URL(fileURLWithPath: new))
         let r = try op.rollback(txID: tx)
         #expect(r.restored == 0 && r.problems.count == 1)
@@ -75,7 +97,11 @@ import Testing
         // Saved the way Mac apps save: a new file takes the old one's place and keeps the day it was made.
         let b = URL(fileURLWithPath: sb.dir.path + "/G/b.txt"), draft = tempDir().appendingPathComponent("b.txt")
         write("a longer version of b", draft)
+        #if os(Windows)
+        try fm.removeItem(at: b); try fm.moveItem(at: draft, to: b)
+        #else
         _ = try fm.replaceItemAt(b, withItemAt: draft)
+        #endif
         let r = try op.rollback(txID: tx)
         #expect(r.restored == 2 && r.problems.isEmpty)
         #expect(text(sb.dir.path + "/a.txt") == "content of a.txt and more" && text(sb.dir.path + "/b.txt") == "a longer version of b")

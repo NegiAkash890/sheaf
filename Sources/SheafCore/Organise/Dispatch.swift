@@ -398,7 +398,7 @@ public enum DispatchFolder {
         defer { if !done { try? fm.removeItem(at: aside) } }
         for (i, n) in zip(items, names(items)) {
             let from = URL(fileURLWithPath: i.path)
-            guard (try? from.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])).map({ $0.isRegularFile == true && $0.isSymbolicLink != true }) == true else {
+            guard (try? fm.attributesOfItem(atPath: from.path))?[.type] as? FileAttributeType == .typeRegular else {
                 throw AIError("“\(from.lastPathComponent)” is not where it was. Check for changes and try again.")
             }
             try fm.copyItem(at: from, to: aside.appendingPathComponent(n))

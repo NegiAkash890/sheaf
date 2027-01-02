@@ -16,6 +16,7 @@ struct RootView: View {
     @Namespace private var sidebarPill
     /// The collections you made or named, for the shelf in the sidebar.
     @State private var mine: [Cluster] = []
+    @State private var allMine = false
     @Environment(\.colorScheme) private var look
 
     var body: some View {
@@ -199,10 +200,16 @@ struct RootView: View {
             Spacer(minLength: Gap.small)
             if !compactSidebar {
                 // As much of the shelf as the window has room for.
-                ViewThatFits(in: .vertical) {
-                    shelf(5)
-                    shelf(3)
-                    Color.clear.frame(height: 0)
+                Group {
+                    if allMine, mine.count > 3 {
+                        ScrollView(.vertical, showsIndicators: false) { shelf(mine.count) }.frame(maxHeight: CGFloat(mine.count + 3) * 30)
+                    } else {
+                        ViewThatFits(in: .vertical) {
+                            shelf(5)
+                            shelf(3)
+                            Color.clear.frame(height: 0)
+                        }
+                    }
                 }
                 .padding(.leading, 10).padding(.trailing, 14)
             }
@@ -243,6 +250,13 @@ struct RootView: View {
                         Spacer(minLength: Gap.hair)
                         Text("\(c.memberIDs.count)").font(.note).monospacedDigit().opacity(0.7)
                     }
+                }
+                // None of them is ever gone without a word: what there is no room for is one click away.
+                if allMine ? mine.count > 3 : mine.count > n {
+                    Button(allMine ? "Show Less" : "\(mine.count - n) More") { withAnimation(Motion.spring) { allMine.toggle() } }
+                        .buttonStyle(.plain).font(.note).foregroundStyle(Theme.soft)
+                        .padding(.horizontal, 12).padding(.vertical, 5).contentShape(Rectangle())
+                        .help(allMine ? "Show fewer of your collections" : "Show all of your collections")
                 }
             }
         }
@@ -315,7 +329,7 @@ struct RootView: View {
             Button("Add Folder") { state.addFolder() }
             if !state.roots.isEmpty {
                 Menu("Remove from Sheaf") {
-                    ForEach(state.roots) { r in Button(r.name) { state.removeRoot(r.id) } }
+                    ForEach(state.roots) { r in Button(r.name) { state.askToRemove(r) } }
                 }
             }
         } label: {

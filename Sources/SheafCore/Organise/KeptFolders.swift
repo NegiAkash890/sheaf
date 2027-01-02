@@ -45,7 +45,7 @@ extension Store {
     /// The nearest of `homes` that `dir` is or is in.
     private static func home(of dir: String, in homes: Set<String>) -> String? {
         var d = dir
-        while d.count > 1 { if homes.contains(d) { return d }; d = parent(d) }
+        while d.count > 1 { if homes.contains(d) { return d }; let up = parent(d); if up.count >= d.count { return nil }; d = up }
         return nil
     }
     /// "Payslips/2024" for a folder two levels into `home`, and nothing for `home` itself.
@@ -152,7 +152,7 @@ extension Store {
         now = under(Set(k.homes.keys))
 
         var pins: [Int64: (label: String, folder: Bool)] = [:]
-        for r in try db.query("SELECT file_id, label, folder FROM pins") { pins[r["file_id"].int!] = (r["label"].string ?? "", r["folder"].int == 1) }
+        for r in try db.query("SELECT file_id, label, folder FROM pins WHERE folder<2") { pins[r["file_id"].int!] = (r["label"].string ?? "", r["folder"].int == 1) }
         let places = Dictionary(chapterPlaces().map { ($0.folder, $0) }, uniquingKeysWith: { a, _ in a })
         func same(_ a: String, _ b: String) -> Bool { a.caseInsensitiveCompare(b) == .orderedSame }
         var changed = false

@@ -71,7 +71,11 @@ public final class Store: @unchecked Sendable {
 
     @discardableResult
     public func addRoot(path: String) throws -> Int64 {
+        #if os(Windows)
+        let p = WindowsRules.path(URL(fileURLWithPath: path).standardizedFileURL.path)
+        #else
         let p = URL(fileURLWithPath: path).standardizedFileURL.path
+        #endif
         if let r = try db.query("SELECT id FROM roots WHERE path=?", [.text(p)]).first { return r["id"].int! }
         return try db.run("INSERT INTO roots(path, added_at) VALUES(?,?)", [.text(p), .double(Store.now)])
     }
@@ -84,7 +88,7 @@ public final class Store: @unchecked Sendable {
         // instead of being forgotten.
         let all = try roots()
         if let gone = all.first(where: { $0.id == id }),
-           let outer = all.filter({ $0.id != id && gone.path.hasPrefix($0.path + "/") }).max(by: { $0.path.count < $1.path.count }) {
+           let outer = all.filter({ $0.id != id && gone.path.hasPrefix(PathSafety.inside($0.path)) }).max(by: { $0.path.count < $1.path.count }) {
             try db.run("UPDATE files SET root_id=? WHERE root_id=?", [.int(outer.id), .int(id)])
         }
         try db.run("DELETE FROM roots WHERE id=?", [.int(id)])
@@ -206,7 +210,7 @@ public final class Store: @unchecked Sendable {
             // Two that fit equally well say nothing about which one this is.
             guard old.count == 1, let id = old[0]["id"].int, let was = old[0]["path"].string else { continue }
             // A drive that is not connected has not lost its files.
-            guard let home = folders.filter({ was.hasPrefix($0.path + "/") }).max(by: { $0.path.count < $1.path.count }),
+            guard let home = folders.filter({ was.hasPrefix(PathSafety.inside($0.path)) }).max(by: { $0.path.count < $1.path.count }),
                   FileManager.default.isReadableFile(atPath: home.path) else { continue }
             if let hash = old[0]["content_hash"].string {
                 guard Indexer.contentHash(path: path, size: size) == hash else { continue }
@@ -338,7 +342,7 @@ public final class Store: @unchecked Sendable {
         try db.run("UPDATE files SET path=?, name=?, ext=? WHERE id=?",
                    [.text(newPath), .text(name), .text((name as NSString).pathExtension.lowercased()), .int(fileID)])
         // A file gathered from another added folder now belongs to the folder it landed in.
-        if let home = try roots().filter({ newPath.hasPrefix($0.path + "/") }).max(by: { $0.path.count < $1.path.count }) {
+        if let home = try roots().filter({ newPath.hasPrefix(PathSafety.inside($0.path)) }).max(by: { $0.path.count < $1.path.count }) {
             try db.run("UPDATE files SET root_id=? WHERE id=?", [.int(home.id), .int(fileID)])
         }
     }
@@ -1022,7 +1026,7 @@ public final class Store: @unchecked Sendable {
             if r.int(2) == 1 { weak[c, default: Set<Int64>()].insert(f) }
         }
         // A collection of one file is not a collection: it stays a loose file, unless the person made it by hand.
-        var made = Set(((try? pins()) ?? [:]).values.map { $0.lowercased() }); made.remove("")
+        var made = Set(((try? pins()) ?? [:]).values.map { $0.lowercased() }).union(((try? held()) ?? [:]).values.map { $0.lowercased() }); made.remove("")
         return try db.query("SELECT * FROM clusters ORDER BY label COLLATE NOCASE").map {
             var c = Cluster(id: $0["id"].int!, label: $0["label"].string ?? "", description: $0["description"].string ?? "",
                             rationale: $0["rationale"].string ?? "", memberIDs: members[$0["id"].int!] ?? [])
@@ -1070,9 +1074,27 @@ public final class Store: @unchecked Sendable {
     // never moves a pinned file.
     public func pins() throws -> [Int64: String] {
         var m: [Int64: String] = [:]
-        for r in try db.query("SELECT file_id, label FROM pins") { m[r["file_id"].int!] = r["label"].string ?? "" }
+        for r in try db.query("SELECT file_id, label FROM pins WHERE folder<2") { m[r["file_id"].int!] = r["label"].string ?? "" }
         return m
     }
+    /// The files of collections the person made or named, which stay together however often everything is sorted (folder 2 in `pins`).
+    /// Nobody chose a place for each of them, so they teach nothing and may still be questioned.
+    func held() throws -> [Int64: String] {
+        var m: [Int64: String] = [:]
+        for r in try db.query("SELECT file_id, label FROM pins WHERE folder=2 AND label<>''") { m[r["file_id"].int!] = r["label"].string ?? "" }
+        return m
+    }
+    private func hold(_ cluster: Int64, _ label: String) throws {
+        try db.run("INSERT OR IGNORE INTO pins(file_id, label, folder) SELECT file_id, ?, 2 FROM cluster_members WHERE cluster_id=? AND tier<2", [.text(label), .int(cluster)])
+    }
+    /// For names that were given before files were held: what is in such a collection now is what it holds.
+    func holdNamedCollections() throws {
+        let typed = Set((setting("userLabels") ?? "").split(separator: "\n").map(String.init))
+        guard !typed.isEmpty else { return }
+        let settled = Set(try db.query("SELECT DISTINCT label FROM pins WHERE folder>0").compactMap { $0["label"].string?.lowercased() })
+        for c in try clusters() where typed.contains(c.label.lowercased()) && !settled.contains(c.label.lowercased()) && c.rationale != Store.madeByYou { try hold(c.id, c.label) }
+    }
+    static let madeByYou = "You created this group."
     /// The ones the person chose one by one, without those that are held by the folder they were organised into.
     func pinsByHand() throws -> [Int64: String] {
         var m: [Int64: String] = [:]
@@ -1152,7 +1174,10 @@ public final class Store: @unchecked Sendable {
         // The chapters of both go on in the one that is left.
         saveChapterBook(ChapterBook(), for: from)
         relabelKeptFolders(from: from, to: try label(target))
-        saveChapterBook(book, for: try label(target))
+        let now = try label(target)
+        saveChapterBook(book, for: now)
+        // Put together by the person, so it is theirs, and stays together.
+        if !now.isEmpty { rememberUserLabel(now); try hold(target, now) }
     }
 
     public func move(fileIDs: [Int64], toCluster id: Int64) throws {
@@ -1195,9 +1220,10 @@ public final class Store: @unchecked Sendable {
         let taken = Set(try db.query("SELECT label FROM clusters").compactMap { $0["label"].string?.lowercased() })
         var label = base, n = 2
         while taken.contains(label.lowercased()) { label = "\(base) \(n)"; n += 1 }
-        let id = try db.run("INSERT INTO clusters(label, description, rationale, created_at) VALUES(?, '', 'You created this group.', ?)",
-                            [.text(label), .double(Store.now)])
+        let id = try db.run("INSERT INTO clusters(label, description, rationale, created_at) VALUES(?, '', ?, ?)",
+                            [.text(label), .text(Store.madeByYou), .double(Store.now)])
         try move(fileIDs: fileIDs, toCluster: id)
+        rememberUserLabel(label)
         return id
     }
     /// Replaces a group's one-line description and its reason, e.g. after the user merges groups.
@@ -1207,7 +1233,13 @@ public final class Store: @unchecked Sendable {
     /// Collections the person made or named themselves, not ones Sheaf only suggested.
     public func madeByHand(_ clusters: [Cluster]) -> [Cluster] {
         let mine = Set((setting("userLabels") ?? "").split(separator: "\n").map(String.init))
-        return clusters.filter { !$0.label.isEmpty && ($0.rationale == "You created this group." || mine.contains($0.label.lowercased())) }
+        return clusters.filter { !$0.label.isEmpty && ($0.rationale == Store.madeByYou || mine.contains($0.label.lowercased())) }
+    }
+
+    /// The collections of the person's own that have files of this folder. They lose them when the folder is removed from Sheaf.
+    public func ownCollections(with root: Int64) throws -> [String] {
+        let files = Set(try self.files(rootID: root).map(\.id))
+        return madeByHand(try clusters()).filter { c in c.memberIDs.contains { files.contains($0) } }.map(\.label)
     }
 
     /// Remembered so regrouping never replaces a name the user chose.
@@ -1232,6 +1264,7 @@ public final class Store: @unchecked Sendable {
             // An empty name in pins means "keep on its own": naming a new collection must not gather those files.
             if !old.isEmpty { try db.run("UPDATE pins SET label=? WHERE label=?", [.text(label), .text(old)]) }
             try settlePins(cluster: id, label: label)
+            try hold(id, label)
         }
         carryLook(from: old, to: label)
         rememberUserLabel(label)
@@ -1250,7 +1283,9 @@ public final class Store: @unchecked Sendable {
         var m = stamps()
         m[label.lowercased()] = stamp
         saveStamps(m)
-        if stamp != nil { rememberUserLabel(label) }
+        guard stamp != nil else { return }
+        rememberUserLabel(label)
+        if let id = try? db.query("SELECT id FROM clusters WHERE label=? COLLATE NOCASE", [.text(label)]).first?["id"].int { try? hold(id, label) }
     }
     private func saveStamps(_ m: [String: BookStamp]) {
         guard let d = try? JSONEncoder().encode(m.mapValues(\.rawValue)) else { return }

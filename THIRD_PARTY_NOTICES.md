@@ -50,6 +50,22 @@ any associated documentation shall at all times remain with
 Princeton University and LICENSEE agrees to preserve same.
 ```
 
+## In the Windows version only
+
+| Component | Licence | What it does |
+|---|---|---|
+| [SQLite](https://sqlite.org) (`Sources/CSQLite`) | Public domain | The library file. On a Mac, macOS brings its own |
+| [PDFium](https://pdfium.googlesource.com/pdfium/) (a library beside the program, not in this repository) | BSD 3-Clause and Apache 2.0 | Reads PDFs |
+| [GeoNames](https://www.geonames.org), through [all-the-cities](https://github.com/zeke/all-the-cities) (`Resources/Reader/known.txt`) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Names of cities and towns. Changed for Sheaf: only the larger places, names only |
+| [Faker](https://github.com/joke2k/faker) (`Resources/Reader/known.txt`) | MIT | First and last names. Changed for Sheaf: many countries put together |
+| [Tauri](https://github.com/tauri-apps/tauri), its plugins, and [rfd](https://github.com/PolyMeilex/rfd) (`windows/shell`) | MIT or Apache 2.0 | The window. All crates in it, with their licences: `windows/licences.txt` |
+| [MobileNet V2](https://github.com/google-coral/test_data) (`Resources/Reader/sees.bin`) | Apache 2.0 | The small model that says what a photo shows. By Google. Changed for Sheaf: its weights are as they were, in a file of Sheaf's own, with plain words for what it knows |
+| [Swift](https://www.swift.org) and its Foundation, with ICU inside (libraries beside the program) | Apache 2.0 with Runtime Library Exception; ICU: Unicode License v3 | What the core is written in |
+| Microsoft Visual C++ Runtime (`vcruntime140.dll`, `msvcp140.dll` and their kin) | Microsoft's terms for redistributable code | Needed by every program built with Microsoft's tools |
+| [Inter](https://github.com/rsms/inter) (`windows/ui/fonts`) | SIL Open Font License 1.1 | The letters |
+
+Faker: Copyright (c) 2012 Daniele Faraglia. The word list also uses WordNet, whose licence is above.
+
 ## Not bundled: used at runtime if you install them
 
 Sheaf does not include or redistribute these models or the model runner. You install them yourself and their licences apply to your use of them.

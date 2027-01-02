@@ -166,9 +166,15 @@ private func day(_ y: Int, _ m: Int, _ d: Int) -> Date { DateComponents(calendar
 }
 
 @Test func filesWithLongOrOddNamesCanBeOrganised() throws {
-    let long = String(repeating: "statement ", count: 11) + "2026.txt", odd = "is this it?  yes.txt"
+    let long = String(repeating: "statement ", count: 11) + "2026.txt"
+    #if os(Windows)
+    let mark = ""        // no file there can have a question mark in its name
+    #else
+    let mark = "?"
+    #endif
+    let odd = "is this it\(mark)  yes.txt"
     let sb = try Sandbox([long, odd])
-    let r = try FileOperator(store: sb.store).apply(planID: try sb.plan([(long, "Bank/" + long), (odd, "Bank/is this it?  yes 2.txt")]))
+    let r = try FileOperator(store: sb.store).apply(planID: try sb.plan([(long, "Bank/" + long), (odd, "Bank/is this it\(mark)  yes 2.txt")]))
     #expect(r.moved == 2 && r.skipped.isEmpty)
     // A name Sheaf makes up still has to be a clean one.
     let again = try Sandbox(["a.txt"])

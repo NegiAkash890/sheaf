@@ -1,3 +1,4 @@
+#if !PORTABLE
 import AppKit
 import Foundation
 import Testing
@@ -151,3 +152,4 @@ struct RealPictureTests {
     #expect(SemanticSearch.ownWords("Boats full of fruit.\nShows: fruit, boat").isEmpty)
     #expect(SemanticSearch.ownWords("A till receipt.\nShows: document\nPaid by card\nat the counter") == "Paid by card\nat the counter")
 }
+#endif

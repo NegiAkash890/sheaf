@@ -19,9 +19,15 @@ public final class FileOperator: @unchecked Sendable {
 
     /// Moves one file to the Trash and returns where it went. Tests replace it so they never touch the real Trash.
     public var trashItem: (URL) throws -> URL = { url in
+        #if canImport(Darwin)
         var out: NSURL?
         try FileManager.default.trashItem(at: url, resultingItemURL: &out)
         return (out as URL?) ?? url
+        #elseif os(Windows)
+        return URL(fileURLWithPath: try WindowsRules.recycle(url.path))
+        #else
+        throw AIError("Sheaf cannot use the Recycle Bin yet, so the file stays where it is.")
+        #endif
     }
 
     public init(store: Store) { self.store = store }
@@ -69,7 +75,11 @@ public final class FileOperator: @unchecked Sendable {
     /// leads somewhere else.
     private func staysInside(_ path: String) -> Bool {
         var there = URL(fileURLWithPath: path).deletingLastPathComponent().standardizedFileURL
-        while there.path != "/", !fm.fileExists(atPath: there.path) { there = there.deletingLastPathComponent() }
+        while there.path != "/", !fm.fileExists(atPath: there.path) {
+            let up = there.deletingLastPathComponent().standardizedFileURL
+            guard up.path.count < there.path.count else { return false }        // the drive itself is gone
+            there = up
+        }
         let real = there.resolvingSymlinksInPath().path
         let homes = ((try? store.roots()) ?? []).map(\.path).filter { FileOperator.isInside(path, $0) }
         // Its folder was taken out of Sheaf since: then no link at all may be on the way.
@@ -116,7 +126,7 @@ public final class FileOperator: @unchecked Sendable {
             let out: URL
             do { out = try trashItem(URL(fileURLWithPath: f.path)) } catch {
                 try store.setJournalState(j, "failed")
-                r.problems.append("\(f.name): \(error.localizedDescription)")
+                r.problems.append("\(f.name): \((error as? AIError)?.description ?? error.localizedDescription)")
                 continue
             }
             try store.db.transaction {
@@ -146,6 +156,24 @@ public final class FileOperator: @unchecked Sendable {
     }
     struct SimulatedCrash: Error {}
 
+    /// Only an empty one: the system itself refuses to remove a folder with something in it.
+    static func removeEmptyFolder(_ path: String) -> Bool {
+        #if os(Windows)
+        return WindowsRules.removeEmptyFolder(path)
+        #else
+        return rmdir(path) == 0
+        #endif
+    }
+
+    /// The one place where a file changes its place. Never over another file.
+    private func move(_ from: String, _ to: String) throws {
+        #if os(Windows)
+        try WindowsRules.move(from, to)
+        #else
+        try fm.moveItem(atPath: from, toPath: to)
+        #endif
+    }
+
     static func isInside(_ path: String, _ root: String) -> Bool { path.hasPrefix(root.hasSuffix("/") ? root : root + "/") }
 
     /// Every rule a move must pass before it is allowed to run.
@@ -160,11 +188,15 @@ public final class FileOperator: @unchecked Sendable {
         guard known.contains(where: { FileOperator.isInside(src, $0) }), FileOperator.isInside(dst, rootStd) else {
             throw OpRejected(reason: "Move would leave the folders you added to Sheaf")
         }
+        #if os(Windows)
+        guard !WindowsRules.tooLong(dst), !WindowsRules.tooLong((dst as NSString).deletingLastPathComponent, folder: true) else { throw OpRejected(reason: "The new path would be too long for Windows") }
+        guard !WindowsRules.isBusy(src) else { throw OpRejected(reason: "It is open in another program") }
+        #endif
         guard reallyInside(src, known) else { throw OpRejected(reason: "Its folder is now a link to somewhere else") }
-        let rel = String(dst.dropFirst(rootStd.count + 1)).components(separatedBy: "/")
+        let rel = String(dst.dropFirst(PathSafety.inside(rootStd).count)).components(separatedBy: "/")
         var here = rootStd
         for (i, c) in rel.enumerated() {
-            here += "/" + c
+            here = PathSafety.inside(here) + c
             let last = i == rel.count - 1
             guard !c.isEmpty, c != ".", c != "..", !c.hasPrefix("."), c.utf8.count <= 255 else { throw OpRejected(reason: "Unsafe name “\(c)”") }
             // Names already on disk are kept as they are; only new ones have to follow Sheaf's own rules.
@@ -183,7 +215,11 @@ public final class FileOperator: @unchecked Sendable {
         guard size == rec.size, abs(mtime - rec.mtime) < 1 else { throw OpRejected(reason: "File changed since it was analysed") }
         // Moving between disks is a copy followed by a delete, which cannot be undone as
         // one safe step, so it is refused.
+        #if os(Windows)
+        let volume = { (p: String) in WindowsRules.disk(p).map { $0 as NSString } }
+        #else
         let volume = { (p: String) in (try? URL(fileURLWithPath: p).resourceValues(forKeys: [.volumeIdentifierKey]))?.volumeIdentifier as? NSObject }
+        #endif
         var existing = URL(fileURLWithPath: dst).deletingLastPathComponent()
         while !fm.fileExists(atPath: existing.path) { existing = existing.deletingLastPathComponent() }
         if let a = volume(src), let b = volume(existing.path), !a.isEqual(b) {
@@ -233,7 +269,7 @@ public final class FileOperator: @unchecked Sendable {
                 if let n = crashAfterMoves, result.moved >= n { throw SimulatedCrash() }
                 seq += 1
                 let j = try store.appendJournal(txID: tx, seq: seq, op: "move", fileID: op.fileID, src: op.src, dst: op.dst, mark: FileMark.at(op.src)?.text)
-                try fm.moveItem(atPath: op.src, toPath: op.dst)
+                try move(op.src, op.dst)
                 try store.db.transaction {
                     try store.setJournalState(j, "done")
                     try store.updatePath(fileID: op.fileID, newPath: op.dst)
@@ -308,7 +344,12 @@ public final class FileOperator: @unchecked Sendable {
     /// its name, kind, size and date.
     private func inTrash(_ f: FileRecord, _ mark: FileMark?) -> String? {
         let disk = URL(fileURLWithPath: f.path).deletingLastPathComponent()
-        guard let folder = (trashFolder ?? (try? fm.url(for: .trashDirectory, in: .userDomainMask, appropriateFor: disk, create: false)))?.path,
+        #if os(Windows)
+        let bin = WindowsRules.bin(for: disk.path).map { URL(fileURLWithPath: $0) }
+        #else
+        let bin = try? fm.url(for: .trashDirectory, in: .userDomainMask, appropriateFor: disk, create: false)
+        #endif
+        guard let folder = (trashFolder ?? bin)?.path,
               let names = try? fm.contentsOfDirectory(atPath: folder) else { return nil }
         let all = names.map { folder + "/" + $0 }
         if let mark { return all.first { mark.matches(at: $0) == 2 } }
@@ -329,9 +370,12 @@ public final class FileOperator: @unchecked Sendable {
         do {
             let parent = (e.src as NSString).deletingLastPathComponent
             if !fm.fileExists(atPath: parent) { try fm.createDirectory(atPath: parent, withIntermediateDirectories: true) }
-            try fm.moveItem(atPath: e.dst, toPath: e.src)
+            try move(e.dst, e.src)
+            #if os(Windows)
+            if e.op == "trash" { WindowsRules.forgetInBin(e.dst) }
+            #endif
             return nil
-        } catch { return "Could not put back \(name): \(error.localizedDescription)" }
+        } catch { return "Could not put back \(name): \((error as? AIError)?.description ?? error.localizedDescription)" }
     }
     /// Writes down that a file is back. The library's record is the one that stands for its path, whatever number it has by now.
     private func noteBack(_ e: JournalEntry) throws {
@@ -357,8 +401,8 @@ public final class FileOperator: @unchecked Sendable {
             case "mkdir":
                 // Only Finder's own note about an empty folder may be in the way, and only when it is a file.
                 let note = e.dst + "/.DS_Store"
-                if (try? fm.contentsOfDirectory(atPath: e.dst)) == [".DS_Store"], FileMark.at(note) != nil { unlink(note) }
-                if rmdir(e.dst) == 0 { try store.setJournalState(e.id, "undone") }
+                if (try? fm.contentsOfDirectory(atPath: e.dst)) == [".DS_Store"], FileMark.at(note) != nil { try? fm.removeItem(atPath: note) }
+                if FileOperator.removeEmptyFolder(e.dst) { try store.setJournalState(e.id, "undone") }
             default: break
             }
         }

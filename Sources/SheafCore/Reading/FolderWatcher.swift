@@ -41,7 +41,7 @@ public struct OwnChanges {
     }
 }
 
-#if canImport(CoreServices)
+#if canImport(CoreServices) && !PORTABLE
 import CoreServices
 
 /// Tells the app when anything changes under the watched folders, using the system's

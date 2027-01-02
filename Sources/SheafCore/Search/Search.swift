@@ -1,6 +1,7 @@
 import Foundation
-import NaturalLanguage
+#if !PORTABLE
 import Accelerate
+#endif
 
 /// How a file was found. One file can be found in more than one way.
 public enum FoundBy: String, CaseIterable, Hashable, Sendable {
@@ -54,16 +55,8 @@ public struct QueryParts: Equatable {
     /// Names in the query, by Apple's on-device name recogniser. A single place or organisation word
     /// ("Japan") stays an ordinary word, so "photos from the Japan trip" still finds Kyoto photos.
     static func names(in text: String) -> [String] {
-        let tagger = NLTagger(tagSchemes: [.nameType])
-        tagger.string = text
         var out: [String] = []
-        tagger.enumerateTags(in: text.startIndex..<text.endIndex, unit: .word, scheme: .nameType,
-                             options: [.omitPunctuation, .omitWhitespace, .joinNames]) { tag, range in
-            let name = String(text[range])
-            let words = name.split(separator: " ").count
-            if tag == .personalName || ((tag == .placeName || tag == .organizationName) && words >= 2) { out.append(name) }
-            return true
-        }
+        for f in NameTags.names(text) where f.type == "person" || f.name.split(separator: " ").count >= 2 { out.append(f.name) }
         // The recogniser needs a sentence around a name; a query that is only a name ("Dev Malhotra")
         // often gets no tag. Two or three capitalised words and nothing else are taken as a name.
         let tokens = text.split(separator: " ")
@@ -132,22 +125,7 @@ public final class SemanticSearch: @unchecked Sendable {
         "would", "will", "shall", "may", "might", "must", "let", "keep", "kept", "went", "come", "came", "open", "tell", "told",
         "mention", "mentions", "mentioned", "talk", "talks", "talked", "about", "remember", "send", "sent", "check",
     ]
-    static func words(_ s: String) -> [String] {
-        let tagger = NLTagger(tagSchemes: [.nameTypeOrLexicalClass])
-        tagger.string = s
-        var out: [String] = []
-        let keep: Set<NLTag> = [.noun, .adjective, .number, .personalName, .placeName, .organizationName, .otherWord]
-        tagger.enumerateTags(in: s.startIndex..<s.endIndex, unit: .word, scheme: .nameTypeOrLexicalClass,
-                             options: [.omitPunctuation, .omitWhitespace]) { tag, range in
-            let w = s[range].lowercased()
-            // Verbs count too ("meeting", "training", "billing" are often tagged as verbs), except the
-            // everyday ones that only carry the sentence ("find", "need", "show").
-            let wordy = tag == .verb && !SemanticSearch.helperVerbs.contains(w)
-            if let tag, keep.contains(tag) || wordy, w.count >= 3 { out.append(w) }
-            return true
-        }
-        return out
-    }
+    public static func words(_ s: String) -> [String] { NameTags.words(s) }
 
     /// The vectors of all passages, held in memory between searches as one block, one byte a number. A search is a few products of a
     /// matrix and a vector. The words of a passage stay in the library and are fetched only for the results that are shown.

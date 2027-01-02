@@ -2,16 +2,14 @@
 
 This is a direction, not a promise. Open a Discussion to argue for or against anything here.
 
-## Now (0.1.x)
-- First public release: signed checksums, installation guide, website.
-- Large-library testing (1,000 to 10,000 files) and the performance work it reveals.
-- Background re-scan when a watched folder changes.
+## Now (0.3)
+- Sheaf for Windows: making it as good as the Mac app, with your reports.
+- Libraries of 10,000 files and more.
 
-## Next (0.2)
-- Nested folder proposals (groups inside groups) for big groups.
+## Next
+- On Windows: the bigger search model, and finding photos by describing them.
 - An email (`.eml`) reader.
 - "Ask your files": answers with citations, built on the existing search.
-- Editable group names and manual moves between groups, remembered across re-indexing.
 
 ## Parked for v2: model evals, with early users as the signal
 - Build an evaluation for the models Sheaf uses. Define what success means for grouping, search and naming, then score each model against it.
@@ -19,10 +17,8 @@ This is a direction, not a promise. Open a Discussion to argue for or against an
 - Early users are the signal. Corrections and feedback they choose to share (issues and the grouping feedback form) shape the targets. Nothing is collected automatically.
 
 ## Later
-- Linux and Windows. The approach: make the core portable first, then a command-line release, then a shared interface.
-- Duplicate and near-duplicate detection.
-- Image understanding with a small local vision model.
-- Developer ID signing and notarisation if the project can fund the Apple Developer Program (US$99 per year).
+- Linux. The core and the window already run on it for testing.
+- Signing: an Apple Developer ID and notarisation (US$99 per year), and a certificate or the Microsoft Store for Windows.
 - Intel Macs, if there is demand.
 
 ## Not planned

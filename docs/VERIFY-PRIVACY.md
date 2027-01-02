@@ -16,8 +16,11 @@ Use a firewall such as [LuLu](https://objective-see.org/products/lulu.html) (fre
 ## 3. Go offline
 Turn Wi-Fi off before you open Sheaf for the first time. Reading, search and organising should all work.
 
+## On Windows
+Open **Resource Monitor**, choose **Network**, and tick `sheaf.exe` and `sheaf-cli.exe`. You should see nothing, or only `127.0.0.1` if you added an AI. The window itself is drawn by `msedgewebview2.exe`, a part of Windows that may contact Microsoft for its own updates; the pages Sheaf shows in it are not allowed to reach any address. Going offline is the plainest check here too.
+
 ## 4. Read the code
-The source is public. Only `Sources/SheafCore/AI/OllamaClient.swift` and `Sources/SheafApp/Setup/OllamaInstaller.swift` use networking APIs, and every URL in `Sources/` is on an allow-list. Run `./scripts/check-local-only.sh` to check this yourself. CI runs the same script on every change, so a pull request that adds a new network destination fails.
+The source is public. Only `Sources/SheafCore/AI/OllamaClient.swift` and `Sources/SheafApp/Setup/OllamaInstaller.swift` use networking APIs, and every URL in the code is on an allow-list. On Windows it is `windows/shell/src/ollama.rs`, which gets Ollama when you choose an AI. Run `./scripts/check-local-only.sh` to check this yourself. CI runs the same script on every change, so a pull request that adds a new network destination fails.
 
 ## What is not covered
 - Ollama and the models are separate software with their own behaviour and policies. Ollama contacts its own library when you download a model.

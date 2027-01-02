@@ -12,6 +12,7 @@ Especially interesting: anything that lets Sheaf move, overwrite or delete a fil
 - File changes are journaled before they happen and can be undone; an interrupted run is detected at next launch.
 
 ## Release integrity
-- Each release publishes a SHA-256 checksum next to the DMG.
+- Each release publishes a SHA-256 checksum next to each download.
 - Releases are currently ad-hoc signed and **not notarised by Apple**. Gatekeeper will warn on first launch. Do not disable Gatekeeper system-wide; follow `docs/INSTALL.md`.
+- The Windows installer is not signed yet, so SmartScreen warns. It needs no administrator rights.
 - Sparkle updates, when enabled, are verified with an EdDSA signature.

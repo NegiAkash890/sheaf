@@ -65,8 +65,20 @@ public enum DocKind {
         guard !needle.isEmpty, hay.count >= needle.count else { return nil }
         return hay.withUnsafeBytes { h in
             needle.withUnsafeBytes { n in
+                #if PORTABLE
+                // Windows has no memmem: from one place where the first letter stands to the next.
+                let base = h.baseAddress!, last = h.count - n.count
+                var at = 0
+                while at <= last, let hit = memchr(base + at, Int32(n[0]), last - at + 1) {
+                    at = UnsafeRawPointer(hit) - base
+                    if memcmp(base + at, n.baseAddress!, n.count) == 0 { return at }
+                    at += 1
+                }
+                return nil
+                #else
                 guard let base = h.baseAddress, let hit = memmem(base, h.count, n.baseAddress!, n.count) else { return nil }
                 return UnsafeRawPointer(hit) - base
+                #endif
             }
         }
     }

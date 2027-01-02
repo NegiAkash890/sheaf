@@ -1,13 +1,14 @@
-[![Sheaf for macOS. Messy folders, turned into tidy collections. Free, local and reversible.](site/img/og-book.png)](https://github.com/NegiAkash890/sheaf/releases/latest)
+[![Sheaf. Messy folders, turned into tidy collections. Free, local and reversible.](site/img/og-book.png)](https://github.com/NegiAkash890/sheaf/releases/latest)
 
 <p align="center">
   <strong><a href="https://github.com/NegiAkash890/sheaf/releases/latest">Download for Mac ↓</a></strong>
+  &nbsp; <strong><a href="https://github.com/NegiAkash890/sheaf/releases/latest">Download for Windows ↓</a></strong>
   &nbsp; <a href="docs/INSTALL.md">Setup</a>
   <br>
   <img alt="Downloads" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FNegiAkash890%2Fsheaf%2Fmetrics%2Fmetrics%2Fbadges%2Fdownloads.json">
   &nbsp; <a href="https://github.com/NegiAkash890/sheaf/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/NegiAkash890/sheaf?style=flat&amp;color=285f50"></a>
   <br>
-  <sub>Apple silicon &nbsp; · &nbsp; macOS 14+ &nbsp; · &nbsp; No AI to download</sub>
+  <sub>macOS 14+ on Apple silicon &nbsp; · &nbsp; Windows 10 and 11 &nbsp; · &nbsp; No AI to download</sub>
 </p>
 
 Sheaf reads what is inside your files and gathers what belongs together. Each collection is a book on a shelf, named for what is in it.
@@ -88,31 +89,38 @@ Want to look around first? Open **Help → Interactive Demo** and search for **t
 
 **Nothing moves or gets renamed until you approve.** When Sheaf isn’t sure about a collection, it asks you first. In Organise, turn on **Suggest clearer file names** to preview names based on the contents of each file. When two names clash, compare the files side by side.
 
-Choose **Move Files** to create the folders in Finder. Use **Undo** straight away or open **History** later to put back one file or a whole batch.
+Choose **Move Files** to create the folders on your disk. Use **Undo** straight away or open **History** later to put back one file or a whole batch.
 
 ## Send the right papers
 
 Choose **Dispatch** (**⇧⌘D**) and say what it is for: "visa application", or "passport, Form 16, last 3 payslips". Sheaf finds them, shows what is missing or about to expire, and puts copies in one folder. Your own files stay where they are.
 
-## Your files stay on your Mac
+## The same on Windows
 
-Sheaf reads PDFs, Word, PowerPoint and Excel files, plain text and text in images on your Mac. No account, uploads or telemetry. It works offline from the first minute.
+<p align="center"><a href="screenshots/windows.png"><img src="screenshots/windows.png" width="100%" alt="Sheaf on Windows, with the same shelf of books"></a></p>
+
+Sheaf for Windows has the same screens and the same engine. Space opens a look at a file, <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>Space</kbd> finds one from any app, and what you delete goes to the Recycle Bin.
+
+## Your files stay on your computer
+
+Sheaf reads PDFs, Word, PowerPoint and Excel files, plain text and text in images on your computer. No account, uploads or telemetry. It works offline from the first minute.
 
 [Privacy policy](PRIVACY.md) · [Verify network activity](docs/VERIFY-PRIVACY.md)
 
 ## Get started
 
 1. [Download Sheaf](https://github.com/NegiAkash890/sheaf/releases/latest), [verify the download](docs/INSTALL.md#1-download-and-verify) and drag Sheaf to **Applications**. Sheaf isn’t signed with an Apple Developer ID or notarised. Follow the [first-launch guide](docs/INSTALL.md#3-first-launch-important).
+   On a PC, open the installer. Windows does not know it yet: choose **More info**, then **Run anyway**. See [Windows](docs/INSTALL.md#windows).
 2. Pick a folder. Sheaf starts reading at once: nothing to download, nothing to set up.
-3. Search with **⌘F**. Add more folders with **⌘O**.
+3. Search with **⌘F**, or **Ctrl F** on Windows. Add more folders any time.
 
 <details>
 <summary><strong>Can a bigger AI help?</strong></summary>
 
-Sheaf reads, searches and gathers by itself. It names your books after the kind of paper in them or what they are about. For better names, pick one of these. All of them run on your Mac:
+Sheaf reads, searches and gathers by itself. It names your books after the kind of paper in them or what they are about. For better names, pick one of these. All of them run on your computer:
 
 - **Apple Intelligence** comes with macOS 26, so there is nothing more to download. Sheaf uses only the model on your Mac, never Apple's servers.
-- **Granite** (2.1 GB) is an open model and works on any Mac with Apple silicon.
+- **Granite** (2.1 GB) is an open model and works on any Mac with Apple silicon and on Windows.
 - **Granite Light** (1.25 GB) is smaller and quicker, with simpler names.
 
 Not sure? Sheaf can let two of them name a few of your files, and you pick the names you like. Which files belong together never depends on this choice. Settings also has a bigger search model, which understands more ways of saying the same thing, and one that finds photos by what they show. Sheaf gets [Ollama](https://ollama.com) for you when you choose any of these.
@@ -132,7 +140,7 @@ swift build
 ./scripts/make-app.sh
 ```
 
-The last command creates `dist/Sheaf.app` with the sample library. Set `SHEAF_NO_SPARKLE=1` to build without the updater. Integration tests skip when the required models are unavailable.
+The last command creates `dist/Sheaf.app` with the sample library. Set `SHEAF_NO_SPARKLE=1` to build without the updater. For Windows, see [windows/README.md](windows/README.md). Integration tests skip when the required models are unavailable.
 
 [Architecture](docs/ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md) · [Report a security issue](SECURITY.md)
 

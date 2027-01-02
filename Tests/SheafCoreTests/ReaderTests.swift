@@ -184,10 +184,15 @@ private let spoken: [(String, [Int], [Float], [Float])] = [
     for (text, pieces, _, _) in spoken where !pieces.isEmpty { #expect(m.pieces(of: text) == pieces, "\(text)") }
     #expect(m.pieces(of: String(repeating: "word ", count: 5000)).count == 192)
     #expect(m.pieces(of: "") == [101, 102])
+    #if PORTABLE
+    let close: Float = 0.006         // in 8 bits; the next test says how close that is for whole texts
+    #else
+    let close: Float = 0.003
+    #endif
     let plain = m.plain(spoken.map(\.0)), both = r.read(spoken.map(\.0))
     for (i, s) in spoken.enumerated() {
-        #expect(zip(plain[i], s.2).allSatisfy { abs($0 - $1) < 0.003 }, "\(s.0): \(plain[i].prefix(8))")
-        #expect(zip(both[i], s.3).allSatisfy { abs($0 - $1) < 0.004 }, "\(s.0): \(both[i].prefix(8))")
+        #expect(zip(plain[i], s.2).allSatisfy { abs($0 - $1) < close }, "\(s.0): \(plain[i].prefix(8))")
+        #expect(zip(both[i], s.3).allSatisfy { abs($0 - $1) < close + 0.001 }, "\(s.0): \(both[i].prefix(8))")
         // One by one, or together with others, it says the same.
         #expect(VectorMath.dot(both[i], r.read(s.0)) > 0.9999)
     }
@@ -198,6 +203,20 @@ private let spoken: [(String, [Int], [Float], [Float])] = [
     m.rest()
     #expect(VectorMath.dot(m.plain([spoken[0].0])[0], plain[0]) > 0.9999)
 }
+
+#if PORTABLE
+/// With the plain sums, in 13 bits and in 8 bits, on one core or on several, the model says the same. A model of its own, so that
+/// other tests keep the best way.
+@Test func everyWayOfReadingSaysTheSame() throws {
+    let url = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("Resources/Reader/model.bin")
+    let texts = (0..<40).map { i in spoken[i % spoken.count].0 + String(repeating: " and number \(i)", count: i * 5 % 61) }
+    func said(_ most: Int) throws -> [[Float]] { let m = try #require(SmallModel(url: url)); m.way = most; return m.plain(texts) }
+    let plain = try said(0)
+    for (way, close) in [(1, Float(0.99999)), (3, Float(0.9995))] {
+        for (a, b) in zip(plain, try said(way)) { #expect(VectorMath.dot(a, b) > close, "way \(way)") }
+    }
+}
+#endif
 
 @Test func aBrokenModelIsNotUsed() throws {
     let whole = try Data(contentsOf: URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("Resources/Reader/model.bin")), dir = tempDir()

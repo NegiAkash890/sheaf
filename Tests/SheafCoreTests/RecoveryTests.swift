@@ -33,6 +33,7 @@ import Testing
     let sb = try Sandbox(["a.txt"]), op = FileOperator(store: sb.store)
     let r = try op.apply(planID: try sb.plan([("a.txt", "G/a.txt")]))
     try FileManager.default.removeItem(atPath: sb.dir.path + "/G/a.txt")
+    untilTheOldFileIsForgotten()
     write("something else altogether, and longer", sb.dir.appendingPathComponent("a.txt"))
     let back = try op.rollback(txID: r.txID)
     #expect(back.restored == 0 && back.problems.count == 1)
@@ -107,6 +108,7 @@ import Testing
     #expect(throws: (any Error).self) { try Store(path: p.path) }
 }
 
+#if !os(Windows)        // there the whole path counts, and Sheaf makes none that is too long
 @Test func aNameAsLongAsTheDiskAllowsCanBeMoved() throws {
     let name = String(repeating: "x", count: 251) + ".txt"
     let sb = try Sandbox([name]), op = FileOperator(store: sb.store)
@@ -115,6 +117,7 @@ import Testing
     #expect(try op.rollback(txID: r.txID).restored == 1)
     #expect(sb.tree() == [name])
 }
+#endif
 
 @Test func aLibraryIsLookedOverOnceAWeek() throws {
     let s = makeStore()

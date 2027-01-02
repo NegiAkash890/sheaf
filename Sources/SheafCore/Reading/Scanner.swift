@@ -1,5 +1,7 @@
 import Foundation
+#if !PORTABLE
 import UniformTypeIdentifiers
+#endif
 
 /// Decides which folders a scan stays out of. This is about safety and wasted work,
 /// not about how files are organised: dependency trees are machine-generated, and a
@@ -29,7 +31,11 @@ public struct ScanPolicy {
     /// An app, a photo library or another folder that macOS opens as one file. Nothing may be moved into one.
     public static func isPackage(_ dir: URL) -> Bool {
         if packageSuffixes.contains(dir.pathExtension.lowercased()) { return true }
+        #if os(Windows)
+        return false        // there are none there, and Swift's library takes every folder with a dot in its name for one
+        #else
         return (try? dir.resourceValues(forKeys: [.isPackageKey]))?.isPackage ?? false
+        #endif
     }
 
     /// When false (the default) Sheaf does not look inside software projects at all.
@@ -71,8 +77,18 @@ public struct Scanner {
         #if canImport(Darwin)
         var info = stat()
         return lstat(path, &info) == 0 && info.st_flags & 0x4000_0000 != 0     // SF_DATALESS
+        #elseif os(Windows)
+        return WindowsRules.isOnlyInCloud(path)
         #else
         return false
+        #endif
+    }
+
+    private static func isHidden(_ f: URL) -> Bool {
+        #if os(Windows)
+        return WindowsRules.isHidden(f.path)
+        #else
+        return (try? f.resourceValues(forKeys: [.isHiddenKey]))?.isHidden == true
         #endif
     }
 
@@ -103,48 +119,119 @@ public struct Scanner {
         let inner: Set<String>
         let leftOut: Set<String>, leftOutTypes: Set<String>
         init(_ store: Store, _ root: RootFolder) throws {
-            inner = Set(try store.roots().filter { $0.id != root.id && $0.path.hasPrefix(root.path + "/") }.map { $0.path })
+            inner = Set(try store.roots().filter { $0.id != root.id && $0.path.hasPrefix(PathSafety.inside(root.path)) }.map { $0.path })
             leftOut = Set(store.leftOutFolders); leftOutTypes = Set(store.leftOutTypes)
         }
     }
     private enum Met { case folder, stayOut(isProject: Bool), nothing, cloud(String), unreadable(String), file(Found) }
-    private static let keys: Set<URLResourceKey> = [.isRegularFileKey, .isDirectoryKey, .isSymbolicLinkKey, .fileSizeKey,
-                                                    .contentModificationDateKey, .creationDateKey, .contentTypeKey]
-    private static let requiredKeys = keys.subtracting([.contentTypeKey])
+    private static let requiredKeys: Set<URLResourceKey> = [.isRegularFileKey, .isDirectoryKey, .isSymbolicLinkKey, .fileSizeKey, .contentModificationDateKey, .creationDateKey]
+    #if PORTABLE
+    private static let keys = requiredKeys
+    private static func kind(_ v: URLResourceValues) -> String? { nil }          // the ending of its name says it
+    #else
+    private static let keys = requiredKeys.union([.contentTypeKey])
+    private static func kind(_ v: URLResourceValues) -> String? { v.contentType?.identifier }
+    #endif
 
     /// What one thing met on the walk is to Sheaf. A full scan and a look at a few changes both go by this.
+    #if os(Windows)
+    private func meet(_ f: URL, _ rules: Rules) -> Met {
+        let path = f.standardizedFileURL.path
+        guard let v = WindowsRules.facts(f.path) else { return .unreadable(path) }
+        return meet(path, f.lastPathComponent, v, rules)
+    }
+    /// Where a file came from is not asked yet: that means opening it, and only what is new or changed is worth that (see `write`).
+    private func meet(_ path: String, _ name: String, _ v: WindowsRules.Facts, _ rules: Rules) -> Met {
+        guard !v.isLink, !v.isJunction else { return .nothing }
+        if v.isFolder {
+            if WindowsRules.isOfWindows(path) { return .nothing }
+            if rules.inner.contains(path) || rules.leftOut.contains(path) { return .stayOut(isProject: false) }
+            if ScanPolicy.dependencyFolders.contains(name) || (!policy.lookInsideProjects && ScanPolicy.isProject(URL(fileURLWithPath: path, isDirectory: true))) { return .stayOut(isProject: true) }
+            return .folder
+        }
+        guard v.size > 0 else { return .nothing }
+        let ext = (name as NSString).pathExtension.lowercased()
+        if ScanPolicy.unfinished.contains(ext) || rules.leftOutTypes.contains(ext) { return .nothing }
+        if policy.skipCodeFiles, DocKind.codeExtensions.contains(ext) || DocKind.machineExtensions.contains(ext) { return .nothing }
+        if v.isOnlyInCloud { return .cloud(path) }
+        return .file(Found(path: path, name: name, ext: ext, size: v.size, mtime: v.changed, ctime: v.born, uti: nil, source: nil))
+    }
+    #else
     private func meet(_ f: URL, _ rules: Rules) -> Met {
         // Launch Services can fail to supply a type even for a readable file.
         // Keep the file in the index when only that optional metadata is unavailable.
         guard let v = (try? f.resourceValues(forKeys: Self.keys)) ?? (try? f.resourceValues(forKeys: Self.requiredKeys)) else {
             return .unreadable(f.standardizedFileURL.path)
         }
-        guard v.isSymbolicLink != true else { return .nothing }
-        if v.isDirectory == true {
+        let isLink = v.isSymbolicLink == true, isFolder = v.isDirectory == true, isFile = v.isRegularFile == true, size = Int64(v.fileSize ?? 0)
+        let mtime = v.contentModificationDate?.timeIntervalSince1970 ?? 0, ctime = v.creationDate?.timeIntervalSince1970 ?? 0, kind = Self.kind(v)
+        guard !isLink else { return .nothing }
+        if isFolder {
             let path = f.standardizedFileURL.path
             if rules.inner.contains(path) || rules.leftOut.contains(path) { return .stayOut(isProject: false) }
             if ScanPolicy.dependencyFolders.contains(f.lastPathComponent)
                 || (!policy.lookInsideProjects && ScanPolicy.isProject(f)) { return .stayOut(isProject: true) }
             return .folder
         }
-        guard v.isRegularFile == true, (v.fileSize ?? 0) > 0 else { return .nothing }   // empty files carry nothing to understand
+        guard isFile, size > 0 else { return .nothing }   // empty files carry nothing to understand
         let ext = f.pathExtension.lowercased()
         if ScanPolicy.unfinished.contains(ext) || rules.leftOutTypes.contains(ext) { return .nothing }
         if policy.skipCodeFiles, DocKind.codeExtensions.contains(ext) || DocKind.machineExtensions.contains(ext) { return .nothing }
         let path = f.standardizedFileURL.path
         // Reading a file that is only in the cloud would download it. One that is already known stays as it is.
         if Scanner.isOnlyInCloud(path) { return .cloud(path) }
-        return .file(Found(path: path, name: f.lastPathComponent, ext: ext, size: Int64(v.fileSize ?? 0),
-                           mtime: v.contentModificationDate?.timeIntervalSince1970 ?? 0,
-                           ctime: v.creationDate?.timeIntervalSince1970 ?? 0,
-                           uti: v.contentType?.identifier, source: SourceTag.read(path)))
+        return .file(Found(path: path, name: f.lastPathComponent, ext: ext, size: size, mtime: mtime, ctime: ctime, uti: kind, source: SourceTag.read(path)))
     }
+    #endif
 
     /// What a walk through a folder came across.
     private struct Walk {
         var found: [Found] = [], seen = Set<String>(), skipped: [String] = [], unreadable: [String] = [], onlyInCloud = 0
     }
 
+    #if os(Windows)
+    /// The same walk made by hand, a folder at a time. The one in Swift's library on Windows leaves out every folder after the first one it is told to skip,
+    /// says nothing of folders it cannot open, and takes those of OneDrive for links.
+    private func walk(_ url: URL, _ rules: Rules, topLevelOnly: Bool = false) -> Walk? {
+        var w = Walk(), next = [url.standardizedFileURL.path]
+        while let dir = next.popLast() {
+            guard let all = WindowsRules.folder(dir) else { w.unreadable.append(dir); continue }
+            let base = PathSafety.inside(dir)
+            for (name, facts) in all where !facts.isHidden && !name.hasPrefix(".") {
+                let path = base + name
+                switch meet(path, name, facts, rules) {
+                case .nothing: break
+                case .folder: if !topLevelOnly, !ScanPolicy.isPackage(URL(fileURLWithPath: path, isDirectory: true)) { next.append(path) }
+                case .stayOut(let isProject): if isProject { w.skipped.append(path) }
+                case .unreadable(let path): w.unreadable.append(path)
+                case .cloud(let path): w.seen.insert(path); w.onlyInCloud += 1
+                case .file(let one): w.seen.insert(one.path); w.found.append(one)
+                }
+            }
+        }
+        return w
+    }
+    #elseif PORTABLE
+    private func walk(_ url: URL, _ rules: Rules, topLevelOnly: Bool = false) -> Walk? {
+        var w = Walk(), next = [url]
+        while let dir = next.popLast() {
+            guard let names = try? FileManager.default.contentsOfDirectory(atPath: dir.path) else { w.unreadable.append(dir.standardizedFileURL.path); continue }
+            for n in names where !n.hasPrefix(".") {
+                let f = dir.appendingPathComponent(n)
+                guard !Scanner.isHidden(f) else { continue }
+                switch meet(f, rules) {
+                case .nothing: break
+                case .folder: if !topLevelOnly, !ScanPolicy.isPackage(f) { next.append(f) }
+                case .stayOut(let isProject): if isProject { w.skipped.append(f.standardizedFileURL.path) }
+                case .unreadable(let path): w.unreadable.append(path)
+                case .cloud(let path): w.seen.insert(path); w.onlyInCloud += 1
+                case .file(let one): w.seen.insert(one.path); w.found.append(one)
+                }
+            }
+        }
+        return w
+    }
+    #else
     /// Walks through a folder and everything in it. Nil when it cannot be walked at all.
     private func walk(_ url: URL, _ rules: Rules, topLevelOnly: Bool = false) -> Walk? {
         var w = Walk()
@@ -169,14 +256,22 @@ public struct Scanner {
         w.unreadable = closed
         return w
     }
+    #endif
 
     /// Writes what differs from what is known, a few hundred files at a time, so the app can read in between. Returns the new paths.
     private func write(_ found: [Found], root: RootFolder, known: [String: Store.Known], _ summary: inout ScanSummary) throws -> [String] {
         var changes: [Found] = [], added: [String] = []
         for f in found {
+            #if os(Windows)
+            if let k = known[f.path], k.rootID == root.id, !k.missing, k.size == f.size, abs(k.mtime - f.mtime) < 0.001 { summary.unchanged += 1; continue }
+            // A folder may say of a file that is being written what it was before. The file itself knows better.
+            let now = WindowsRules.facts(f.path)
+            changes.append(Found(path: f.path, name: f.name, ext: f.ext, size: now?.size ?? f.size, mtime: now?.changed ?? f.mtime, ctime: now?.born ?? f.ctime, uti: nil, source: SourceTag.read(f.path)))
+            #else
             if let k = known[f.path], k.rootID == root.id, !k.missing, k.size == f.size, abs(k.mtime - f.mtime) < 0.001, k.source == f.source {
                 summary.unchanged += 1
             } else { changes.append(f) }
+            #endif
         }
         var plus = 0, other = 0, same = 0, back = 0
         for start in stride(from: 0, to: changes.count, by: 300) {
@@ -247,7 +342,7 @@ public struct Scanner {
             // A folder becomes a software project, or stops being one, with a file like this.
             if ScanPolicy.projectMarkers.contains(name) || ScanPolicy.projectSuffixes.contains(where: name.hasSuffix) { return nil }
             if rest.contains(where: { $0.hasPrefix(".") }) { continue }
-            mine[root.id, default: []].append(root.path + p.dropFirst(short.count))
+            mine[root.id, default: []].append(PathSafety.inside(root.path) + p.dropFirst(short.count + 1))
         }
         var total = ScanSummary()
         for root in roots {
@@ -272,7 +367,7 @@ public struct Scanner {
             if yes {
                 let url = URL(fileURLWithPath: dir, isDirectory: true)
                 if case .folder = meet(url, rules) {
-                    yes = !ScanPolicy.isPackage(url) && (try? url.resourceValues(forKeys: [.isHiddenKey]))?.isHidden != true
+                    yes = !ScanPolicy.isPackage(url) && !Scanner.isHidden(url)
                 } else { yes = false }
             }
             open[dir] = yes
@@ -306,7 +401,7 @@ public struct Scanner {
                 gone += try store.paths(under: url.standardizedFileURL.path).filter { !w.seen.contains($0) }
                 continue
             }
-            if (try? url.resourceValues(forKeys: [.isHiddenKey]))?.isHidden == true { gone.append(path); continue }
+            if Scanner.isHidden(url) { gone.append(path); continue }
             switch meet(url, rules) {
             case .file(let one): found[one.path] = one
             case .cloud: summary.onlyInCloud += 1

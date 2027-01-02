@@ -6,7 +6,9 @@ Sheaf is a Swift package with three targets. The split is the main rule: **every
 Sources/
   SheafCore/   the engine (no UI, no AI framework in the file-changing path)
   SheafApp/    the SwiftUI Mac app
-  SheafCLI/    sheaf-cli, used by the evals in bench/
+  SheafCLI/    sheaf-cli, used by the evals in bench/, and the core of the Windows app
+  CSheaf/, CSQLite/   only for Windows: the model's sums in C, and SQLite
+windows/       the Windows app around the same core, see windows/README.md
 Tests/SheafCoreTests/   unit tests for the engine
 bench/         evals that need real local models
 Fixtures/      fictional folders the tests and evals run on

@@ -1,5 +1,7 @@
 import Foundation
+#if !PORTABLE
 import CryptoKit
+#endif
 
 public struct IndexProgress {
     public var done: Int
@@ -37,7 +39,12 @@ public final class Indexer: @unchecked Sendable {
     }
 
     /// How many files are read at the same time, and how many of them may be pictures. More of either was no quicker on an M2.
+    #if PORTABLE
+    /// Measured on a small laptop with six threads, pictures among the files: four at once 2.3 s, three 2.5 s, six 2.4 s.
+    static let readers = asked("SHEAF_READERS") ?? max(2, min(ProcessInfo.processInfo.activeProcessorCount >= 12 ? 6 : 4, (ProcessInfo.processInfo.activeProcessorCount * 2 + 2) / 3))
+    #else
     static let readers = asked("SHEAF_READERS") ?? max(2, min(4, ProcessInfo.processInfo.activeProcessorCount / 2))
+    #endif
     private let lanes = Lanes(Indexer.readers), pictureLanes = Lanes(Indexer.asked("SHEAF_PICTURE_READERS") ?? Indexer.readers)
     /// For the benchmarks: how many at a time, when it is not to be Sheaf's own choice.
     private static func asked(_ name: String) -> Int? { ProcessInfo.processInfo.environment[name].flatMap { Int($0) }.map { max(1, $0) } }
@@ -707,7 +714,8 @@ func aside<T>(atMost seconds: Double, _ work: @escaping () -> T) async -> T? {
     await withCheckedContinuation { (c: CheckedContinuation<T?, Never>) in
         let first = Once()
         readingThreads.async { let r = work(); if first.take() { c.resume(returning: r) } }
-        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + seconds) { if first.take() { c.resume(returning: nil) } }
+        // Ahead of the reading itself: when every core is busy, this is what has to come through.
+        DispatchQueue.global(qos: .userInteractive).asyncAfter(deadline: .now() + seconds) { if first.take() { c.resume(returning: nil) } }
     }
 }
 /// True for the first who asks.

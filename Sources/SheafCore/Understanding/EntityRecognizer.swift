@@ -1,31 +1,20 @@
 import Foundation
-import NaturalLanguage
 
-/// Named-entity recognition with Apple's on-device NaturalLanguage model.
+/// Named-entity recognition on this computer (see NameTags).
 public enum EntityRecognizer {
     public static func recognize(_ text: String, limit: Int = 12) -> [(name: String, type: String)] {
         let sample = String(text.prefix(6000))
         guard !sample.isEmpty else { return [] }
-        let tagger = NLTagger(tagSchemes: [.nameType])
-        tagger.string = sample
         var counts: [String: (name: String, type: String, n: Int)] = [:]
         // What a name is does not change within a text, and a name is often there many times.
         var known: [String: (key: String, type: String)] = [:]
         let words = WordFinder(sample)
-        let opts: NLTagger.Options = [.omitPunctuation, .omitWhitespace, .joinNames]
-        tagger.enumerateTags(in: sample.startIndex..<sample.endIndex, unit: .word, scheme: .nameType, options: opts) { tag, range in
-            let type: String
-            switch tag {
-            case .personalName?: type = "person"
-            case .placeName?: type = "place"
-            case .organizationName?: type = "organisation"
-            default: return true
-            }
-            let name = String(sample[range]).trimmingCharacters(in: .whitespacesAndNewlines)
-            guard name.count >= 3, name.count <= 60 else { return true }
+        for (found, type) in NameTags.names(sample) {
+            let name = found.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard name.count >= 3, name.count <= 60 else { continue }
             if let k = known[type + name] {
                 if k.type != "none" { counts[k.key] = (name, k.type, (counts[k.key]?.n ?? 0) + 1) }
-                return true
+                continue
             }
             // The tagger guesses the kind from capitals and nearby words; fix the usual mistakes.
             let lower = name.lowercased()
@@ -34,9 +23,8 @@ public enum EntityRecognizer {
             if fixed == "person", !name.contains(" "), words.afterPlaceWord(name) { fixed = "place" }
             let key = Store.normalizeEntity(name)
             known[type + name] = (key, fixed)
-            if fixed == "none" { return true }
+            if fixed == "none" { continue }
             counts[key] = (name, fixed, (counts[key]?.n ?? 0) + 1)
-            return true
         }
         return counts.values.sorted { ($0.n, $1.name) > ($1.n, $0.name) }.prefix(limit).map { ($0.name, $0.type) }
     }

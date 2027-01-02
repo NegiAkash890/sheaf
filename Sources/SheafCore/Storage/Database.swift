@@ -1,5 +1,12 @@
 import Foundation
+#if PORTABLE
+import CSQLite
+#else
 import SQLite3
+#endif
+#if os(Windows)
+import WinSDK
+#endif
 
 /// A value that can be bound to or read from SQLite.
 public enum DBValue: Equatable {
@@ -139,7 +146,11 @@ public final class Database: @unchecked Sendable {
     /// The thread that holds the writer in a transaction, so that what it reads includes what it has just written.
     private let ownerLock = NSLock()
     private var owner: UInt = 0
+    #if os(Windows)
+    private static var thisThread: UInt { UInt(GetCurrentThreadId()) }
+    #else
     private static var thisThread: UInt { UInt(bitPattern: pthread_self()) }
+    #endif
     private var isOwner: Bool {
         ownerLock.lock(); defer { ownerLock.unlock() }
         return owner == Database.thisThread

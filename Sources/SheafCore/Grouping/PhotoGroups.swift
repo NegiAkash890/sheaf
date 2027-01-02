@@ -64,7 +64,8 @@ extension ClusterEngine {
             .filter { $0.value.count == phrases[0].count }
         let files = Dictionary(uniqueKeysWithValues: try store.files().filter { $0.status == .indexed && !$0.missing }.map { ($0.id, $0) })
         let pictures = Set(files.values.filter(isPicture).map(\.id)), among = try store.filedAmongDocuments(pictures: pictures)
-        let loose = try loosePhotos(files: files, vectors: vectors).filter { !among.contains($0) }
+        let ofNamed = Set(named.flatMap(\.ids)), stay = Set(try store.held().keys).subtracting(ofNamed)      // in a collection of the person's that is not one of photos
+        let loose = try loosePhotos(files: files, vectors: vectors).filter { !among.contains($0) && !stay.contains($0) }
         var subjects: [Int64: [(name: String, score: Float)]] = [:]
         for id in loose { subjects[id] = PhotoThemes.ranked(vectors[id]!, phrases: phrases) }
 

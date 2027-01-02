@@ -48,7 +48,7 @@ public final class Organizer: @unchecked Sendable {
     func home(for members: [FileRecord], root: RootFolder, label: String) -> (folder: String, existing: Bool, why: String) {
         let fm = FileManager.default
         var byDir: [String: Int] = [:]
-        let inside = members.filter { $0.path.hasPrefix(root.path + "/") }
+        let inside = members.filter { $0.path.hasPrefix(PathSafety.inside(root.path)) }
         for f in inside {
             let dir = (f.path as NSString).deletingLastPathComponent
             if dir != root.path { byDir[dir, default: 0] += 1 }
@@ -72,13 +72,13 @@ public final class Organizer: @unchecked Sendable {
         }
         for name in same + alike {
             var isDir: ObjCBool = false
-            let path = root.path + "/" + name, url = URL(fileURLWithPath: path)
+            let path = PathSafety.inside(root.path) + name, url = URL(fileURLWithPath: path)
             guard fm.fileExists(atPath: path, isDirectory: &isDir), isDir.boolValue, !ScanPolicy.isPackage(url),
                   !ScanPolicy.dependencyFolders.contains(name), !ScanPolicy.isProject(url) else { continue }
             return (path, true, "A folder called “\(name)” already exists here, so these files go into it instead of a new folder.")
         }
         // A project of exactly this name is not a place for papers either, so the new folder gets a name beside it.
-        let fresh = root.path + "/" + PathSafety.sanitizeComponent(label), there = URL(fileURLWithPath: fresh)
+        let fresh = PathSafety.inside(root.path) + PathSafety.sanitizeComponent(label), there = URL(fileURLWithPath: fresh)
         let taken = fm.fileExists(atPath: fresh) && (ScanPolicy.isPackage(there) || ScanPolicy.isProject(there) || ScanPolicy.dependencyFolders.contains(there.lastPathComponent))
         return (taken ? fresh + " Files" : fresh, false, "")
     }

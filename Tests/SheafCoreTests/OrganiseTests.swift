@@ -22,7 +22,7 @@ struct Sandbox {
     }
     func tree() -> [String] {
         let en = FileManager.default.enumerator(atPath: dir.path)!
-        return (en.allObjects as! [String]).filter { !$0.hasSuffix(".DS_Store") }.sorted()
+        return (en.allObjects as! [String]).map { $0.replacingOccurrences(of: "\\", with: "/") }.filter { !$0.hasSuffix(".DS_Store") }.sorted()
     }
 }
 

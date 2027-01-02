@@ -1,5 +1,7 @@
 import Foundation
+#if !PORTABLE
 import Compression
+#endif
 
 /// Reads the words in Word, PowerPoint and Excel files. These are zip files with XML inside, so nothing of macOS is needed and several
 /// can be read at once, where its own document reader works on one at a time and knows Word only.
@@ -8,6 +10,12 @@ enum OfficeReader {
     static func word(_ url: URL) -> String? {
         guard let zip = Zip(url: url), let xml = zip.read("word/document.xml") else { return nil }
         return text(in: xml, run: "w:t", breaks: ["/w:p", "w:br", "w:cr"])
+    }
+
+    /// The words of an OpenDocument text (LibreOffice).
+    static func openText(_ url: URL) -> String? {
+        guard let zip = Zip(url: url), let xml = zip.read("content.xml") else { return nil }
+        return TextExtractor.stripTags(String(decoding: xml, as: UTF8.self).replacingOccurrences(of: "</text:p>", with: "\n").replacingOccurrences(of: "</text:h>", with: "\n"))
     }
 
     /// The words on each slide, in the order of the files, which is the order they were made in and nearly always the order shown.
@@ -156,11 +164,15 @@ struct Zip {
             guard from + e.packed <= b.count, let p = b.baseAddress else { return nil }
             if e.method == 0 { return Data(bytes: p + from, count: min(e.packed, e.size)) }
             guard e.method == 8, e.packed > 0 else { return nil }
+            #if PORTABLE
+            return Inflate.raw((p + from).assumingMemoryBound(to: UInt8.self), e.packed, size: e.size)
+            #else
             var out = Data(count: e.size)
             let got = out.withUnsafeMutableBytes { o in
                 compression_decode_buffer(o.bindMemory(to: UInt8.self).baseAddress!, e.size, (p + from).assumingMemoryBound(to: UInt8.self), e.packed, nil, COMPRESSION_ZLIB)
             }
             return got == e.size ? out : nil
+            #endif
         }
     }
 }

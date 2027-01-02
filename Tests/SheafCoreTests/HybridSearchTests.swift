@@ -1,6 +1,8 @@
 import Foundation
 import Testing
+#if canImport(CoreText)
 import CoreText
+#endif
 @testable import SheafCore
 
 @Test func queryPartsFindIdentifiersAndPhrases() {
@@ -18,6 +20,7 @@ import CoreText
 }
 
 /// A PDF with a real text layer, one string per page.
+#if canImport(CoreText)
 func makePDF(_ pages: [String], _ url: URL) {
     var box = CGRect(x: 0, y: 0, width: 612, height: 792)
     let ctx = CGContext(url as CFURL, mediaBox: &box, nil)!
@@ -31,6 +34,25 @@ func makePDF(_ pages: [String], _ url: URL) {
     }
     ctx.closePDF()
 }
+#else
+func makePDF(_ pages: [String], _ url: URL) {
+    // The smallest PDF there is: a list, its pages, and a line of Helvetica on each.
+    let kids = pages.indices.map { "\(4 + $0 * 2) 0 R" }.joined(separator: " ")
+    var parts = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [\(kids)] /Count \(pages.count) >>", "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
+    for (i, t) in pages.enumerated() {
+        let safe = t.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "(", with: "\\(").replacingOccurrences(of: ")", with: "\\)")
+        let line = "BT /F1 11 Tf 30 700 Td (\(safe)) Tj ET"
+        parts.append("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents \(5 + i * 2) 0 R >>")
+        parts.append("<< /Length \(line.utf8.count) >>\nstream\n\(line)\nendstream")
+    }
+    var out = "%PDF-1.4\n", places: [Int] = []
+    for (i, x) in parts.enumerated() { places.append(out.utf8.count); out += "\(i + 1) 0 obj\n\(x)\nendobj\n" }
+    let table = out.utf8.count
+    out += "xref\n0 \(parts.count + 1)\n0000000000 65535 f \n" + places.map { String(format: "%010d 00000 n \n", $0) }.joined()
+    out += "trailer\n<< /Size \(parts.count + 1) /Root 1 0 R >>\nstartxref\n\(table)\n%%EOF\n"
+    try! Data(out.utf8).write(to: url)
+}
+#endif
 
 @Test func wordsFindFilesBeforeTheModelAndOpenAtThePage() async throws {
     let dir = tempDir()
@@ -56,6 +78,7 @@ func makePDF(_ pages: [String], _ url: URL) {
     #expect(inv.first?.exact == true && inv.first?.wordsOnly == true)
     #expect(!inv.contains { $0.file.name == "scan_0043.txt" && $0.exact })
 
+    guard TextExtractor.readsPDF else { return }
     let code = try await engine.search("where is ZX-9917")
     #expect(code.first?.file.name == "contract.pdf")
     #expect(code.first?.page == 3)

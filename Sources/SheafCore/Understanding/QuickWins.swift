@@ -1,5 +1,7 @@
 import Foundation
+#if !PORTABLE
 import CryptoKit
+#endif
 
 /// Things that can be found with no AI at all: exact duplicates and installers for apps already
 /// installed. Read-only; acting on a result goes through the Trash, so it can always be put back.

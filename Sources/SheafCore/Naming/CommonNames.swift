@@ -1,5 +1,7 @@
 import Foundation
+#if !PORTABLE
 import Accelerate
+#endif
 
 /// What people call their collections: "Recipes", "Home Loan", "Wedding". A collection without a kind of paper to its name is given the
 /// one that is closest to it in meaning, found with Sheaf's own reader. No writing model is needed for that.
